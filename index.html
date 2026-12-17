@@ -11,7 +11,7 @@
 [data-theme=light]{--bg:#f4f1ea;--pan:#ffffff;--pan2:#f0ece2;--ink:#1b1f22;--mut:#5b6166;--line:#d9d4c8;--acc:#01696f;--acc2:#b5651d}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
-#map{position:absolute;inset:0 0 0 360px;background:#0d1215}
+#map{position:absolute;inset:0 0 0 360px;background:#000}[data-theme=light] #map{background:#fff}
 body.nopanel #map{left:0}body.nopanel #panel{transform:translateX(-100%)}
 #panel{position:absolute;top:0;bottom:0;left:0;width:360px;background:var(--pan);border-right:1px solid var(--line);overflow-y:auto;padding:14px 16px 40px;z-index:1000;transition:transform .2s}
 h1{font:400 30px/1 "IM Fell English",Georgia,serif;margin:0}
@@ -94,7 +94,7 @@ body.nopanel #paneltab{left:0}
         <div class="tp tadd"><b style="background:#888">+</b><input id="tadd" type="text" placeholder="Aggiungi una tappa: cerca, scrivi lat, lng o clicca sulla mappa" autocomplete="off" spellcheck="false"></div><div id="tres" hidden></div>
         <div id="routeinfo" class="small"></div><div class="small muted">Marcia (ipotesi): Normale 5 km/h, Lenta 2,5 km/h (bosco, palude, pendenza oltre 20%); Ostacolo su acqua e roccia. Fuori dalla mappa storica: linea a passo Normale.</div></div></div></div>
   <div class="box"><span class="small muted">Esagoni</span><div id="levels"></div><span id="lvinfo"></span></div>
-  <div class="box"><select id="basemap" title="Sfondo"></select><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button><button id="how" title="Come funziona">? Come funziona</button></div>
+  <div class="box"><select id="basemap" title="Sfondo"></select><input id="bgop" type="range" min="0" max="1" step="0.05" value="1" title="Opacità dello sfondo: a zero resta il fondo bianco o nero del tema" style="width:84px;margin:0 6px"><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button><button id="how" title="Come funziona">? Come funziona</button></div>
 </div>
 
 <aside id="panel">
@@ -165,7 +165,7 @@ body.nopanel #paneltab{left:0}
 <p><strong>Genius loci</strong> è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.</p>
 <p>Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. <strong>Tutte le soglie sono ipotesi</strong> (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.</p>
 <h2>Scegliere la zona</h2>
-<p>La griglia è nascosta: passando col mouse, sotto il puntatore compare la casella del livello in vista centrata lì (contorno pieno) e, tratteggiato, il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero. Rotella: zoom della mappa. Ctrl + rotella: livello delle caselle, uno alla volta. Il pulsante ⬡ mostra la griglia intera.</p>
+<p>La griglia è nascosta: passando col mouse, sotto il puntatore compare la casella del livello in vista centrata lì: a tratto pieno il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero e che verrà generata; tratteggiato l'esagono di riferimento. A L1 c'è solo l'esagono. Lo sfondo (OpenStreetMap, satellite, rilievo...) ha la sua opacità, accanto al menu: abbassandola sfuma verso il bianco o il nero del tema; a zero resta solo la mappa storica. Rotella: zoom della mappa. Ctrl + rotella: livello delle caselle, uno alla volta. Il pulsante ⬡ mostra la griglia intera.</p>
 <p><strong>Doppio clic</strong> su un punto: ricostruisce subito quella casella. È come un clic singolo seguito da «Centra e ricostruisci».</p>
 <p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Generando… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.</p>
 <p>In cima al pannello, a mappa pronta: opacità (vale per tutto, anche fiumi e strade), «Rigenera» (si evidenzia se cambi modalità o parametri: le opzioni non cambiano la mappa finché non rigeneri) e «Scarta la mappa» (toglie anche il contorno della zona).</p>
@@ -283,8 +283,8 @@ body.nopanel #paneltab{left:0}
 </tr>
 <tr>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Lago: conca chiusa profonda; mare: terre sotto 0,3 m collegate al bordo.</td>
-<td style="text-align: left;">conca oltre 3 m</td>
+<td style="text-align: left;">Lago: superficie piatta del rilievo (l'acqua ha quota costante) che sta più in basso delle rive; le conche chiuse senza superficie piatta restano umide, non acqua (nelle pianure il rilievo ha buche finte: città, cave, rumore). Mare: terre sotto 0,3 m collegate al bordo.</td>
+<td style="text-align: left;">piatto entro 5 cm, almeno 0,3 km², al massimo il 10% delle rive più basso di 1,5 m</td>
 </tr>
 <tr>
 <td style="text-align: left;">Umido</td>
@@ -328,7 +328,7 @@ body.nopanel #paneltab{left:0}
 </tr>
 <tr>
 <td style="text-align: left;">Strade</td>
-<td style="text-align: left;">Ogni abitato si collega ai vicini senza nessuno in mezzo, sul percorso meno faticoso (più facile nell'aperto). Strada se il traffico (popolazioni / distanza²) ripaga l'investimento, altrimenti sentiero. Strade maestre: i percorsi più facili tra città vicine. Ponti sulle maestre sopra i fiumi maggiori.</td>
+<td style="text-align: left;">Ogni abitato si collega ai vicini senza nessuno in mezzo, sul percorso meno faticoso (più facile nell'aperto). Strada se il traffico (popolazioni / distanza²) ripaga l'investimento, altrimenti sentiero. Sulla mappa due sole classi: strada (le strade e i percorsi più facili tra città vicine, che il motore tratta a parte) e sentiero. Niente strade sull'acqua: le rotte per mare o per lago richiedono un segno proprio, non ancora fatto. Ponti sulle maestre sopra i fiumi maggiori.</td>
 <td style="text-align: left;">quota di strade 8% + densità/150 + quota urbana/80, tra 12% e 60% (× manopola); ponti da 100 km²</td>
 </tr>
 <tr>
@@ -452,8 +452,8 @@ body.nopanel #paneltab{left:0}
 <li><strong>A · Colori</strong>: il colore della casella è la copertura (campi, bosco, palude, acque...).</li>
 <li><strong>B · Quota e icone</strong>: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua è un tratteggio blu sopra il colore della quota (il mare, che quota non ha, su fondo grigio azzurro chiaro). La palude non è acqua: è terra impregnata, con vegetazione, allagata solo a tratti; ha la sua icona (ciuffi sopra due linee d'acqua) e un segno piccolo in aggiunta dove supera il 25% della casella.</li>
 <li><strong>Acque interne</strong> = acqua aperta tutto l'anno: laghi, stagni, fiumi più larghi di una cella del rilievo. Un fiume stretto resta una linea, non colora la casella (fino alla build 6 ogni fiume rendeva acqua le celle che attraversava: troppe caselle azzurre alle scale grandi).</li>
-<li><strong>Abitati</strong>: case. Casa grande rossa = città (con il nome), casa piccola = villaggio (visibile da L5 in giù).</li>
-<li>In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom, e si assottigliano solo quando le caselle sono più piccole di pochi pixel (lì restano anche solo i fiumi visibili a quella scala). Sotto gli 8 pixel per casella i bordi delle caselle spariscono e la mappa si legge come un mosaico. Niente fiumi né frecce sulle caselle di mare.</li>
+<li><strong>Un elemento per casella</strong>: ogni casella mostra solo la sua classe prevalente (colore in A, icona in B). La casa compare solo dove l'abitato è la classe della casella (casa grande rossa se c'è una città); altrimenti l'abitato c'è ma non prevale, e della città resta solo il nome. Ai livelli grandi quindi le case spariscono: è coerente con la scala.</li>
+<li>In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade chiare continue con bordo grigio, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom, e si assottigliano solo quando le caselle sono più piccole di pochi pixel (lì restano anche solo i fiumi visibili a quella scala). Sotto gli 8 pixel per casella i bordi delle caselle spariscono e la mappa si legge come un mosaico. Niente fiumi né frecce sulle caselle di mare.</li>
 </ul>
 <h2>Manopole (Avanzato)</h2>
 <table>

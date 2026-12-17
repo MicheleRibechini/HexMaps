@@ -71,8 +71,16 @@ function generate(A,T,log=()=>{}){
   for(let i=0;i<N;i++){if(!stream[i])continue;const A_=acc[i]*ckm,w=1.5*Math.sqrt(A_),rad=Math.round(w/2/cm),r=(i/W)|0,c=i%W;
     let j=i,n=0;const nn=Math.round(8000/cm);while(n<nn&&recv[j]>=0){j=recv[j];n++}const grad=n?(f[i]-f[j])/(n*cm*1.1):1;const isNav=A_>=3000&&grad<0.001;
     for(let dr=-rad;dr<=rad;dr++)for(let dc=-rad;dc<=rad;dc++){if(dr*dr+dc*dc>rad*rad+0.5)continue;const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=H||cc>=W)continue;const k=rr*W+cc;rivers[k]=1;if(isNav)nav[k]=1;if(w>=cm*0.8)openW[k]=1}}
-  // conca chiusa profonda oltre 3 m = lago; meno profonda = palude persistente (ipotesi)
-  for(let i=0;i<N;i++){if(sea[i]||(f[i]-dem[i]>3&&slope[i]<1))openW[i]=1;land[i]=openW[i]?0:1}
+  // lago = superficie piatta nel rilievo (l'acqua ha quota costante) che e' un minimo locale: quasi tutti i vicini del bordo stanno piu' in alto
+  // (al massimo il 10% piu' in basso di oltre 1,5 m: l'emissario; le rive del rilievo sono rumorose). Almeno 0,3 km² (ipotesi). Le conche chiuse senza superficie piatta restano umide (palude), non acqua:
+  // nelle pianure il rilievo ha buche finte (citta', cave, rumore) che prima diventavano laghi.
+  {const flat=new Uint8Array(N),seen=new Uint8Array(N),minC=Math.max(20,0.3e6/(cm*cm));
+   for(let r=1;r<H-1;r++)for(let c=1;c<W-1;c++){const i=r*W+c,z=dem[i];let ok=1;for(let k=0;k<8&&ok;k++)if(Math.abs(dem[i+DR[k]*W+DC[k]]-z)>0.05)ok=0;flat[i]=ok}
+   for(let s0=0;s0<N;s0++){if(!flat[s0]||seen[s0]||sea[s0])continue;const comp=[s0],z0=dem[s0];seen[s0]=1;let lo=0,bd=0;
+     for(let q=0;q<comp.length;q++){const i=comp[q],r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;
+       if(Math.abs(dem[j]-z0)<=0.05){if(!seen[j]){seen[j]=1;comp.push(j)}}else{bd++;if(dem[j]<z0-1.5)lo++}}}
+     if(comp.length>=minC&&lo<=0.1*bd)for(const i of comp)openW[i]=1}}
+  for(let i=0;i<N;i++){if(sea[i])openW[i]=1;land[i]=openW[i]?0:1}
   // ===== fertilita' a campana sull'umidita' del suolo (TWI), lisciata a scala di campo
   const twi=new Float32Array(N);for(let i=0;i<N;i++)twi[i]=Math.log(acc[i]*cm/(Math.tan(slope[i]*Math.PI/180)+0.001));
   const ts=[];for(let i=0;i<N;i+=5)ts.push(twi[i]);ts.sort((a,b)=>a-b);

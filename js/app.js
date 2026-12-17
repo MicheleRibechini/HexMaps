@@ -38,14 +38,13 @@
     topo: ["OpenTopoMap (rilievo)", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 17, attribution: "© OpenTopoMap, © OpenStreetMap" })],
     esritopo: ["Esri topografica", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Tiles © Esri" })],
     sat: ["Esri satellite", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Tiles © Esri" })],
-    relief: ["Rilievo ombreggiato (sempre disponibile)", () => new Relief({ maxZoom: 22, maxNativeZoom: 15, attribution: "Rilievo: Terrarium (Mapzen/AWS)" })],
-    none: ["Nessuno sfondo", () => L.layerGroup()]
+    relief: ["Rilievo ombreggiato (sempre disponibile)", () => new Relief({ maxZoom: 22, maxNativeZoom: 15, attribution: "Rilievo: Terrarium (Mapzen/AWS)" })]
   };
   let baseLayer = null, baseKey = "", tileErr = 0;
   function setBase(k) {
     if (baseLayer) map.removeLayer(baseLayer);
     baseKey = k; baseLayer = BASE[k][1](); baseLayer.addTo(map); tileErr = 0; $("basemap").value = k;
-    if (baseLayer.on) baseLayer.on("tileerror", () => { if (++tileErr == 6 && baseKey != "relief" && baseKey != "none") { log("Lo sfondo non risponde: passo al rilievo ombreggiato."); setBase("relief"); } });
+    if (baseLayer.on) baseLayer.on("tileerror", () => { if (++tileErr == 6 && baseKey != "relief") { log("Lo sfondo non risponde: passo al rilievo ombreggiato."); setBase("relief"); } });
   }
   $("basemap").innerHTML = Object.entries(BASE).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("");
   $("basemap").onchange = e => setBase(e.target.value);
@@ -89,6 +88,9 @@
   $("how").onclick = () => $("howto").showModal(); $("howclose").onclick = () => $("howto").close();
   $("howto").addEventListener("click", e => { if (e.target == $("howto")) $("howto").close(); });
   $("theme").onclick = () => { st.dark = !st.dark; document.documentElement.dataset.theme = st.dark ? "dark" : "light"; redraw(); };
+  // opacita' dello sfondo: a zero resta solo il fondo del tema (nero o bianco) e la mappa storica
+  const setBgOp = v => { st.bgOpacity = v; map.getPane("tilePane").style.opacity = v; $("bgop").value = v; };
+  $("bgop").oninput = e => setBgOp(+e.target.value); setBgOp(1);
   $("paneltab").onclick = () => { document.body.classList.toggle("nopanel"); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹"; setTimeout(() => map.invalidateSize(), 250); };
   function mpp() { const c = map.getSize().divideBy(2); return map.distance(map.containerPointToLatLng(c), map.containerPointToLatLng(c.add([100, 0]))) / 100; }
   function autoLevel() { const m = mpp(); for (const l of H.LEVELS) if (l.dist / m >= 18) return l.L; return 10; }
@@ -152,7 +154,7 @@
   // terreno dalla pendenza media della casella (ipotesi): pianura < 5%, collina < 15%, montagna < 35%, ripido oltre
   const TER = [["Pianura", "#ece6c8", 5], ["Collina", "#cdb98a", 15], ["Montagna", "#a27b55", 35], ["Ripido", "#6b4a35", 1e9]];
   const terOf = sl => TER.findIndex(t => sl < t[2]);
-  const ROADN = ["", "sentiero", "strada", "strada maestra"];
+  const ROADN = ["", "sentiero", "strada", "strada"];
   const PACE = { normale: ["Normale", 5, "#f2efe6"], lenta: ["Lenta", 2.5, "#d9822b"], ostacolo: ["Ostacolo", 0, "#3a3a3a"] };
 
   function draw(x, s) {
@@ -224,9 +226,8 @@
     if (px < 16) return; const s = Math.min(9, px * 0.18);
     for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const p = PC(g), t = h.n || 1;
       if ((h.cnt[7] + h.cnt[9]) / t >= 0.5) continue;
-      let k = h.cov; if (k == 0 && h.pop) { let b = 1; for (let c = 1; c < NC; c++) if (c != 7 && c != 9 && h.cnt[c] > h.cnt[b]) b = c; k = b; } // l'abitato ha gia' il suo simbolo: l'icona dice cosa c'e' attorno
-      const f = GLYPH[k]; if (f) f(x, p.x, p.y, s);
-      if (k != 6 && h.cnt[6] / t >= 0.25) GLYPH[6](x, p.x + s * 1.3, p.y + s * .9, s * .55); } // umido: segno piccolo in aggiunta
+      // un solo simbolo per casella, quello della classe prevalente; l'abitato lo disegna il livello degli abitati (casa)
+      const k = h.cov; if (k == 0 && st.show.towns) continue; const f = GLYPH[k]; if (f) f(x, p.x, p.y, s); }
   }
   function hexColor(h, L) {
     if (st.style == "B" && st.view == "cov") return hexColorB(h);
@@ -254,12 +255,12 @@
     // strade e fiumi: spessore costante sullo schermo a ogni zoom (non scala con le caselle)
     // con caselle piccolissime sullo schermo le linee si assottigliano e restano solo i fiumi che si vedrebbero a quella scala
     const LW = Math.max(1, Math.min(2.2, px * 0.45)); let Lvis = 1; while (Lvis < 10 && H.lv(Lvis).dist / mpp() < 10) Lvis++;
-    if (st.show.roads) for (const cl of [1, 2, 3]) {
+    // due sole classi sulla mappa: strada (continua) e sentiero (tratteggiato). Alle scale grandi restano solo le strade piu' importanti.
+    if (st.show.roads) for (const cl of [1, 2]) {
       if (cl == 1 && (!st.show.paths || L >= 6)) continue;
-      if (cl == 2 && L >= 7) continue; // alle scale grandi solo le strade maestre
-      x.strokeStyle = cl == 3 ? "#f4f4f0" : "#d9c39a"; x.lineWidth = LW; x.setLineDash(cl == 1 ? [4, 4] : []);
-      x.beginPath(); for (const [a, b, c] of lvd.roads) { if (c != cl) continue; const pa = PC(geo(L, lvd.hexes[a].q, lvd.hexes[a].r)), pb = PC(geo(L, lvd.hexes[b].q, lvd.hexes[b].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
-      if (cl == 3) { x.save(); x.lineWidth = LW + 1.6; x.strokeStyle = "rgba(60,60,60,.55)"; x.stroke(); x.restore(); }
+      x.strokeStyle = cl == 2 ? "#f1e6cc" : "#d9c39a"; x.lineWidth = LW; x.setLineDash(cl == 1 ? [4, 4] : []);
+      x.beginPath(); for (const [a, b, c] of lvd.roads) { if (cl == 1 ? c != 1 : (c < 2 || (c == 2 && L >= 7))) continue; const pa = PC(geo(L, lvd.hexes[a].q, lvd.hexes[a].r)), pb = PC(geo(L, lvd.hexes[b].q, lvd.hexes[b].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
+      if (cl == 2) { x.save(); x.lineWidth = LW + 1.6; x.strokeStyle = "rgba(60,60,60,.5)"; x.stroke(); x.restore(); }
       x.stroke(); x.setLineDash([]);
     }
     // fiumi: stesso azzurro e stesso spessore; i non navigabili tratteggiati. Mai nel mare.
@@ -283,10 +284,11 @@
     // abitati
     if (st.show.towns) {
       x.font = "600 12px Inter, system-ui, sans-serif"; x.textBaseline = "middle";
-      for (const h of lvd.hexes) { if (!h.pop) continue; const p = PC(geo(L, h.q, h.r));
-        if (h.town) { const r = Math.max(5, Math.min(px * 0.3, 4 + Math.sqrt(h.townPop) / 12)); house(x, p.x, p.y, r, "#8e1f17");
-          if (h.name) { x.lineWidth = 3; x.strokeStyle = "rgba(0,0,0,.65)"; x.strokeText(h.name, p.x + r + 4, p.y); x.fillStyle = "#fff"; x.fillText(h.name, p.x + r + 4, p.y); } }
-        else if (L <= 5 && px > 9) house(x, p.x, p.y, Math.max(2.5, Math.min(px * 0.14, 2.5 + Math.sqrt(h.pop) / 16)), "#6e2a2a");
+      // una casa solo dove l'abitato e' la classe della casella (un elemento per casella); il nome della citta' resta come toponimo
+      x.font = "italic 600 12px Georgia, serif";
+      for (const h of lvd.hexes) { if (!h.pop && h.cov != 0) continue; const p = PC(geo(L, h.q, h.r)); let r = 0;
+        if (h.cov == 0 && px > 6) { r = h.town ? Math.max(5, Math.min(px * 0.3, 4 + Math.sqrt(h.townPop) / 12)) : Math.max(2.5, Math.min(px * 0.16, 7)); house(x, p.x, p.y, r, h.town ? "#8e1f17" : "#6e2a2a"); }
+        if (h.town && h.name) { x.lineWidth = 3; x.strokeStyle = "rgba(0,0,0,.65)"; x.strokeText(h.name, p.x + r + 4, p.y); x.fillStyle = "#fff"; x.fillText(h.name, p.x + r + 4, p.y); }
       }
     }
   }
@@ -296,8 +298,13 @@
     if (L > 1) for (const [q, r] of H.children(0, 0)) { const cs = H.corners(L - 1, q, r); for (let e = 0; e < 6; e++) { const [dq, dr] = H.EDGE_NB[e], [pq, pr] = H.parent(q + dq, r + dr); if (pq || pr) segs.push([cs[e], cs[(e + 1) % 6]]); } }
     H.setOrigin(o[0], o[1]); return { L, hex, segs }; }
   function drawTpl(x) { const T = st.tpl; x.save(); x.lineJoin = "round";
-    if (T.segs.length) { x.beginPath(); for (const [a, b] of T.segs) { const pa = P(a), pb = P(b); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); } x.lineWidth = 2.6; x.strokeStyle = "rgba(255,255,255,.55)"; x.stroke(); x.setLineDash([4, 3]); x.lineWidth = 1.2; x.strokeStyle = "#111"; x.stroke(); x.setLineDash([]); }
-    x.beginPath(); T.hex.forEach((c, i) => { const p = P(c); i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y); }); x.closePath(); x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.lineWidth = 1.6; x.strokeStyle = "#111"; x.stroke(); x.restore(); }
+    // pieno: l'area vera (contorno dei 25 figli; a L1 l'esagono stesso). Tratteggiato: l'esagono di riferimento
+    const solid = path => { path(); x.setLineDash([]); x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.lineWidth = 1.6; x.strokeStyle = "#111"; x.stroke(); };
+    const hexPath = () => { x.beginPath(); T.hex.forEach((c, i) => { const p = P(c); i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y); }); x.closePath(); };
+    if (T.segs.length) { solid(() => { x.beginPath(); for (const [a, b] of T.segs) { const pa = P(a), pb = P(b); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); } });
+      hexPath(); x.lineWidth = 2.6; x.strokeStyle = "rgba(255,255,255,.55)"; x.stroke(); x.setLineDash([5, 4]); x.lineWidth = 1.2; x.strokeStyle = "#111"; x.stroke(); x.setLineDash([]); }
+    else solid(hexPath);
+    x.restore(); }
   let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; redraw(); }); };
   const updTpl = () => { st.tpl = !st.gridOn && st.mouse && st.mode != "select" ? tplAt(st.mouse.lat, st.mouse.lng) : null; };
   map.on("mousemove", e => { st.mouse = e.latlng; if (st.mode != "select") { if (!st.gridOn) { updTpl(); reqRedraw(); } return; } const [q, r] = H.fromLatLng(st.selLevel, e.latlng.lat, e.latlng.lng); if (!st.hover || st.hover.q != q || st.hover.r != r) { st.hover = { L: st.selLevel, q, r }; redraw(); } });
@@ -528,7 +535,7 @@
       // strade: sequenze di caselle lungo i percorsi del motore, centro-centro
       const seg = new Map();
       for (const p of (S.paths || [])) { let last = -1;
-        for (let k = 0; k < p.p.length; k += 2) { const h = pix[p.p[k] * W + p.p[k + 1]]; if (h < 0) { last = -1; continue; } if (last >= 0 && h != last) { const a = Math.min(h, last), b = Math.max(h, last), kk = a * 1e7 + b; seg.set(kk, Math.max(seg.get(kk) || 0, p.cl || 1)); } last = h; } }
+        for (let k = 0; k < p.p.length; k += 2) { const ii = p.p[k] * W + p.p[k + 1], h = pix[ii]; if (h < 0 || !S.land[ii]) { last = -1; continue; } if (last >= 0 && h != last) { const a = Math.min(h, last), b = Math.max(h, last), kk = a * 1e7 + b; seg.set(kk, Math.max(seg.get(kk) || 0, p.cl || 1)); } last = h; } }
       lv[L].roads = [...seg].map(([kk, c]) => [Math.floor(kk / 1e7), kk % 1e7, c]);
       // una strada sulla casella anche se il percorso la attraversa solo in parte
       for (const [a, b, c] of lv[L].roads) { if (c > hexes[a].road) hexes[a].road = c; if (c > hexes[b].road) hexes[b].road = c; }
@@ -598,7 +605,7 @@
     river: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3d8fd6" stroke-width="2.2" stroke-dasharray="5 3"/></svg>',
     nav: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3d8fd6" stroke-width="2.2"/></svg>',
     cur: '<svg width="14" height="12"><polyline points="4,2 10,6 4,10" fill="none" stroke="#1f5fae" stroke-width="1.6"/></svg>',
-    main: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#666" stroke-width="3.8"/><line x1="1" y1="5" x2="21" y2="5" stroke="#f4f4f0" stroke-width="2.2"/></svg>',
+    main: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#666" stroke-width="3.8"/><line x1="1" y1="5" x2="21" y2="5" stroke="#f1e6cc" stroke-width="2.2"/></svg>',
     road: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#d9c39a" stroke-width="2.2"/></svg>',
     path: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#d9c39a" stroke-width="2.2" stroke-dasharray="4 4"/></svg>',
     bridge: '<svg width="16" height="10"><rect x="2" y="3" width="12" height="4.5" fill="#1c1c1c" stroke="#fff"/></svg>',
@@ -622,7 +629,7 @@
       else if (st.view == "ter") { title = "Terreno (pendenza media)"; base = TER.map((t, i) => sw(t[1], `${t[0]}${i < 3 ? " &lt; " + t[2] + "%" : ""}`)); }
       else if (st.style == "B") { title = "Quota (colore) e copertura (icone)"; base = [sw(rgb(hypso(0)), "0 m"), sw(rgb(hypso(250)), "250"), sw(rgb(hypso(500)), "500"), sw(rgb(hypso(800)), "800"), sw(rgb(hypso(1200)), "1.200"), sw(rgb(hypso(1800)), "1.800+"), sw(HATCH_CSS + "," + rgb(hypso(100)), "Acque interne"), sw(HATCH_CSS + ",#dde7ee", "Mare")].concat([0, 1, 2, 3, 4, 5, 6, 8].map(k => `<span><img src="${glyphURL(k)}" width="14" height="14" alt=""> ${COV[k][0]}</span>`)); }
       else { title = "Copertura"; const present = new Set(); for (const h of st.res.lv[resLevel()].hexes) present.add(h.cov); base = COV.map((c, i) => present.has(i) ? sw(c[1], c[0]) : "").filter(Boolean); }
-      const el = [ic("nav", "Fiume navigabile"), ic("river", "Fiume minore"), ic("cur", "Corrente"), ic("main", "Strada maestra"), ic("road", "Strada")].concat(st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("bridge", "Ponte"), ic("town", "Città"), ic("vil", "Villaggio (da L5 in giù)")]);
+      const el = [ic("nav", "Fiume navigabile"), ic("river", "Fiume minore"), ic("cur", "Corrente"), ic("main", "Strada")].concat(st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("bridge", "Ponte"), ic("town", "Città"), ic("vil", "Abitato")]);
       html = `<div class="lg"><b>${title}</b>${base.join("")}</div><div class="lg"><b>Elementi</b>${el.join("")}</div>`;
     }
     $("legend").hidden = false; if ($("legend").dataset.h !== html) { $("legend").innerHTML = html; $("legend").dataset.h = html; }

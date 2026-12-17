@@ -39,7 +39,7 @@ Come nei layer di OpenStreetMap, ogni casella ha tre strati separati.
 
 - **Terreno**: quota media e pendenza media. Classi (ipotesi): pianura sotto il 5%, collina sotto il 15%, montagna sotto il 35%, ripido oltre.
 - **Copertura**, cioè cosa c'è sopra (il colore della casella, la classe più presente): abitato, seminativo, colture permanenti, prato e pascolo, landa e macchia, bosco, palude, acque interne, roccia nuda, mare. L'abitato colora la casella solo se ne copre almeno il 40%; sotto, è un simbolo.
-- **Elementi**, disegnati sopra: fiumi (da centro a centro, più spessi con il bacino; blu scuro se navigabili) con un ">" vicino a ogni lato da cui l'acqua esce; strade maestre, strade e sentieri; ponti; città e villaggi.
+- **Elementi**, disegnati sopra: fiumi (da centro a centro, più spessi con il bacino; blu scuro se navigabili) con un ">" vicino a ogni lato da cui l'acqua esce; strade e sentieri (niente strade sull'acqua); ponti; case solo dove l'abitato è la classe prevalente della casella, nomi delle città.
 
 Il colore delle caselle si sceglie tra copertura (predefinito), terreno, marcia e quota media.
 
