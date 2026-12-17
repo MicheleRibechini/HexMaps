@@ -4,7 +4,7 @@
   const H = window.HexGrid, D = window.HexData, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
-    regionStyle: "mid", lockLevel: 0, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7, style: "A",
+    lockLevel: 0, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7, style: "A",
     view: "cov", show: { rivers: true, roads: true, paths: false, towns: true }, route: null, trip: { pts: [] }, opacity: 0.85
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; const s_ = document.getElementById("status"); if (s_) s_.textContent = t.trim(); };
@@ -222,12 +222,12 @@
     8: (x, c, y, s) => { x.fillStyle = "#666"; x.beginPath(); x.moveTo(c - s, y + s * .7); x.lineTo(c - s * .2, y - s * .8); x.lineTo(c + s * .25, y - s * .1); x.lineTo(c + s * .5, y - s * .45); x.lineTo(c + s, y + s * .7); x.closePath(); x.fill(); }
   };
   const glyphCache = {}; function glyphURL(k) { if (!glyphCache[k]) { const c = document.createElement("canvas"); c.width = c.height = 28; const x = c.getContext("2d"); x.fillStyle = "#f2efe6"; x.fillRect(0, 0, 28, 28); GLYPH[k](x, 14, 14, 10); glyphCache[k] = c.toDataURL(); } return glyphCache[k]; }
-  function drawIcons(x, lvd, L, M, px) {
+  function drawIcons(x, lvd, L, M, px, detail) {
     if (px < 16) return; const s = Math.min(9, px * 0.18);
     for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const p = PC(g), t = h.n || 1;
-      if ((h.cnt[7] + h.cnt[9]) / t >= 0.5) continue;
+      if (h.cnt ? (h.cnt[7] + h.cnt[9]) / t >= 0.5 : h.cov == 7 || h.cov == 9) continue;
       // un solo simbolo per casella, quello della classe prevalente; l'abitato lo disegna il livello degli abitati (casa)
-      const k = h.cov; if (k == 0 && st.show.towns) continue; const f = GLYPH[k]; if (f) f(x, p.x, p.y, s); }
+      const k = h.cov; if (k == 0 && st.show.towns && !detail) continue; const f = GLYPH[k]; if (f) f(x, p.x, p.y, s); }
   }
   function hexColor(h, L) {
     if (st.style == "B" && st.view == "cov") return hexColorB(h);
@@ -551,7 +551,7 @@
     ["3 Insediamenti", "Punteggio di sito (chiaro = migliore). Città in rosso, villaggi in bruno."],
     ["4 Dove si apre", "Ordine in cui si apre la terra: giallo per primo, viola resta bosco."],
     ["5 Copertura", "Campi, colture, prati, landa, bosco, palude."],
-    ["6 Strade", "Strade maestre, strade e ponti (rosso)."],
+    ["6 Strade", "Strade tra città, strade e ponti (rosso). Sulla mappa finale diventano tutte «strada»."],
     ["7 Mappa", "La mappa storica disegnata come una carta."],
     ["8 Esagoni", "La mappa storica a esagoni. Clic su una casella per i dettagli."]];
   $("steps").innerHTML = STEPS.map((s, i) => `<button data-i="${i}">${s[0]}</button>`).join("");
@@ -620,8 +620,8 @@
     else if (k == 1) html = [sw("#3b6fb5", "Fiumi e laghi"), sw("#14377a", "Navigabile"), sw("#ffffff", "Verso della corrente"), sw("#5fa89c", "Umido stagionale"), sw("#286e5a", "Palude persistente")].join("");
     else if (k == 2) html = [sw("#fae6b4", "Sito migliore"), sw("#3c3c46", "Sito peggiore"), sw("#be1e1e", "Città"), sw("#7a2e2e", "Villaggio")].join("");
     else if (k == 3) html = [sw("#fde725", "Aperto per primo"), sw("#440154", "Ultimo, resta bosco"), sw("#ffffff", "Limite raggiunto")].join("");
-    else if (k == 6) html = COV.map((c, i) => sw(rgb(MPAL[i]), c[0])).join("") + [sw("#7fb4d6", "Fiume"), sw("#f6d7a7", "Strada maestra"), sw("#fff6e0", "Strada"), sw("#222", "Città, villaggio")].join("");
-    else if (k < 6) html = COV.map(c => sw(c[1], c[0])).join("") + (k == 5 ? [sw("#4d1a08", "Strada maestra"), sw("#8c5933", "Strada"), sw("#ff3333", "Ponte")].join("") : "");
+    else if (k == 6) html = COV.map((c, i) => sw(rgb(MPAL[i]), c[0])).join("") + [sw("#7fb4d6", "Fiume"), sw("#f6d7a7", "Strada tra città"), sw("#fff6e0", "Strada"), sw("#222", "Città, villaggio")].join("");
+    else if (k < 6) html = COV.map(c => sw(c[1], c[0])).join("") + (k == 5 ? [sw("#4d1a08", "Strada tra città"), sw("#8c5933", "Strada"), sw("#ff3333", "Ponte")].join("") : "");
     else {
       let base, title;
       if (st.view == "pace") { title = "Marcia"; base = Object.values(PACE).map(p => sw(p[2], `${p[0]}${p[1] ? " " + fmt(p[1], 1) + " km/h" : ""}`)); }
@@ -788,12 +788,15 @@
       const small = st.res.Lsel < 4 && L < st.res.Lsel, inZone = h => { const [a, b] = H.ancestor(L, h.q, h.r, st.res.Lsel); return a == st.res.sel.q && b == st.res.sel.r; };
       const groups = new Map(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M) || (small && !inZone(h))) continue; const col = hexColorD(h, L); (groups.get(col) || groups.set(col, []).get(col)).push(g); }
       for (const [col, list] of groups) { x.beginPath(); for (const g of list) pathHex(x, g); x.fillStyle = col; x.fill(); }
-      if (st.style == "B") drawIcons(x, { hexes: small ? lvd.hexes.filter(inZone) : lvd.hexes }, L, M, H.lv(L).dist / mpp());
+      if (st.style == "B") { const hs = small ? lvd.hexes.filter(inZone) : lvd.hexes; x.beginPath(); let any = 0;
+        for (const h of hs) if (h.cov == 7 || h.cov == 9) { const g = geo(L, h.q, h.r); if (onScreen(g, M)) { pathHex(x, g); any = 1; } }
+        if (any) { x.fillStyle = hatch(x); x.fill(); }
+        drawIcons(x, { hexes: hs }, L, M, H.lv(L).dist / mpp(), true); }
       if (L <= 2) { x.lineWidth = 0.4; x.strokeStyle = "rgba(255,255,255,.45)"; x.beginPath(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (onScreen(g, M)) halfHex(x, g); } x.stroke(); }
       for (const l of d.lines) { if (seen.has(l.id)) continue; seen.add(l.id); x.beginPath(); l.ll.forEach((p, j) => { const pp = P(p); j ? x.lineTo(pp.x, pp.y) : x.moveTo(pp.x, pp.y); });
         if (l.k == "siepe") { x.setLineDash([2, 3]); x.lineWidth = 3; x.strokeStyle = "#1d5a2a"; } else { x.setLineDash([]); x.lineWidth = 4; x.strokeStyle = "#4a4038"; } x.stroke(); x.setLineDash([]); } }
   }
-  const hexColorD = (h, L) => { if (st.style != "B") return COV[h.cov][1]; if (h.cov == 7 || h.cov == 9) return "#8fc0e6";
+  const hexColorD = (h, L) => { if (st.style != "B") return COV[h.cov][1]; if (h.cov == 9) return "#dde7ee";
     if (h.elev === undefined) { const R = st.res, Lm = R.Lmin, [q, r] = L < Lm ? H.ancestor(L, h.q, h.r, Lm) : [h.q, h.r], i = R.lv[Lm].idx.get(H.key(q, r)); h.elev = i === undefined ? 0 : R.lv[Lm].hexes[i].elev; }
     return rgb(hypso(h.elev)); };
   document.addEventListener("click", e => { let b = e.target.closest("[data-rebuild]"); if (b) { const [la, lo] = b.dataset.rebuild.split(",").map(Number); map.closePopup(); rebuild(la, lo); return; }
@@ -812,13 +815,14 @@
     if (st.show.rivers) { out.push(`<g stroke-linecap="round" fill="none">`); for (const h of lvd.hexes) { if (h.riv < thr || !h.down) continue; const [a, b] = C(h.q, h.r);
       let c, d; if (h.down.ll) { const [u, v] = H.fwd(h.down.ll[0], h.down.ll[1]); c = X(u); d = Y(v); } else [c, d] = C(lvd.hexes[h.down.i].q, lvd.hexes[h.down.i].r);
       out.push(`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${h.nav ? "#123a7a" : "#3b78c4"}" stroke-width="${f(dist * Math.min(0.22, 0.05 + Math.log10(h.riv / thr + 1) * 0.06))}"/>`); } out.push("</g>"); }
-    if (st.show.roads) { out.push(`<g stroke-linecap="round">`); for (const [a, b, c] of lvd.roads) { if (c == 1 && !st.show.paths) continue; if (c == 2 && L >= 6) continue; const [p, q] = C(lvd.hexes[a].q, lvd.hexes[a].r), [r, s] = C(lvd.hexes[b].q, lvd.hexes[b].r);
-      out.push(`<line x1="${p}" y1="${q}" x2="${r}" y2="${s}" stroke="${c == 3 ? "#5a1d0a" : c == 2 ? "#9b6438" : "#c9a47a"}" stroke-width="${f(dist * (c == 3 ? 0.14 : c == 2 ? 0.09 : 0.04))}"${c == 1 ? ` stroke-dasharray="${f(dist * .1)} ${f(dist * .1)}"` : ""}/>`); } out.push("</g>"); }
+    if (st.show.roads) { out.push(`<g stroke-linecap="round">`); for (const [a, b, c] of lvd.roads) { if (c == 1 && (!st.show.paths || L >= 6)) continue; if (c == 2 && L >= 7) continue; const [p, q] = C(lvd.hexes[a].q, lvd.hexes[a].r), [r, s] = C(lvd.hexes[b].q, lvd.hexes[b].r);
+      out.push(`<line x1="${p}" y1="${q}" x2="${r}" y2="${s}" stroke="${c >= 2 ? "#9b6438" : "#c9a47a"}" stroke-width="${f(dist * (c >= 2 ? 0.1 : 0.04))}"${c == 1 ? ` stroke-dasharray="${f(dist * .1)} ${f(dist * .1)}"` : ""}/>`); } out.push("</g>"); }
     if (st.show.towns) { const fs = dist * 0.42; out.push(`<g font-family="Georgia, serif" font-size="${f(fs)}">`);
-      for (const h of lvd.hexes) { if (!h.pop) continue; const [a, b] = C(h.q, h.r);
-        if (h.town) { const r = dist * 0.16; out.push(`<path d="M${f(a - r)} ${f(+b + r * .8)}V${f(b - r * .15)}L${f(a)} ${f(b - r)}L${f(+a + r)} ${f(b - r * .15)}V${f(+b + r * .8)}z" fill="#8e1f17" stroke="#fff" stroke-width="${f(r * .25)}"/>`);
-          if (h.name) out.push(`<text x="${f(+a + r * 1.6)}" y="${f(+b + fs * .35)}" fill="#111" stroke="#fff" stroke-width="${f(fs * .18)}" paint-order="stroke">${esc(h.name)}</text>`); }
-        else if (L <= 5) { const r = dist * 0.08; out.push(`<path d="M${f(a - r)} ${f(+b + r * .8)}V${f(b - r * .15)}L${f(a)} ${f(b - r)}L${f(+a + r)} ${f(b - r * .15)}V${f(+b + r * .8)}z" fill="#6e2a2a" stroke="#fff" stroke-width="${f(r * .25)}"/>`); } }
+      const hs = (a, b, r, col) => `<path d="M${f(a - r)} ${f(+b + r * .8)}V${f(b - r * .15)}L${f(a)} ${f(b - r)}L${f(+a + r)} ${f(b - r * .15)}V${f(+b + r * .8)}z" fill="${col}" stroke="#fff" stroke-width="${f(r * .25)}"/>`;
+      // come sulla mappa: casa solo dove l'abitato e' la classe della casella, nome della citta' sempre
+      for (const h of lvd.hexes) { if (!h.pop && h.cov != 0) continue; const [a, b] = C(h.q, h.r), r = h.cov == 0 ? dist * (h.town ? 0.16 : 0.1) : 0;
+        if (r) out.push(hs(a, b, r, h.town ? "#8e1f17" : "#6e2a2a"));
+        if (h.town && h.name) out.push(`<text x="${f(+a + r * 1.6 + dist * 0.05)}" y="${f(+b + fs * .35)}" font-style="italic" fill="#111" stroke="#fff" stroke-width="${f(fs * .18)}" paint-order="stroke">${esc(h.name)}</text>`); }
       out.push("</g>"); }
     const id = H.id(R.sel.L, R.sel.q, R.sel.r);
     return { svg: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(w)} ${f(hh)}" width="${Math.round(1600 * w / Math.max(w, hh))}" height="${Math.round(1600 * hh / Math.max(w, hh))}">\n<title>HexMaps ${id}, anno ${R.year}, caselle L${L}</title>\n<!-- coordinate: metri della griglia HexMaps (LAEA centrata su ${H.origin().map(v => v.toFixed(5)).join(", ")}), y verso sud -->\n${out.join("\n")}\n</svg>`, name: `hexmaps-${id.replace(/:/g, "_")}-${R.year}-L${L}` };
