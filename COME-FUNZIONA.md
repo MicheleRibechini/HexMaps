@@ -12,7 +12,7 @@ Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. N
 
 ## Scegliere la zona
 
-Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L6 a L8: zoomando di più si resta a L6, che serve un minimo di dintorni per città e strade). La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.
+Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.
 
 ## Input
 
@@ -88,7 +88,7 @@ Dove OSM non ha forme resta la classe del motore, interpolata tra le quattro cel
 
 ## Viaggio
 
-Come un navigatore, nella barra di ricerca: il primo luogo cercato (nome o coordinate) diventa la partenza; poi ogni ricerca, ogni «Aggiungi col clic» o «Aggiungi al viaggio» (clic sinistro o destro sulla mappa) aggiunge una tappa in coda. Le tappe si riordinano con le frecce e si tolgono con la croce. Dal clic su una casella, «Inizia viaggio da qui» apre il viaggio da quel punto. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.
+Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luogo e ne apre le informazioni. Da lì (o dal clic su una casella, o dal clic destro) «Indicazioni da qui» apre l'itinerario: una lista di tappe al posto della ricerca. Le tappe si aggiungono cercandole nel campo «Aggiungi una tappa», scrivendo lat, lng o cliccando sulla mappa; si riordinano con le frecce e si tolgono con la croce; la ✕ in alto chiude l'itinerario. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.
 
 ## Da dove vengono i dati
 

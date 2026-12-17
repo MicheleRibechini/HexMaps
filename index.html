@@ -44,13 +44,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:6px;align-items:center;font-size:12px}
 .bar span:nth-child(2){height:10px;border-radius:3px}.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .note{font-size:12px;color:var(--mut);margin-top:8px}
-#top{position:absolute;top:10px;left:calc(360px + 12px);right:12px;z-index:1000;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+#top{position:absolute;top:10px;left:calc(360px + 12px);right:12px;z-index:1000;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}
 body.nopanel #top{left:12px}
 #top>*{pointer-events:auto}
 .box{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:5px 7px;display:flex;gap:6px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #searchwrap{position:relative;width:280px}#search{width:100%}
-#tripbox{position:absolute;top:calc(100% + 10px);left:-10px;width:330px;max-height:60vh;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:6px 10px 8px;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:5}#tpts .tp{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}#tpts .tp b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:11px;flex:none}#tpts .tp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tpts button,#tripbox .trow button{min-height:26px;padding:2px 7px;font-size:12px}#tripbox .trow{display:flex;gap:6px;margin:6px 0}#routeinfo{margin:4px 0}
-#regen{width:100%;margin:8px 0;background:var(--acc2);color:#111;border:0}
+#tripbox{width:330px;max-height:70vh;overflow:auto}body.trip #search{display:none}body.trip #searchwrap{width:330px}#tripbox .trow{justify-content:space-between;align-items:center}#tadd{flex:1;min-width:0;font-size:13px;padding:5px 7px}#tres{border:1px solid var(--line);border-radius:8px;margin:4px 0;overflow:hidden}#tripbox .tp{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}#tripbox .tp b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:11px;flex:none}#tpts .tp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tpts button,#tripbox .trow button{min-height:26px;padding:2px 7px;font-size:12px}#tripbox .trow{display:flex;gap:6px;margin:6px 0}#routeinfo{margin:4px 0}
+#regen,#go{width:100%;margin:10px 0;background:var(--acc2);color:#111;border:0}
+.more{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.more summary{cursor:pointer;color:var(--mut);font-size:13px}
+body.busy,body.busy *{cursor:progress!important}
+#selinfo{font-size:15px;margin:6px 0 10px}#selinfo:empty{display:none}
 #results{z-index:6;position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--pan);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 .sr{padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--line)}.sr:hover{background:var(--pan2)}
 #levels{display:flex;gap:2px}#levels .lv{width:28px;min-height:28px;padding:0;font-size:12px;border-radius:6px}
@@ -83,34 +86,23 @@ body.nopanel #paneltab{left:0}
 <div id="top">
   <div class="box">
     <div id="searchwrap"><input id="search" type="text" placeholder="Cerca un luogo…" autocomplete="off" spellcheck="false"><div id="results" hidden></div>
-      <div id="tripbox" hidden><div id="tpts"></div><div class="trow"><button id="tclick" title="Ogni clic sulla mappa aggiunge una tappa">Aggiungi col clic</button><button id="tclose" title="Chiudi il viaggio">Chiudi</button></div><div id="routeinfo" class="small"></div><div class="small muted">Marcia (ipotesi): Normale 5 km/h, Lenta 2,5 km/h (bosco, palude, pendenza oltre 20%), Ostacolo su acqua e roccia. Fuori dalla mappa storica: linea a passo Normale.</div></div></div></div>
+      <div id="tripbox" hidden><div class="trow"><b>Itinerario</b><button id="tclose" title="Chiudi l'itinerario">✕</button></div><div id="tpts"></div>
+        <div class="tp tadd"><b style="background:#888">+</b><input id="tadd" type="text" placeholder="Aggiungi una tappa: cerca, scrivi lat, lng o clicca sulla mappa" autocomplete="off" spellcheck="false"></div><div id="tres" hidden></div>
+        <div id="routeinfo" class="small"></div><div class="small muted">Marcia (ipotesi): Normale 5 km/h, Lenta 2,5 km/h (bosco, palude, pendenza oltre 20%); Ostacolo su acqua e roccia. Fuori dalla mappa storica: linea a passo Normale.</div></div></div></div>
   <div class="box"><span class="small muted">Esagoni</span><div id="levels"></div><span id="lvinfo"></span></div>
   <div class="box"><select id="basemap" title="Sfondo"></select><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button><button id="how" title="Come funziona">? Come funziona</button></div>
 </div>
 
 <aside id="panel">
   <h1>HexMaps</h1>
-  <p class="sub">Esagoni frattali (×25 a ogni livello) e mappe storiche ricostruite dai dati di oggi con regole fisse. Nessuna IA, nessun caso.</p>
-
-  <h2>1. Zona <small>una casella da trasformare</small></h2>
-  <p class="note" style="margin-top:0">Per centrare la zona su un punto preciso: clic destro sulla mappa, oppure scrivi le coordinate.</p>
-  <div class="row" style="gap:6px"><input id="coord" type="text" placeholder="43.3188, 11.3308" style="flex:1"><button id="center" title="La casella 0:0 di ogni livello avrà il centro qui">Centra</button><button id="world" title="Torna alla griglia mondiale">Mondiale</button></div>
-  <p class="note" id="gridinfo"></p>
-  <div class="seg" id="sellv">
-    <button data-l="6" title="25 km²: dettaglio fino a 1.600 m², ma città e strade dipendono dai dintorni (meglio L7)">L6 · 25 km²</button>
-    <button data-l="7" class="on" title="625 km²: una provincia">L7 · 625 km²</button>
-    <button data-l="8" title="15.625 km²: un ducato (più lento, meno dettaglio)">L8 · 15.625 km²</button>
-  </div>
-  <button id="pick" style="width:100%;margin-top:8px">Scegli la casella sulla mappa</button>
+  <p class="sub" id="hint">Clic su un punto della mappa, poi «Centra e ricostruisci». La zona è la casella del livello in vista.</p>
   <div id="selinfo"></div>
-  <label for="detail" title="La generazione tiene la zona e fino a 3 livelli sotto. Meno livelli = rilievo meno fine = più veloce.">Dettaglio fino a</label><select id="detail"></select>
+  <button id="go" hidden>Ricostruisci</button>
 
-  <h2>2. Epoca <small>e regione</small></h2>
   <div class="seg" id="inmode"><button data-m="base">Base</button><button data-m="reg">Regione ed epoca</button><button data-m="adv">Avanzato</button></div>
-  <button id="regen" hidden title="Le opzioni cambiate valgono solo dopo aver rigenerato">Rigenera con queste opzioni</button>
-  <p class="note" id="m_base">Basta la zona: anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione).</p>
+  <p class="note" id="m_base">Anno 1300, regione dedotta dall'area.</p>
   <div id="m_reg">
-    <label for="arch">Archetipo regionale</label><select id="arch"></select>
+    <label for="arch">Regione</label><select id="arch"></select>
     <label for="year"><span class="row"><span>Anno</span><b id="yearv"></b></span></label>
     <input id="year" type="range" min="800" max="1850" step="10" value="1300">
     <p class="note" id="archnote"></p>
@@ -121,23 +113,18 @@ body.nopanel #paneltab{left:0}
     <div class="g2"><div><label for="regime">Regime</label><select id="regime"><option value="atlantico">Atlantico</option><option value="continentale">Continentale</option><option value="mediterraneo">Mediterraneo</option><option value="montano">Montano</option></select></div>
       <div><label for="fase">Fase</label><select id="fase"><option value="crescita">Crescita</option><option value="crisi">Crisi</option></select></div></div>
     <label for="prima">Densità prima della crisi</label><input id="prima" type="number" min="1" max="150" step="1">
-    <h2 style="font-size:17px;margin-top:14px">Manopole <small>regole del motore</small></h2>
+    <label for="detail">Livelli sotto la zona</label><select id="detail"></select>
+    <label class="chk"><input type="checkbox" id="osm" checked> Località e segni storici da OSM</label>
     <div id="knobs" class="g2k"></div>
     <button id="kreset" style="margin-top:8px">Ripristina i valori</button>
   </div>
-  <label class="chk"><input type="checkbox" id="osm" checked> Usa le località OSM (genius loci)</label>
-  <button id="go" disabled>Trasforma nella versione storica</button>
-  <div id="log"></div>
+  <button id="regen" hidden>Rigenera</button>
 
   <div id="result" hidden>
-    <h2>3. Risultato <small>passaggi sul posto</small></h2>
-    <button id="discard" style="width:100%;margin-bottom:8px">Scarta la mappa e torna alla vista normale</button>
     <div id="steps"></div>
     <p id="cap"></p>
-    <label for="opacity">Opacità</label><input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85">
     <div id="viewopts">
-      <label for="viewsel">Colora le caselle per</label>
-      <select id="viewsel"><option value="cov">Copertura (cosa c'è sul terreno)</option><option value="ter">Terreno (pianura, collina, montagna)</option><option value="pace">Marcia</option><option value="elev">Quota media</option></select>
+      <select id="viewsel"><option value="cov">Copertura</option><option value="ter">Terreno</option><option value="pace">Marcia</option><option value="elev">Quota</option></select>
       <div class="g2" style="margin-top:6px">
         <label class="chk"><input type="checkbox" id="sh_rivers" checked> Fiumi</label>
         <label class="chk"><input type="checkbox" id="sh_roads" checked> Strade</label>
@@ -147,14 +134,20 @@ body.nopanel #paneltab{left:0}
     </div>
     <div class="bars" id="bars"></div>
     <p class="note" id="info"></p>
-    <label>Esporta</label>
-    <div class="g3"><button id="export" title="Tutte le caselle di tutti i livelli generati, con i loro dati">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista, vettoriale">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
-    <p class="note" id="detailinfo">Dettaglio fine (L1-L3): è automatico. Zooma fino a L3 o sotto dentro la zona: l'app scarica le forme fini di OpenStreetMap della vista (edifici antichi, chiese, mura, boschi, campi, siepi, acque), le filtra per plausibilità storica e ridisegna le caselle.</p>
+    <div class="g3"><button id="export" title="Tutte le caselle di tutti i livelli, con i loro dati">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
+    <button id="discard" style="width:100%;margin-top:8px">Scarta la mappa</button>
   </div>
 
-
-
-  <p class="note" style="margin-top:22px">Griglia: proiezione equivalente ETRS89-LAEA (EPSG:3035), quindi ogni casella ha davvero la sua area; ogni casella ha esattamente 25 figli. Le soglie delle regole e gli archetipi sono ipotesi da tarare. Dati: rilievo Terrarium (Mapzen/AWS), località © OpenStreetMap.</p>
+  <details class="more"><summary>Altro</summary>
+    <label for="opacity">Opacità</label><input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85">
+    <label for="coord">Centro della griglia</label>
+    <div class="row" style="gap:6px"><input id="coord" type="text" placeholder="43.3188, 11.3308" style="flex:1"><button id="center" title="La casella 0:0 di ogni livello avrà il centro qui">Centra</button><button id="world" title="Torna alla griglia mondiale">Mondiale</button></div>
+    <p class="note" id="gridinfo"></p>
+    <button id="pick" style="width:100%">Scegli una casella senza ricentrare</button>
+    <div id="sellv" hidden></div>
+    <p class="note" id="detailinfo">Il dettaglio fine (L1-L3) è automatico: zoomando fino a L3 si scaricano le forme di OpenStreetMap della vista.</p>
+    <div id="log"></div>
+  </details>
 </aside>
 
 <button id="paneltab" title="Chiudi o apri il pannello">‹</button>
@@ -166,7 +159,7 @@ body.nopanel #paneltab{left:0}
 <p><strong>Genius loci</strong> è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.</p>
 <p>Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. <strong>Tutte le soglie sono ipotesi</strong> (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.</p>
 <h2>Scegliere la zona</h2>
-<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L6 a L8: zoomando di più si resta a L6, che serve un minimo di dintorni per città e strade). La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.</p>
+<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.</p>
 <h2>Input</h2>
 <ul>
 <li><strong>Base</strong>: solo la zona. Anno 1300, archetipo dedotto dall'area.</li>
@@ -412,7 +405,7 @@ body.nopanel #paneltab{left:0}
 </table>
 <p>Dove OSM non ha forme resta la classe del motore, interpolata tra le quattro celle vicine: i bordi diventano curve morbide invece di quadrati da 15-60 m, ma non contengono informazione nuova. Per questo L1 (1,7 m) è preciso solo dove OSM ha forme: edifici, campi, boschi e acque sono mappati al metro; altrove L1 ripete la cella del motore. L3 e L2 sono la somma esatta dei loro 25 figli.</p>
 <h2>Viaggio</h2>
-<p>Come un navigatore, nella barra di ricerca: il primo luogo cercato (nome o coordinate) diventa la partenza; poi ogni ricerca, ogni «Aggiungi col clic» o «Aggiungi al viaggio» (clic sinistro o destro sulla mappa) aggiunge una tappa in coda. Le tappe si riordinano con le frecce e si tolgono con la croce. Dal clic su una casella, «Inizia viaggio da qui» apre il viaggio da quel punto. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.</p>
+<p>Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luogo e ne apre le informazioni. Da lì (o dal clic su una casella, o dal clic destro) «Indicazioni da qui» apre l'itinerario: una lista di tappe al posto della ricerca. Le tappe si aggiungono cercandole nel campo «Aggiungi una tappa», scrivendo lat, lng o cliccando sulla mappa; si riordinano con le frecce e si tolgono con la croce; la ✕ in alto chiude l'itinerario. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.</p>
 <h2>Da dove vengono i dati</h2>
 <table>
 <thead>
@@ -499,11 +492,8 @@ body.nopanel #paneltab{left:0}
 </table><!--/DOC--></div></dialog>
 <div id="ctx" hidden>
   <div class="muted small" id="ctxll"></div>
-  <div class="it" data-a="center">Centra la griglia qui e scegli la zona</div>
-  <div class="it" data-a="pick">Scegli la casella qui (griglia attuale)</div>
   <div class="it" data-a="rebuild">Centra e ricostruisci qui</div>
-  <div class="it" data-a="from">Inizia un viaggio da qui</div>
-  <div class="it" data-a="stop">Aggiungi al viaggio</div>
+  <div class="it" data-a="trip">Indicazioni da qui / aggiungi all'itinerario</div>
   <div class="it" data-a="copy">Copia le coordinate</div>
 </div>
 
