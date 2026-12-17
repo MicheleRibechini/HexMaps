@@ -32,7 +32,20 @@
     return { w, h, dem: out, px0, py0, z, tiles: jobs.length };
   }
   async function overpass(S, W, N, E) {
-    const q = `[out:json][timeout:60];node["place"~"^(city|town|village|hamlet)$"](${S},${W},${N},${E});out;`;
+    // localita' di oggi + segni di storia (genius loci storico): solo nel riquadro, pochi tipi, pochi KB
+    const bb = `(${S},${W},${N},${E})`;
+    const q = `[out:json][timeout:60];(node["place"~"^(city|town|village|hamlet)$"]${bb};nwr["historic"~"^(castle|city_walls|citywalls|monastery|abbey|fort|church|cathedral|manor|tower|archaeological_site)$"]${bb};nwr["building"~"^(cathedral|basilica)$"]${bb};);out center;`;
+    for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+      try { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+        const r = await fetch(u, { method: "POST", signal: ac.signal, body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        clearTimeout(to); if (r.ok) return (await r.json()).elements; } catch (e) { /* prova il prossimo */ }
+    }
+    throw new Error("OpenStreetMap (Overpass) non risponde");
+  }
+  // forme fini per il dettaglio L1-L3 (una casella L4, pochi ettari): edifici, usi del suolo, acque, siepi, mura, segni storici
+  async function fine(S, W, N, E) {
+    const bb = `(${S},${W},${N},${E})`;
+    const q = `[out:json][timeout:60];(way["building"]${bb};way["landuse"]${bb};rel["landuse"]${bb};way["natural"]${bb};rel["natural"]${bb};way["waterway"]${bb};way["water"]${bb};way["barrier"~"^(hedge|wall|city_wall)$"]${bb};way["historic"]${bb};way["amenity"="place_of_worship"]${bb};way["leisure"~"^(park|garden)$"]${bb};);out geom;`;
     for (const u of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
       try { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
         const r = await fetch(u, { method: "POST", signal: ac.signal, body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
@@ -44,6 +57,8 @@
   async function loadArea(b, opt, log) {
     const mx = (b.E - b.W) * 0.08, my = (b.N - b.S) * 0.08, W = b.W - mx, E = b.E + mx, S = b.S - my, N = b.N + my, maxPx = opt.maxPx || 760;
     let z = 13; while (z > 6 && ((lon2px(E, z) - lon2px(W, z)) > maxPx || (lat2py(S, z) - lat2py(N, z)) > maxPx)) z--;
+    // dettaglio minimo scelto: non serve una cella piu' fine di cmWant, ma il motore vuole almeno ~220 celle sul lato
+    if (opt.cmWant) { const cl = Math.cos((S + N) / 2 * Math.PI / 180); while (z > 6 && 156543.034 * cl / 2 ** (z - 1) <= opt.cmWant && (lon2px(E, z - 1) - lon2px(W, z - 1)) >= 220) z--; }
     log(`Scarico il rilievo (zoom ${z})…`); const Gd = await demGrid(z, W, S, E, N);
     const lat = (S + N) / 2, cm = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z;
     const A = { w: Gd.w, h: Gd.h, cm, dem: Gd.dem, inflow: [], places: [], crop: [0, Gd.h, 0, Gd.w], grid: { z, px0: Gd.px0, py0: Gd.py0 } };
@@ -69,10 +84,20 @@
     } catch (e) { log("Contesto per i fiumi non disponibile: " + e.message); }
     if (opt.osm) { log("Chiedo le località a OpenStreetMap…");
       try { const els = await overpass(S, W, N, E);
-        for (const e of els) A.places.push({ x: lon2px(e.lon, z) - Gd.px0, y: lat2py(e.lat, z) - Gd.py0, cls: e.tags.place, name: e.tags.name || "" });
-        log(`${A.places.length} località OSM.`); }
+        // pesi storici (ipotesi): mura e cattedrali 3, castelli e abbazie 2, forti 1, chiese storiche, manieri, torri e siti archeologici 0,5
+        const HW = { city_walls: 3, citywalls: 3, cathedral: 3, basilica: 2, castle: 2, monastery: 2, abbey: 2, fort: 1, church: 0.5, manor: 0.5, tower: 0.5, archaeological_site: 0.5 };
+        const hist = [];
+        for (const e of els) { const lat_ = e.lat ?? (e.center && e.center.lat), lon_ = e.lon ?? (e.center && e.center.lon); if (lat_ == null) continue; const t = e.tags || {};
+          if (t.place) A.places.push({ x: lon2px(lon_, z) - Gd.px0, y: lat2py(lat_, z) - Gd.py0, cls: t.place, name: t.name || "", lat: lat_, lon: lon_, hist: 0 });
+          else { const w = HW[t.historic] || HW[t.building] || 0; if (w) hist.push({ lat: lat_, lon: lon_, w, name: t.name || "", kind: t.historic || t.building }); } }
+        // ogni segno storico va alla localita' piu' vicina entro 1,5 km; se non ce n'e' (abbazia o castello isolato) diventa un sito a se'
+        let iso = 0;
+        for (const h of hist) { let best = null, bd = 1.5; for (const p of A.places) { const d = Math.hypot((p.lat - h.lat) * 111.2, (p.lon - h.lon) * 111.2 * Math.cos(h.lat * Math.PI / 180)); if (d < bd) { bd = d; best = p; } }
+          if (best) best.hist += h.w; else if (h.w >= 2) { A.places.push({ x: lon2px(h.lon, z) - Gd.px0, y: lat2py(h.lat, z) - Gd.py0, cls: "hamlet", name: h.name, lat: h.lat, lon: h.lon, hist: h.w }); iso++; } }
+        A.hist = hist.length;
+        log(`${A.places.length} località OSM, ${hist.length} segni storici (${iso} isolati).`); }
       catch (e) { log(e.message + ": proseguo con i soli siti dal rilievo."); } }
     return A;
   }
-  G.HexData = { tile, demGrid, overpass, loadArea, lon2px, lat2py, px2lon, py2lat };
+  G.HexData = { tile, demGrid, overpass, fine, loadArea, lon2px, lat2py, px2lon, py2lat };
 })(window);

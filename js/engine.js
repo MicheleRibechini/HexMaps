@@ -39,7 +39,10 @@ function hydroCore(dem,W,H,noSeed){const N=W*H,f=new Float32Array(dem),done=new 
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let best=0,b=-1;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const s=(f[i]-f[rr*W+cc])/DD[k];if(s>best){best=s;b=rr*W+cc}}recv[i]=b}
   const order=new Uint32Array(N);for(let i=0;i<N;i++)order[i]=i;order.sort((a,b)=>f[b]-f[a]||a-b);return{f,recv,order}}
 // ---------- il generatore. A: {w,h,cm,dem,crop:[r0,r1,c0,c1],inflow:[[i,km2]],places:[{x,y,cls,name}]}. T: parametri.
+// Manopole (pannello Avanzato). Valori predefiniti = regole come scritte; tutte ipotesi da tarare.
+const KNOBS={gl:1,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1};
 function generate(A,T,log=()=>{}){
+  const K=Object.assign({},KNOBS,T.k||{});
   const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,S={A,T},ckm=cm*cm/1e6;
   const slope=new Float32Array(N),asp=new Float32Array(N);
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c,c1=Math.min(W-1,c+1),c0=Math.max(0,c-1),r1=Math.min(H-1,r+1),r0=Math.max(0,r-1);
@@ -52,14 +55,14 @@ function generate(A,T,log=()=>{}){
     for(let r=Math.max(0,r0-R0);r<=Math.min(H-1,r0+R0);r++)for(let c=Math.max(0,c0-R0);c<=Math.min(W-1,c0+R0);c++){const i=r*W+c;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<z0+5)noSeed[i]=1}}
   const{f,recv,order}=hydroCore(dem,W,H,noSeed);
   const acc=new Float32Array(N).fill(1);for(const[i,k]of(A.inflow||[]))acc[i]+=k/ckm;for(let k=0;k<N;k++){const i=order[k];if(recv[i]>=0)acc[recv[i]]+=acc[i]}
-  const thr=4.3/ckm,stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N);
+  const thr=K.river/ckm,stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N);
   for(let i=0;i<N;i++)stream[i]=acc[i]>=thr;
   for(let k=N-1;k>=0;k--){const i=order[k];ref[i]=(stream[i]||recv[i]<0)?dem[i]:ref[recv[i]];hand[i]=dem[i]-ref[i]}
   const sea=new Uint8Array(N),q=[];for(let i=0;i<N;i++){const r=(i/W)|0,c=i%W;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<=0.3){sea[i]=1;q.push(i)}}
   while(q.length){const i=q.pop(),r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(!sea[j]&&dem[j]<=0.3){sea[j]=1;q.push(j)}}}
   // A2: umido potenziale; nucleo persistente (conche chiuse, quasi al livello del fiume) = palude anche se vicino ai villaggi
   let wet=new Uint8Array(N),core=new Uint8Array(N);
-  for(let i=0;i<N;i++){const dep=f[i]-dem[i];wet[i]=((hand[i]<3&&slope[i]<2)||(dep>0.5&&slope[i]<1.5))?1:0;core[i]=((dep>0.8&&slope[i]<1)||(hand[i]<0.8&&slope[i]<0.8&&!stream[i]))?1:0}
+  for(let i=0;i<N;i++){const dep=f[i]-dem[i];wet[i]=((hand[i]<K.hand&&slope[i]<2)||(dep>0.5&&slope[i]<1.5))?1:0;core[i]=((dep>0.8&&slope[i]<1)||(hand[i]<0.8&&slope[i]<0.8&&!stream[i]))?1:0}
   const morph=(a,er)=>{const o=new Uint8Array(N);for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=er?1:0;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const x=a[Math.min(H-1,Math.max(0,r+dr))*W+Math.min(W-1,Math.max(0,c+dc))];if(er&&!x)v=0;if(!er&&x)v=1}o[r*W+c]=v}return o};
   wet=morph(morph(wet,1),0);core=morph(morph(core,1),0);for(let i=0;i<N;i++){if(sea[i]){wet[i]=0;core[i]=0}if(!wet[i])core[i]=0}
   const rivers=new Uint8Array(N),openW=new Uint8Array(N),land=new Uint8Array(N),nav=new Uint8Array(N);
@@ -92,17 +95,17 @@ function generate(A,T,log=()=>{}){
   for(const p of(A.places||[])){const r=Math.min(H-1,Math.max(0,Math.round(p.y))),c=Math.min(W-1,Math.max(0,Math.round(p.x)));
     // aggancia il luogo moderno al sito migliore entro ~300 m
     let bi=r*W+c,R0=Math.max(1,Math.round(300/cm));for(let dr=-R0;dr<=R0;dr++)for(let dc=-R0;dc<=R0;dc++){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=H||cc>=W)continue;const k=rr*W+cc;if(site[k]>site[bi])bi=k}
-    if(!land[bi])continue;cand.push({i:bi,r:(bi/W)|0,c:bi%W,loci:p.cls,name:p.name,sc:site[bi]*(1+(LOCI[p.cls]||0.1))})}
+    if(!land[bi])continue;cand.push({i:bi,r:(bi/W)|0,c:bi%W,loci:p.cls,name:p.name,hist:p.hist||0,sc:site[bi]*(1+K.gl*((LOCI[p.cls]||0.1)+0.3*Math.min(4,p.hist||0)))})}
   // senza localita' moderne (o troppo poche): siti migliori dal solo rilievo, a distanza minima di ~2 km
   const km2=N*ckm,P=T.d*km2,Pu=P*T.u/100,Pr=P-Pu;
-  const nWant=Math.round(Pr/180);   // villaggio medio ~180 ab (ipotesi; Domesday ~20 famiglie)
+  const nWant=Math.round(Pr/K.vil);   // villaggio medio ~180 ab (ipotesi; Domesday ~20 famiglie)
   if(cand.length<nWant*0.5){const sp=Math.max(2,Math.round(2000/cm)),taken=new Uint8Array(N);
     const idx=topK(site,land,Math.min(N,Math.max(nWant*400,20000)));for(const i of idx){if(cand.length>=nWant)break;if(taken[i])continue;const r=(i/W)|0,c=i%W;
       for(let dr=-sp;dr<=sp;dr++)for(let dc=-sp;dc<=sp;dc++){const rr=r+dr,cc=c+dc;if(rr>=0&&cc>=0&&rr<H&&cc<W)taken[rr*W+cc]=1}
       cand.push({i,r,c,loci:null,sc:site[i]})}}
   // citta': quante (rank-size con taglia minima 2.000 ab, ipotesi) e quali (miglior punteggio, almeno 10 km l'una dall'altra)
-  let nT=0;{for(let n=1;n<60;n++){let Hn=0;for(let k=1;k<=n;k++)Hn+=1/k;if(Pu/Hn/n>=2000)nT=n;else break}}
-  cand.sort((a,b)=>b.sc-a.sc||a.i-b.i);const towns=[],minD=10000/cm;
+  let nT=0;{for(let n=1;n<60;n++){let Hn=0;for(let k=1;k<=n;k++)Hn+=1/k;if(Pu/Hn/n>=K.minTown)nT=n;else break}}
+  cand.sort((a,b)=>b.sc-a.sc||a.i-b.i);const towns=[],minD=K.town*1000/cm;
   for(const c of cand){if(towns.length>=nT)break;if(towns.every(t=>Math.hypot(t.r-c.r,t.c-c.c)>=minD)){c.town=true;towns.push(c)}}
   let Hn=0;for(let k=1;k<=towns.length;k++)Hn+=1/k;towns.forEach((t,k)=>t.pop=Pu/Hn/(k+1));
   const rur=cand.filter(c=>!c.town),rw=rur.map(c=>c.sc*(c.loci=="hamlet"?0.3:1)),rs=rw.reduce((a,b)=>a+b,0)||1;rur.forEach((c,k)=>c.pop=Pr*rw[k]/rs);
@@ -118,7 +121,7 @@ function generate(A,T,log=()=>{}){
     while(hq.size){const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*cf(i,j);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
   const de=dij(()=>1);let nland=0;for(let i=0;i<N;i++)nland+=land[i];const qa=quota(T.d),nopen=Math.floor(qa*nland);
   const openPass=(cost)=>{const dc=dij((i,j)=>(cost[i]+cost[j])/2),pot=new Float32Array(N);
-    for(let i=0;i<N;i++)pot[i]=(g1[i]+0.15*g2[i])*Math.exp(-Math.max(0,dc[i]-de[i])*cm/2000);
+    for(let i=0;i<N;i++)pot[i]=(g1[i]+0.15*g2[i])*Math.exp(-Math.max(0,dc[i]-de[i])*cm/(K.fatica*1000));
     const lv=[];for(let i=0;i<N;i+=7)if(land[i])lv.push(pot[i]);lv.sort((a,b)=>a-b);const p99=lv[Math.floor(lv.length*0.99)]||1;
     const score=new Float32Array(N);for(let i=0;i<N;i++)score[i]=Math.exp(-((slope[i]/8)**2))*Math.sqrt(Math.max(0,pot[i]/p99))*land[i]*(core[i]?0:(wet[i]?0.9:moist[i]));
     const ord=new Uint32Array(N);for(let i=0;i<N;i++)ord[i]=i;ord.sort((a,b)=>score[b]-score[a]||a-b);const rank=new Uint32Array(N);for(let k=0;k<N;k++)rank[ord[k]]=k;
@@ -142,7 +145,7 @@ function generate(A,T,log=()=>{}){
       const L=Math.hypot(A_.x-B_.x,A_.y-B_.y)*cm/1000;paths.push({w:A_.pop*B_.pop/(1+L)**2,p,L,c:dist[tg],a,b})}
     // investimento: si costruisce una strada solo dove il traffico la ripaga. Quota di collegamenti che diventano strade
     // cresce con densita' e citta' (ipotesi); il resto sono sentieri
-    const share=Math.min(0.6,Math.max(0.12,0.08+T.d/150+T.u/80));
+    const share=Math.min(0.9,Math.max(0.05,K.roads*Math.min(0.6,Math.max(0.12,0.08+T.d/150+T.u/80))));
     const ws=paths.map(p=>p.w).sort((a,b)=>b-a),wr=ws[Math.max(0,Math.floor(ws.length*share)-1)],wm=ws[Math.max(0,Math.floor(ws.length*share*0.3)-1)];
     // strade maestre: il percorso piu' facile tra citta' vicine (triangolazione delle citta') sulla rete dei collegamenti locali.
     // Cosi' le principali formano assi continui da citta' a citta', non brevi tratti tra villaggi grossi.

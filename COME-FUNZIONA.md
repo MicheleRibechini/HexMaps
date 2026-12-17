@@ -1,0 +1,109 @@
+# Come funziona
+
+## Che cosa fa, e che cosa non fa
+
+HexMaps **non ricostruisce la mappa di un'epoca passata**: non ha archivi storici e non sa com'era davvero un luogo. **Crea una mappa plausibile**: come sarebbe usato il territorio di oggi da una società pre-industriale, con le sue logiche economiche e sociali (quanta gente c'è, dove conviene abitare, quanta terra serve per mangiare, dove conviene fare strade).
+
+La risorsa principale è il **rilievo** di oggi: da quote e pendenze vengono fiumi, paludi, siti buoni per abitare e fatica per muoversi. Le opere moderne non entrano nel calcolo (strade, città e coltivi di oggi non vengono usati come dati). Il rilievo moderno però contiene ancora dighe, invasi, argini, bonifiche e cave: un invaso copre la valle originale, che non si può ricostruire. È un limite dichiarato.
+
+**Genius loci** è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.
+
+Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. **Tutte le soglie sono ipotesi** (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.
+
+## Input
+
+- **Base**: solo la zona. Anno 1300, archetipo dedotto dall'area.
+- **Regione ed epoca**: archetipo (o automatico) e anno.
+- **Avanzato**: densità, quota urbana, regime, fase e le manopole delle regole.
+
+**Archetipo dedotto dall'area** (ipotesi): montano se la quota media supera 700 m o la pendenza media il 25%; mediterraneo sotto 44,6°N nel bacino mediterraneo; atlantico sulla facciata atlantica (ovest di 1,5°W sopra 42°N, o ovest di 2,5°W sopra 51°N); Europa centrale a est di 9°E sopra 46,5°N; altrimenti pianura nord-occidentale.
+
+**Gli archetipi** non cambiano le regole di posizione: danno la demografia per anno (densità, quota urbana, fase) e il regime agrario (come si divide la terra aperta). Densità in ab/km² e quota in città:
+
+| Archetipo | Regime | 1000 | 1300 | 1348 | 1400 | 1500 | 1700 | 1850 |
+|:--|:--|--:|--:|--:|--:|--:|--:|--:|
+| Pianura cerealicola nord-occidentale | continentale | 15 / 4% | 40 / 12% | 42 / 12% | 25 / 12% (crisi) | 30 / 12% (crisi) | 42 / 13% | 62 / 18% |
+| Atlantico di bocage e landa | atlantico | 9 / 3% | 26 / 7% | 28 / 7% | 17 / 8% (crisi) | 20 / 8% (crisi) | 32 / 9% | 48 / 12% |
+| Mediterraneo collinare | mediterraneo | 15 / 6% | 45 / 20% | 48 / 20% | 25 / 19% (crisi) | 30 / 18% (crisi) | 38 / 17% (crisi) | 58 / 20% |
+| Montagna alpina e appenninica | montano | 4 / 2% | 10 / 3% | 11 / 3% | 7 / 3% (crisi) | 8 / 4% (crisi) | 13 / 4% | 19 / 5% |
+| Sabbie e paludi povere | atlantico | 4 / 2% | 10 / 3% | 11 / 3% | 6 / 4% (crisi) | 7 / 4% (crisi) | 9 / 5% (crisi) | 14 / 6% |
+| Europa centrale di colonizzazione | continentale | 6 / 2% | 20 / 8% | 22 / 8% | 15 / 9% (crisi) | 17 / 9% (crisi) | 20 / 9% (crisi) | 45 / 14% |
+
+La fase è "crisi" quando la densità è sotto il 92% del massimo raggiunto prima (per esempio dopo la peste). Limite noto: la crisi resta finché non si torna al vecchio massimo.
+
+## Le regole, passo per passo
+
+| Passo | Regola | Soglie (ipotesi) |
+|:--|:--|:--|
+| Acque | L'acqua scende lungo la pendenza massima; dove il bacino supera una soglia nasce un corso d'acqua. I fiumi che entrano da fuori zona si calcolano su un rilievo più largo e grossolano. | nascita 4,3 km² (manopola); fiumi in entrata da 300 km²; larghezza 1,5·√bacino m |
+| | Navigabile: bacino grande e pendenza minima. | oltre 3.000 km² e sotto lo 0,1% su 8 km |
+| | Lago: conca chiusa profonda; mare: terre sotto 0,3 m collegate al bordo. | conca oltre 3 m |
+| Umido | Umido stagionale: poco sopra il fiume e quasi piano, o in conca. Palude persistente: conche e fondovalle quasi a livello del fiume. | umido sotto 3 m sul fiume (manopola) e pendenza sotto 2°; palude: conca oltre 0,8 m o sotto 0,8 m sul fiume, pendenza sotto 1° |
+| Fertilità | Umidità del suolo a campana (né troppo secco né troppo bagnato), lisciata a scala di campo, per pendenza. | campana sull'indice topografico di umidità, picco al 70° percentile; pendenza: fattore exp(-(pendenza/8°)²) |
+| Siti | Punteggio = costruibile × difendibile × terra buona entro 2,5 km × acqua vicina × bonus. | costruibile sotto 5°; difendibile fino a 15 m sopra la media di 1 km; bonus confluenza +60%, fiume navigabile +50%, costa +40%; umido ×0,6 |
+| Genius loci | Ogni località OSM si aggancia al sito migliore entro 300 m; il suo punteggio viene moltiplicato per 1 + peso × (tipo + 0,3 × segni storici). | tipo: city 1, town 0,6, village 0,3, hamlet 0,1; segni storici: mura e cattedrali 3, castelli e abbazie 2, forti 1, chiese storiche, manieri, torri e siti archeologici 0,5 (fino a 4); peso 1 (manopola) |
+| | Senza OSM, o con troppe poche località, i villaggi sono i siti migliori del solo rilievo. | un villaggio ogni 180 ab rurali (manopola); almeno 2 km tra villaggi |
+| Città | Quante: la popolazione urbana si divide per rango (la prima città ha la quota più grande, la seconda la metà, e così via) finché ogni città supera la taglia minima. Quali: i punteggi migliori, distanti tra loro. | taglia minima 2.000 ab, distanza 10 km (manopole) |
+| Popolazione | Città per rango; abitanti rurali divisi tra i villaggi in proporzione al punteggio. In crisi spariscono i villaggi peggiori. | frazioni ×0,3; crisi: −15% dei villaggi |
+| Apertura | La densità dice quanta terra è aperta (coltivi, prati, pascoli); il punteggio dice dove: fertilità × gente raggiungibile, misurata a fatica. | 0 ab/km² → 10%, 5 → 15%, 15 → 30%, 30 → 50%, 60 → 67%, 120 → 80%; fatica: costo 1 + 0,5·(pendenza%/8)², umido +2, grandi fiumi +6; scala 2 km (manopola) |
+| Strade | Ogni abitato si collega ai vicini senza nessuno in mezzo, sul percorso meno faticoso (più facile nell'aperto). Strada se il traffico (popolazioni / distanza²) ripaga l'investimento, altrimenti sentiero. Strade maestre: i percorsi più facili tra città vicine. Ponti sulle maestre sopra i fiumi maggiori. | quota di strade 8% + densità/150 + quota urbana/80, tra 12% e 60% (× manopola); ponti da 100 km² |
+| Ciclo | Con le strade si arriva prima ai campi: si riapre la terra, si ritracciano le strade, finché l'aperto cambia meno dell'1%. | al massimo 5 giri |
+| Copertura | La terra aperta si divide secondo il regime: colture permanenti sui versanti al sole, seminativo sul meglio, landa sul peggio, il resto prato. Il resto è bosco; nel regime atlantico la metà più asciutta del resto è landa. Dopo una crisi, la terra abbandonata torna landa. Palude dove l'umido non è aperto; roccia nuda sopra 35°. | seminativo / permanenti / prato / landa: atlantico 50/0/30/20, continentale 68/4/25/3, mediterraneo 52/18/25/5, montano 30/2/63/5 (%) |
+
+## Dalle celle agli esagoni
+
+- Ogni casella del livello più fine prende le celle del rilievo che vi cadono dentro; le caselle grandi sono la somma esatta dei loro 25 figli.
+- **Copertura**: la classe più presente; l'abitato colora la casella solo se ne copre almeno il 40%.
+- **Terreno**: dalla pendenza media; pianura sotto il 5%, collina sotto il 15%, montagna sotto il 35%, ripido oltre.
+- **Elementi**: fiumi da centro a centro verso valle, con un ">" sul lato da cui l'acqua esce; strade lungo i percorsi del motore; ponti, città e villaggi.
+- **Marcia**: Normale 5 km/h su strada o terreno aperto; Lenta 2,5 km/h in bosco, palude o pendenza media oltre il 20% (funzione di Tobler); Ostacolo su acqua e roccia.
+
+**Esempio di quante città.** Zona L7 (625 km²), densità 45 ab/km², 20% in città: circa 5.600 abitanti urbani. Con una città sola: 5.600 abitanti, sopra la taglia minima. Con due: la prima 3.750, la seconda 1.875, sotto i 2.000. Quindi esce una città. Con 30% in città o densità doppia ne escono due o tre. Se non ci sono abbastanza siti buoni a 10 km l'uno dall'altro, le città sono meno.
+
+## Mappa cartografica (passaggio 7)
+
+La stessa mappa storica, disegnata come una carta e non come pixel: copertura ammorbidita (una cella isolata prende la classe della maggioranza delle 8 vicine, acque e abitati esclusi), colori tenui, rilievo ombreggiato sotto, fiumi come linee lungo la discesa (spessore dal bacino), strade del motore come linee morbide con bordo, ponti, città (cerchio bianco) e villaggi (punto) con il nome, senza sovrapposizioni. È per guardare, stampare e orientarsi; per giocare si usano gli esagoni. Esportazione: PNG del passaggio in vista; SVG vettoriale e PNG della mappa a esagoni; GeoJSON di tutte le caselle.
+
+## Dettaglio fine L1-L3
+
+Le regole del motore lavorano su celle da 15-60 m: sotto L4 (4 ha) direbbero sempre la stessa cosa, e caselle generate da regole generiche finirebbero tutte uguali. Per questo il dettaglio fine **non si inventa**: viene dalle forme reali di OpenStreetMap, filtrate per plausibilità storica. Si chiede casella per casella (clic su una casella L4, poi «Dettaglia»), con una richiesta Overpass di pochi ettari.
+
+| Forma OSM | Diventa | Filtro storico |
+|:--|:--|:--|
+| Chiese, cattedrali, castelli, monasteri, torri, edifici con tag storico | Abitato | sempre |
+| Altri edifici, aree residenziali | Abitato | solo entro 200 m da un abitato del motore; altrove si ignora (espansione moderna) |
+| Case e annessi rurali (farm, barn) | Abitato | solo dove il motore dice terra aperta |
+| Campi, vigne, oliveti, frutteti, prati, pascoli, brughiere | la classe aperta corrispondente | solo dove il motore non dice bosco o palude (lì la radura è moderna) |
+| Boschi | Bosco | sempre (un bosco di oggi in terra aperta è un boschetto plausibile) |
+| Zone umide, rocce | Palude, Roccia | sempre |
+| Fiumi e torrenti (linee), specchi d'acqua | Acque interne | invasi e bacini artificiali esclusi; canali e fossi esclusi |
+| Siepi, filari, mura | elementi disegnati sopra | siepi e filari ovunque, mura se storiche |
+| Strade di oggi | non usate | le strade restano quelle del motore |
+
+Dove OSM non ha forme resta la classe del motore. L3 e L2 sono la somma esatta dei loro 25 figli.
+
+## Viaggio
+
+Come un navigatore: Da, tappe e A, scritti come coordinate o nomi di luogo, oppure col clic destro (Parti da qui, Aggiungi una tappa, Arriva qui), oppure con «Clic sulla mappa» (ogni clic aggiunge un punto). Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.
+
+## Da dove vengono i dati
+
+| Dato | Fonte | Licenza e limiti |
+|:--|:--|:--|
+| Rilievo | Terrain Tiles «Terrarium» su AWS Open Data (Mapzen; fonti SRTM, EU-DEM e altre) | aperti, con attribuzione; ripiego possibile: Copernicus DEM 30 m |
+| Località, segni storici, forme fini | OpenStreetMap via Overpass | dati ODbL, citare «© OpenStreetMap contributors»; Overpass è un servizio gratuito con limiti d'uso |
+| Ricerca dei luoghi | Nominatim (OpenStreetMap) | gratuito, al massimo una richiesta al secondo |
+| Sfondi | OpenStreetMap, OpenTopoMap, Esri | ognuno con le sue condizioni d'uso (Esri da verificare per un uso pubblico) |
+
+## Manopole (Avanzato)
+
+| Manopola | Predefinito | Effetto |
+|:--|--:|:--|
+| Peso del genius loci | 1 | quanto contano località di oggi e segni storici nella scelta delle città (0 = solo rilievo; le località OSM restano però i candidati) |
+| Distanza minima tra città | 10 km | più bassa = città più fitte |
+| Taglia minima di una città | 2.000 ab | più bassa = più città, più piccole |
+| Abitanti medi per villaggio | 180 | villaggi dal solo rilievo: più basso = più villaggi |
+| Bacino per far nascere un corso d'acqua | 4,3 km² | più basso = reticolo più fitto |
+| Umido: altezza massima sul fiume | 3 m | più alto = più umido e paludi |
+| Scala della fatica | 2 km | più alta = la salita pesa meno nell'aprire i campi |
+| Moltiplicatore delle strade | 1 | più alto = più strade, meno sentieri |

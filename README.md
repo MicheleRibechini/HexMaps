@@ -7,11 +7,14 @@ Si apre `index.html` nel browser (anche in locale, con doppio clic) o da GitHub 
 ## Come si usa
 
 1. **Zona.** Cerca un luogo e scegli la taglia (L6 25 km², L7 625 km², L8 15.625 km²). Per centrare la zona su un punto preciso: clic destro sulla mappa e *Centra la griglia qui*, oppure scrivi le coordinate e premi *Centra*. Quel punto diventa il centro della casella 0:0 di ogni livello, e lì le caselle restano regolari. In alternativa, *Scegli la casella sulla mappa* usa la griglia com'è. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
-2. **Epoca.** Archetipo regionale e anno danno densità, quota urbana, regime e fase; si possono correggere a mano. *Usa le località OSM* prende i paesi di oggi come indizio di quelli di allora (genius loci).
-3. **Trasforma.** L'app scarica il rilievo, applica le regole e mostra i passaggi sul posto: partenza, acque, insediamenti, dove si apre la terra, copertura, strade, e infine la mappa a esagoni.
+2. **Epoca.** Tre livelli di input. *Base*: basta la zona, anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione). *Regione ed epoca*: scegli archetipo e anno. *Avanzato*: correggi densità, quota urbana, regime e fase, e le manopole del motore. *Dettaglio fino a* sceglie il livello più fine (fino a 3 sotto la zona: più fine = più lento). *Usa le località OSM* prende paesi di oggi e segni di storia (castelli, mura, abbazie, cattedrali) come indizio dei siti di allora (genius loci).
+3. **Trasforma.** L'app scarica il rilievo, applica le regole e mostra i passaggi sul posto: partenza, acque, insediamenti, dove si apre la terra, copertura, strade, mappa cartografica e infine la mappa a esagoni.
 4. **Esagoni.** Zoomando si passa da un livello all'altro: le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
-5. **Viaggio.** *Misura un percorso*: due clic, e l'app trova la strada più rapida sulle caselle storiche, con km, ore di marcia e giorni da 8 ore.
-6. **Esporta** tutte le caselle generate in GeoJSON (si apre in QGIS o in altri strumenti), con id, padre e attributi.
+5. **Dettaglio L1-L3.** Clic su una casella e *Dettaglia*: la casella L4 viene ridisegnata fino a L1 con le forme fini di OpenStreetMap (edifici antichi, chiese, mura, boschi, campi, siepi, acque), filtrate per plausibilità storica. Niente regole generiche: il dettaglio viene da dati reali.
+6. **Viaggio.** Come un navigatore: Da, tappe e A (coordinate o nomi), clic destro sulla mappa (*Parti da qui*, *Aggiungi una tappa*, *Arriva qui*) oppure *Clic sulla mappa*. Sulla mappa storica il percorso evita gli ostacoli; fuori, è una linea di caselle a passo Normale. Km, ore di marcia e giorni da 8 ore, tappa per tappa.
+7. **Esporta** in GeoJSON (tutte le caselle con id, padre e attributi), SVG (mappa a esagoni vettoriale) o PNG (il passaggio in vista).
+
+Tutte le regole, le soglie e le fonti dei dati sono in [COME-FUNZIONA.md](COME-FUNZIONA.md), che si apre anche dall'app con *Come funziona*.
 
 L7 è la taglia consigliata. L6 dà più dettaglio (fino a caselle da 1.600 m²) ma città e strade dipendono dai dintorni, che restano fuori. L8 è più lenta (10-20 secondi) e scende fino a 1 km².
 
@@ -60,6 +63,7 @@ Marcia per casella (ipotesi): Normale 5 km/h su strada o terreno aperto; Lenta 2
 - `js/grid.js`: griglia (proiezione, livelli, arrotondamento, padri e figli, id).
 - `js/engine.js`: motore delle regole storiche.
 - `js/data.js`: dati (rilievo Terrarium su AWS, località OpenStreetMap via Overpass).
-- `js/app.js`: mappa, scelta della zona, passaggi, caselle, percorsi, esportazione.
+- `js/app.js`: mappa, scelta della zona, passaggi, mappa cartografica, caselle, dettaglio fine, viaggio, esportazione.
+- `COME-FUNZIONA.md`: regole e soglie (la stessa guida è dentro `index.html`).
 
 Dati: rilievo Terrarium (Mapzen, AWS Open Data), © contributori OpenStreetMap, sfondi OpenStreetMap, OpenTopoMap, Esri.

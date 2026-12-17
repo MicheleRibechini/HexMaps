@@ -31,6 +31,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;margin:4px 0}.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .muted{color:var(--mut)}.small{font-size:12px}
 #selinfo{font-size:13px;margin:8px 0 0;min-height:2.6em}
+#inmode button{font-size:13px}.g2k label{margin-top:7px}
+#howto{max-width:min(980px,94vw);max-height:88vh;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--pan);color:var(--ink)}
+#howto::backdrop{background:rgba(0,0,0,.55)}#howto .doc{padding:6px 26px 24px;overflow:auto;max-height:88vh;font-size:14px}
+#howto h1{margin:14px 0 8px}#howto h2{font-size:20px;margin:20px 0 6px;display:block}#howto table{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}
+#howto th,#howto td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;text-align:left}#howto th{background:var(--pan2)}
+#howclose{position:sticky;top:8px;float:right;margin:8px 8px 0 0;width:34px;min-height:34px;padding:0;z-index:2}
 #log{font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--mut);white-space:pre-wrap;margin:10px 0 0;max-height:10em;overflow:auto}
 #steps{display:flex;flex-wrap:wrap;gap:4px}#steps button{padding:5px 8px;font-weight:400;font-size:13px;min-height:32px}
 #cap{font-size:13px;margin:8px 0}#cap b{color:var(--acc2)}
@@ -57,6 +63,9 @@ body.nopanel #legend{left:12px}
 #paneltab{position:absolute;left:360px;top:50%;transform:translateY(-50%);z-index:1001;width:22px;min-height:70px;padding:0;border-radius:0 10px 10px 0;border-left:0;background:var(--pan);font-size:16px;transition:left .2s}
 body.nopanel #paneltab{left:0}
 #ctx{position:fixed;z-index:3000;background:var(--pan);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:6px 0;min-width:240px;font-size:14px}
+#trip .tp{display:flex;align-items:center;gap:6px;margin:4px 0}#trip .tl{width:44px;font-size:12px;color:var(--mut,#999)}#trip input{flex:1;min-width:0}
+#trip .tp button{width:28px;min-height:28px;padding:0}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0}
+.leaflet-popup-content button{margin-top:6px;width:100%}
 #ctx .muted{padding:2px 12px 6px}#ctx .it{padding:7px 12px;cursor:pointer}#ctx .it:hover{background:var(--pan2)}
 #legend i,.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px;outline:1px solid #8886}
 .pixelated{image-rendering:pixelated}
@@ -73,7 +82,7 @@ body.nopanel #paneltab{left:0}
   <div class="box">
     <div id="searchwrap"><input id="search" type="text" placeholder="Cerca un luogo…" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div></div>
   <div class="box"><span class="small muted">Esagoni</span><div id="levels"></div><span id="lvinfo"></span></div>
-  <div class="box"><select id="basemap" title="Sfondo"></select><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button></div>
+  <div class="box"><select id="basemap" title="Sfondo"></select><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button><button id="how" title="Come funziona">? Come funziona</button></div>
 </div>
 
 <aside id="panel">
@@ -91,17 +100,27 @@ body.nopanel #paneltab{left:0}
   </div>
   <button id="pick" style="width:100%;margin-top:8px">Scegli la casella sulla mappa</button>
   <div id="selinfo"></div>
+  <label for="detail" title="La generazione tiene la zona e fino a 3 livelli sotto. Meno livelli = rilievo meno fine = più veloce.">Dettaglio fino a</label><select id="detail"></select>
 
   <h2>2. Epoca <small>e regione</small></h2>
-  <label for="arch">Archetipo regionale</label><select id="arch"></select>
-  <label for="year"><span class="row"><span>Anno</span><b id="yearv"></b></span></label>
-  <input id="year" type="range" min="800" max="1850" step="10" value="1340">
-  <p class="note" id="archnote"></p>
-  <div class="g2"><div><label for="dens">Densità ab/km²</label><input id="dens" type="number" min="1" max="150" step="1"></div>
-    <div><label for="urb">% in città</label><input id="urb" type="number" min="0" max="40" step="1"></div></div>
-  <div class="g2"><div><label for="regime">Regime</label><select id="regime"><option value="atlantico">Atlantico</option><option value="continentale">Continentale</option><option value="mediterraneo">Mediterraneo</option><option value="montano">Montano</option></select></div>
-    <div><label for="fase">Fase</label><select id="fase"><option value="crescita">Crescita</option><option value="crisi">Crisi</option></select></div></div>
-  <label for="prima">Densità prima della crisi</label><input id="prima" type="number" min="1" max="150" step="1">
+  <div class="seg" id="inmode"><button data-m="base">Base</button><button data-m="reg">Regione ed epoca</button><button data-m="adv">Avanzato</button></div>
+  <p class="note" id="m_base">Basta la zona: anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione).</p>
+  <div id="m_reg">
+    <label for="arch">Archetipo regionale</label><select id="arch"></select>
+    <label for="year"><span class="row"><span>Anno</span><b id="yearv"></b></span></label>
+    <input id="year" type="range" min="800" max="1850" step="10" value="1300">
+    <p class="note" id="archnote"></p>
+  </div>
+  <div id="m_adv">
+    <div class="g2"><div><label for="dens">Densità ab/km²</label><input id="dens" type="number" min="1" max="150" step="1"></div>
+      <div><label for="urb">% in città</label><input id="urb" type="number" min="0" max="40" step="1"></div></div>
+    <div class="g2"><div><label for="regime">Regime</label><select id="regime"><option value="atlantico">Atlantico</option><option value="continentale">Continentale</option><option value="mediterraneo">Mediterraneo</option><option value="montano">Montano</option></select></div>
+      <div><label for="fase">Fase</label><select id="fase"><option value="crescita">Crescita</option><option value="crisi">Crisi</option></select></div></div>
+    <label for="prima">Densità prima della crisi</label><input id="prima" type="number" min="1" max="150" step="1">
+    <h2 style="font-size:17px;margin-top:14px">Manopole <small>regole del motore</small></h2>
+    <div id="knobs" class="g2k"></div>
+    <button id="kreset" style="margin-top:8px">Ripristina i valori</button>
+  </div>
   <label class="chk"><input type="checkbox" id="osm" checked> Usa le località OSM (genius loci)</label>
   <button id="go" disabled>Trasforma nella versione storica</button>
   <div id="log"></div>
@@ -124,22 +143,370 @@ body.nopanel #paneltab{left:0}
     </div>
     <div class="bars" id="bars"></div>
     <p class="note" id="info"></p>
-    <h2>4. Viaggio <small>sulla mappa storica</small></h2>
-    <button id="routebtn" style="width:100%">Misura un percorso</button>
-    <p class="note" id="routeinfo"></p>
-    <p class="note">Marcia per casella (ipotesi): Normale 5 km/h su strada o terreno aperto; Lenta 2,5 km/h in bosco, palude o pendenza media oltre il 20%; Ostacolo su acqua e roccia. Veloce resta una scelta del gruppo (marcia forzata, cavalli, corrente).</p>
-    <button id="export" style="width:100%;margin-top:10px">Esporta le caselle (GeoJSON)</button>
+    <label>Esporta</label>
+    <div class="g3"><button id="export" title="Tutte le caselle di tutti i livelli generati, con i loro dati">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista, vettoriale">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
+    <p class="note" id="detailinfo">Dettaglio fine (L1-L3): fai clic su una casella e scegli «Dettaglia» nel riquadro. Usa le forme fini di OpenStreetMap (edifici antichi, chiese, mura, boschi, siepi, acque), filtrate per plausibilità storica.</p>
   </div>
+
+  <h2>4. Viaggio <small>come un navigatore</small></h2>
+  <div id="trip">
+    <div class="tp"><span class="tl">Da</span><input type="text" id="t_from" placeholder="clic destro sulla mappa, o lat, lng" spellcheck="false"></div>
+    <div id="t_stops"></div>
+    <div class="tp"><span class="tl">A</span><input type="text" id="t_to" placeholder="clic destro sulla mappa, o lat, lng" spellcheck="false"></div>
+    <div class="g3"><button id="t_add" title="Aggiungi una tappa intermedia">+ Tappa</button><button id="routebtn" title="Ogni clic sulla mappa aggiunge un punto">Clic sulla mappa</button><button id="t_clear">Pulisci</button></div>
+    <button id="t_go" style="width:100%;margin-top:6px">Calcola il viaggio</button>
+  </div>
+  <p class="note" id="routeinfo"></p>
+  <p class="note">Marcia per casella (ipotesi): Normale 5 km/h su strada o terreno aperto; Lenta 2,5 km/h in bosco, palude o pendenza media oltre il 20%; Ostacolo su acqua e roccia. Sulla mappa storica il percorso evita gli ostacoli (A*); fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale. Veloce resta una scelta del gruppo.</p>
 
   <p class="note" style="margin-top:22px">Griglia: proiezione equivalente ETRS89-LAEA (EPSG:3035), quindi ogni casella ha davvero la sua area; ogni casella ha esattamente 25 figli. Le soglie delle regole e gli archetipi sono ipotesi da tarare. Dati: rilievo Terrarium (Mapzen/AWS), località © OpenStreetMap.</p>
 </aside>
 
 <button id="paneltab" title="Chiudi o apri il pannello">‹</button>
 <div id="legend" hidden></div>
+<dialog id="howto"><button id="howclose" title="Chiudi">✕</button><div class="doc"><!--DOC--><h1>Come funziona</h1>
+<h2>Che cosa fa, e che cosa non fa</h2>
+<p>HexMaps <strong>non ricostruisce la mappa di un'epoca passata</strong>: non ha archivi storici e non sa com'era davvero un luogo. <strong>Crea una mappa plausibile</strong>: come sarebbe usato il territorio di oggi da una società pre-industriale, con le sue logiche economiche e sociali (quanta gente c'è, dove conviene abitare, quanta terra serve per mangiare, dove conviene fare strade).</p>
+<p>La risorsa principale è il <strong>rilievo</strong> di oggi: da quote e pendenze vengono fiumi, paludi, siti buoni per abitare e fatica per muoversi. Le opere moderne non entrano nel calcolo (strade, città e coltivi di oggi non vengono usati come dati). Il rilievo moderno però contiene ancora dighe, invasi, argini, bonifiche e cave: un invaso copre la valle originale, che non si può ricostruire. È un limite dichiarato.</p>
+<p><strong>Genius loci</strong> è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.</p>
+<p>Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. <strong>Tutte le soglie sono ipotesi</strong> (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.</p>
+<h2>Input</h2>
+<ul>
+<li><strong>Base</strong>: solo la zona. Anno 1300, archetipo dedotto dall'area.</li>
+<li><strong>Regione ed epoca</strong>: archetipo (o automatico) e anno.</li>
+<li><strong>Avanzato</strong>: densità, quota urbana, regime, fase e le manopole delle regole.</li>
+</ul>
+<p><strong>Archetipo dedotto dall'area</strong> (ipotesi): montano se la quota media supera 700 m o la pendenza media il 25%; mediterraneo sotto 44,6°N nel bacino mediterraneo; atlantico sulla facciata atlantica (ovest di 1,5°W sopra 42°N, o ovest di 2,5°W sopra 51°N); Europa centrale a est di 9°E sopra 46,5°N; altrimenti pianura nord-occidentale.</p>
+<p><strong>Gli archetipi</strong> non cambiano le regole di posizione: danno la demografia per anno (densità, quota urbana, fase) e il regime agrario (come si divide la terra aperta). Densità in ab/km² e quota in città:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Archetipo</th>
+<th style="text-align: left;">Regime</th>
+<th style="text-align: right;">1000</th>
+<th style="text-align: right;">1300</th>
+<th style="text-align: right;">1348</th>
+<th style="text-align: right;">1400</th>
+<th style="text-align: right;">1500</th>
+<th style="text-align: right;">1700</th>
+<th style="text-align: right;">1850</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Pianura cerealicola nord-occidentale</td>
+<td style="text-align: left;">continentale</td>
+<td style="text-align: right;">15 / 4%</td>
+<td style="text-align: right;">40 / 12%</td>
+<td style="text-align: right;">42 / 12%</td>
+<td style="text-align: right;">25 / 12% (crisi)</td>
+<td style="text-align: right;">30 / 12% (crisi)</td>
+<td style="text-align: right;">42 / 13%</td>
+<td style="text-align: right;">62 / 18%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Atlantico di bocage e landa</td>
+<td style="text-align: left;">atlantico</td>
+<td style="text-align: right;">9 / 3%</td>
+<td style="text-align: right;">26 / 7%</td>
+<td style="text-align: right;">28 / 7%</td>
+<td style="text-align: right;">17 / 8% (crisi)</td>
+<td style="text-align: right;">20 / 8% (crisi)</td>
+<td style="text-align: right;">32 / 9%</td>
+<td style="text-align: right;">48 / 12%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Mediterraneo collinare</td>
+<td style="text-align: left;">mediterraneo</td>
+<td style="text-align: right;">15 / 6%</td>
+<td style="text-align: right;">45 / 20%</td>
+<td style="text-align: right;">48 / 20%</td>
+<td style="text-align: right;">25 / 19% (crisi)</td>
+<td style="text-align: right;">30 / 18% (crisi)</td>
+<td style="text-align: right;">38 / 17% (crisi)</td>
+<td style="text-align: right;">58 / 20%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Montagna alpina e appenninica</td>
+<td style="text-align: left;">montano</td>
+<td style="text-align: right;">4 / 2%</td>
+<td style="text-align: right;">10 / 3%</td>
+<td style="text-align: right;">11 / 3%</td>
+<td style="text-align: right;">7 / 3% (crisi)</td>
+<td style="text-align: right;">8 / 4% (crisi)</td>
+<td style="text-align: right;">13 / 4%</td>
+<td style="text-align: right;">19 / 5%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sabbie e paludi povere</td>
+<td style="text-align: left;">atlantico</td>
+<td style="text-align: right;">4 / 2%</td>
+<td style="text-align: right;">10 / 3%</td>
+<td style="text-align: right;">11 / 3%</td>
+<td style="text-align: right;">6 / 4% (crisi)</td>
+<td style="text-align: right;">7 / 4% (crisi)</td>
+<td style="text-align: right;">9 / 5% (crisi)</td>
+<td style="text-align: right;">14 / 6%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Europa centrale di colonizzazione</td>
+<td style="text-align: left;">continentale</td>
+<td style="text-align: right;">6 / 2%</td>
+<td style="text-align: right;">20 / 8%</td>
+<td style="text-align: right;">22 / 8%</td>
+<td style="text-align: right;">15 / 9% (crisi)</td>
+<td style="text-align: right;">17 / 9% (crisi)</td>
+<td style="text-align: right;">20 / 9% (crisi)</td>
+<td style="text-align: right;">45 / 14%</td>
+</tr>
+</tbody>
+</table>
+<p>La fase è "crisi" quando la densità è sotto il 92% del massimo raggiunto prima (per esempio dopo la peste). Limite noto: la crisi resta finché non si torna al vecchio massimo.</p>
+<h2>Le regole, passo per passo</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Passo</th>
+<th style="text-align: left;">Regola</th>
+<th style="text-align: left;">Soglie (ipotesi)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Acque</td>
+<td style="text-align: left;">L'acqua scende lungo la pendenza massima; dove il bacino supera una soglia nasce un corso d'acqua. I fiumi che entrano da fuori zona si calcolano su un rilievo più largo e grossolano.</td>
+<td style="text-align: left;">nascita 4,3 km² (manopola); fiumi in entrata da 300 km²; larghezza 1,5·√bacino m</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Navigabile: bacino grande e pendenza minima.</td>
+<td style="text-align: left;">oltre 3.000 km² e sotto lo 0,1% su 8 km</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Lago: conca chiusa profonda; mare: terre sotto 0,3 m collegate al bordo.</td>
+<td style="text-align: left;">conca oltre 3 m</td>
+</tr>
+<tr>
+<td style="text-align: left;">Umido</td>
+<td style="text-align: left;">Umido stagionale: poco sopra il fiume e quasi piano, o in conca. Palude persistente: conche e fondovalle quasi a livello del fiume.</td>
+<td style="text-align: left;">umido sotto 3 m sul fiume (manopola) e pendenza sotto 2°; palude: conca oltre 0,8 m o sotto 0,8 m sul fiume, pendenza sotto 1°</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fertilità</td>
+<td style="text-align: left;">Umidità del suolo a campana (né troppo secco né troppo bagnato), lisciata a scala di campo, per pendenza.</td>
+<td style="text-align: left;">campana sull'indice topografico di umidità, picco al 70° percentile; pendenza: fattore exp(-(pendenza/8°)²)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Siti</td>
+<td style="text-align: left;">Punteggio = costruibile × difendibile × terra buona entro 2,5 km × acqua vicina × bonus.</td>
+<td style="text-align: left;">costruibile sotto 5°; difendibile fino a 15 m sopra la media di 1 km; bonus confluenza +60%, fiume navigabile +50%, costa +40%; umido ×0,6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Genius loci</td>
+<td style="text-align: left;">Ogni località OSM si aggancia al sito migliore entro 300 m; il suo punteggio viene moltiplicato per 1 + peso × (tipo + 0,3 × segni storici).</td>
+<td style="text-align: left;">tipo: city 1, town 0,6, village 0,3, hamlet 0,1; segni storici: mura e cattedrali 3, castelli e abbazie 2, forti 1, chiese storiche, manieri, torri e siti archeologici 0,5 (fino a 4); peso 1 (manopola)</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Senza OSM, o con troppe poche località, i villaggi sono i siti migliori del solo rilievo.</td>
+<td style="text-align: left;">un villaggio ogni 180 ab rurali (manopola); almeno 2 km tra villaggi</td>
+</tr>
+<tr>
+<td style="text-align: left;">Città</td>
+<td style="text-align: left;">Quante: la popolazione urbana si divide per rango (la prima città ha la quota più grande, la seconda la metà, e così via) finché ogni città supera la taglia minima. Quali: i punteggi migliori, distanti tra loro.</td>
+<td style="text-align: left;">taglia minima 2.000 ab, distanza 10 km (manopole)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Popolazione</td>
+<td style="text-align: left;">Città per rango; abitanti rurali divisi tra i villaggi in proporzione al punteggio. In crisi spariscono i villaggi peggiori.</td>
+<td style="text-align: left;">frazioni ×0,3; crisi: −15% dei villaggi</td>
+</tr>
+<tr>
+<td style="text-align: left;">Apertura</td>
+<td style="text-align: left;">La densità dice quanta terra è aperta (coltivi, prati, pascoli); il punteggio dice dove: fertilità × gente raggiungibile, misurata a fatica.</td>
+<td style="text-align: left;">0 ab/km² → 10%, 5 → 15%, 15 → 30%, 30 → 50%, 60 → 67%, 120 → 80%; fatica: costo 1 + 0,5·(pendenza%/8)², umido +2, grandi fiumi +6; scala 2 km (manopola)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Strade</td>
+<td style="text-align: left;">Ogni abitato si collega ai vicini senza nessuno in mezzo, sul percorso meno faticoso (più facile nell'aperto). Strada se il traffico (popolazioni / distanza²) ripaga l'investimento, altrimenti sentiero. Strade maestre: i percorsi più facili tra città vicine. Ponti sulle maestre sopra i fiumi maggiori.</td>
+<td style="text-align: left;">quota di strade 8% + densità/150 + quota urbana/80, tra 12% e 60% (× manopola); ponti da 100 km²</td>
+</tr>
+<tr>
+<td style="text-align: left;">Ciclo</td>
+<td style="text-align: left;">Con le strade si arriva prima ai campi: si riapre la terra, si ritracciano le strade, finché l'aperto cambia meno dell'1%.</td>
+<td style="text-align: left;">al massimo 5 giri</td>
+</tr>
+<tr>
+<td style="text-align: left;">Copertura</td>
+<td style="text-align: left;">La terra aperta si divide secondo il regime: colture permanenti sui versanti al sole, seminativo sul meglio, landa sul peggio, il resto prato. Il resto è bosco; nel regime atlantico la metà più asciutta del resto è landa. Dopo una crisi, la terra abbandonata torna landa. Palude dove l'umido non è aperto; roccia nuda sopra 35°.</td>
+<td style="text-align: left;">seminativo / permanenti / prato / landa: atlantico 50/0/30/20, continentale 68/4/25/3, mediterraneo 52/18/25/5, montano 30/2/63/5 (%)</td>
+</tr>
+</tbody>
+</table>
+<h2>Dalle celle agli esagoni</h2>
+<ul>
+<li>Ogni casella del livello più fine prende le celle del rilievo che vi cadono dentro; le caselle grandi sono la somma esatta dei loro 25 figli.</li>
+<li><strong>Copertura</strong>: la classe più presente; l'abitato colora la casella solo se ne copre almeno il 40%.</li>
+<li><strong>Terreno</strong>: dalla pendenza media; pianura sotto il 5%, collina sotto il 15%, montagna sotto il 35%, ripido oltre.</li>
+<li><strong>Elementi</strong>: fiumi da centro a centro verso valle, con un "&gt;" sul lato da cui l'acqua esce; strade lungo i percorsi del motore; ponti, città e villaggi.</li>
+<li><strong>Marcia</strong>: Normale 5 km/h su strada o terreno aperto; Lenta 2,5 km/h in bosco, palude o pendenza media oltre il 20% (funzione di Tobler); Ostacolo su acqua e roccia.</li>
+</ul>
+<p><strong>Esempio di quante città.</strong> Zona L7 (625 km²), densità 45 ab/km², 20% in città: circa 5.600 abitanti urbani. Con una città sola: 5.600 abitanti, sopra la taglia minima. Con due: la prima 3.750, la seconda 1.875, sotto i 2.000. Quindi esce una città. Con 30% in città o densità doppia ne escono due o tre. Se non ci sono abbastanza siti buoni a 10 km l'uno dall'altro, le città sono meno.</p>
+<h2>Mappa cartografica (passaggio 7)</h2>
+<p>La stessa mappa storica, disegnata come una carta e non come pixel: copertura ammorbidita (una cella isolata prende la classe della maggioranza delle 8 vicine, acque e abitati esclusi), colori tenui, rilievo ombreggiato sotto, fiumi come linee lungo la discesa (spessore dal bacino), strade del motore come linee morbide con bordo, ponti, città (cerchio bianco) e villaggi (punto) con il nome, senza sovrapposizioni. È per guardare, stampare e orientarsi; per giocare si usano gli esagoni. Esportazione: PNG del passaggio in vista; SVG vettoriale e PNG della mappa a esagoni; GeoJSON di tutte le caselle.</p>
+<h2>Dettaglio fine L1-L3</h2>
+<p>Le regole del motore lavorano su celle da 15-60 m: sotto L4 (4 ha) direbbero sempre la stessa cosa, e caselle generate da regole generiche finirebbero tutte uguali. Per questo il dettaglio fine <strong>non si inventa</strong>: viene dalle forme reali di OpenStreetMap, filtrate per plausibilità storica. Si chiede casella per casella (clic su una casella L4, poi «Dettaglia»), con una richiesta Overpass di pochi ettari.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Forma OSM</th>
+<th style="text-align: left;">Diventa</th>
+<th style="text-align: left;">Filtro storico</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Chiese, cattedrali, castelli, monasteri, torri, edifici con tag storico</td>
+<td style="text-align: left;">Abitato</td>
+<td style="text-align: left;">sempre</td>
+</tr>
+<tr>
+<td style="text-align: left;">Altri edifici, aree residenziali</td>
+<td style="text-align: left;">Abitato</td>
+<td style="text-align: left;">solo entro 200 m da un abitato del motore; altrove si ignora (espansione moderna)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Case e annessi rurali (farm, barn)</td>
+<td style="text-align: left;">Abitato</td>
+<td style="text-align: left;">solo dove il motore dice terra aperta</td>
+</tr>
+<tr>
+<td style="text-align: left;">Campi, vigne, oliveti, frutteti, prati, pascoli, brughiere</td>
+<td style="text-align: left;">la classe aperta corrispondente</td>
+<td style="text-align: left;">solo dove il motore non dice bosco o palude (lì la radura è moderna)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Boschi</td>
+<td style="text-align: left;">Bosco</td>
+<td style="text-align: left;">sempre (un bosco di oggi in terra aperta è un boschetto plausibile)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Zone umide, rocce</td>
+<td style="text-align: left;">Palude, Roccia</td>
+<td style="text-align: left;">sempre</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fiumi e torrenti (linee), specchi d'acqua</td>
+<td style="text-align: left;">Acque interne</td>
+<td style="text-align: left;">invasi e bacini artificiali esclusi; canali e fossi esclusi</td>
+</tr>
+<tr>
+<td style="text-align: left;">Siepi, filari, mura</td>
+<td style="text-align: left;">elementi disegnati sopra</td>
+<td style="text-align: left;">siepi e filari ovunque, mura se storiche</td>
+</tr>
+<tr>
+<td style="text-align: left;">Strade di oggi</td>
+<td style="text-align: left;">non usate</td>
+<td style="text-align: left;">le strade restano quelle del motore</td>
+</tr>
+</tbody>
+</table>
+<p>Dove OSM non ha forme resta la classe del motore. L3 e L2 sono la somma esatta dei loro 25 figli.</p>
+<h2>Viaggio</h2>
+<p>Come un navigatore: Da, tappe e A, scritti come coordinate o nomi di luogo, oppure col clic destro (Parti da qui, Aggiungi una tappa, Arriva qui), oppure con «Clic sulla mappa» (ogni clic aggiunge un punto). Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.</p>
+<h2>Da dove vengono i dati</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Dato</th>
+<th style="text-align: left;">Fonte</th>
+<th style="text-align: left;">Licenza e limiti</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Rilievo</td>
+<td style="text-align: left;">Terrain Tiles «Terrarium» su AWS Open Data (Mapzen; fonti SRTM, EU-DEM e altre)</td>
+<td style="text-align: left;">aperti, con attribuzione; ripiego possibile: Copernicus DEM 30 m</td>
+</tr>
+<tr>
+<td style="text-align: left;">Località, segni storici, forme fini</td>
+<td style="text-align: left;">OpenStreetMap via Overpass</td>
+<td style="text-align: left;">dati ODbL, citare «© OpenStreetMap contributors»; Overpass è un servizio gratuito con limiti d'uso</td>
+</tr>
+<tr>
+<td style="text-align: left;">Ricerca dei luoghi</td>
+<td style="text-align: left;">Nominatim (OpenStreetMap)</td>
+<td style="text-align: left;">gratuito, al massimo una richiesta al secondo</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sfondi</td>
+<td style="text-align: left;">OpenStreetMap, OpenTopoMap, Esri</td>
+<td style="text-align: left;">ognuno con le sue condizioni d'uso (Esri da verificare per un uso pubblico)</td>
+</tr>
+</tbody>
+</table>
+<h2>Manopole (Avanzato)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Manopola</th>
+<th style="text-align: right;">Predefinito</th>
+<th style="text-align: left;">Effetto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Peso del genius loci</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">quanto contano località di oggi e segni storici nella scelta delle città (0 = solo rilievo; le località OSM restano però i candidati)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Distanza minima tra città</td>
+<td style="text-align: right;">10 km</td>
+<td style="text-align: left;">più bassa = città più fitte</td>
+</tr>
+<tr>
+<td style="text-align: left;">Taglia minima di una città</td>
+<td style="text-align: right;">2.000 ab</td>
+<td style="text-align: left;">più bassa = più città, più piccole</td>
+</tr>
+<tr>
+<td style="text-align: left;">Abitanti medi per villaggio</td>
+<td style="text-align: right;">180</td>
+<td style="text-align: left;">villaggi dal solo rilievo: più basso = più villaggi</td>
+</tr>
+<tr>
+<td style="text-align: left;">Bacino per far nascere un corso d'acqua</td>
+<td style="text-align: right;">4,3 km²</td>
+<td style="text-align: left;">più basso = reticolo più fitto</td>
+</tr>
+<tr>
+<td style="text-align: left;">Umido: altezza massima sul fiume</td>
+<td style="text-align: right;">3 m</td>
+<td style="text-align: left;">più alto = più umido e paludi</td>
+</tr>
+<tr>
+<td style="text-align: left;">Scala della fatica</td>
+<td style="text-align: right;">2 km</td>
+<td style="text-align: left;">più alta = la salita pesa meno nell'aprire i campi</td>
+</tr>
+<tr>
+<td style="text-align: left;">Moltiplicatore delle strade</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">più alto = più strade, meno sentieri</td>
+</tr>
+</tbody>
+</table><!--/DOC--></div></dialog>
 <div id="ctx" hidden>
   <div class="muted small" id="ctxll"></div>
   <div class="it" data-a="center">Centra la griglia qui e scegli la zona</div>
   <div class="it" data-a="pick">Scegli la casella qui (griglia attuale)</div>
+  <div class="it" data-a="from">Parti da qui</div>
+  <div class="it" data-a="stop">Aggiungi una tappa qui</div>
+  <div class="it" data-a="to">Arriva qui</div>
   <div class="it" data-a="copy">Copia le coordinate</div>
 </div>
 
