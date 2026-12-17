@@ -105,6 +105,17 @@ Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luog
 | Ricerca dei luoghi | Nominatim (OpenStreetMap) | gratuito, al massimo una richiesta al secondo |
 | Sfondi | OpenStreetMap, OpenTopoMap, Esri | ognuno con le sue condizioni d'uso (Esri da verificare per un uso pubblico) |
 
+## Regola: un canale, un significato
+
+- **Colore** = quota (stile B), su scala assoluta. Tre palette: verde e ocra, classica (azzurro, verde, marrone), seppia.
+- **Icona** = copertura, una per casella, la prevalente. Nomi in una parola: Abitato, Campo, Frutteto (vigne, oliveti, frutteti), Prato, Landa, Bosco, Palude, Acqua, Roccia. Mare e acque interne sono un solo concetto, Acqua (tratteggio): dolce o salata si capisce dal contesto.
+- **Bordo tra caselle** = pendenza (ipotesi): salto di quota media diviso la distanza tra i centri. Dal 20% *accidentato* (tratteggio arancio), dal 40% *da scalare* (soglie dello SlopeStep di HexMaps; al 20% la funzione di Tobler dà già circa metà della velocità in piano) (tratto rosso continuo); i denti stanno dalla parte alta e puntano in basso. Ai livelli grandi la media appiattisce i salti: è coerente con la scala.
+- **Linee** = fiumi e strade. **Testo** = nomi.
+- **Uso** (pascolo, legna, pesca...) non va sulla mappa: è nella scheda della casella.
+- **Caselle sotto i 16 px**: al posto dell'icona c'è un pallino del colore della copertura (scelta di Michele dal mockup): il colore di fondo resta la quota.
+
+Terreno (pendenza media della casella): Piano, Colle, Monte, Dirupo.
+
 ## Stili della mappa a esagoni (prova A/B)
 
 - **A · Colori**: il colore della casella è la copertura (campi, bosco, palude, acque...).
