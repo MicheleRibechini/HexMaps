@@ -182,7 +182,7 @@ function generate(A,T,log=()=>{}){
   for(let i=0;i<N;i++){if(wet[i]&&!op[i]&&land[i])cls[i]=6;if(slope[i]>35&&!op[i])cls[i]=8;if(!land[i]||(rivers[i]&&!op[i]))cls[i]=7}
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)cls[y*W+x]=0}}
-  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist});
+  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
   const[r0,r1,c0,c1]=A.crop,cnt=new Array(9).fill(0);let tot=0;
   for(let r=Math.max(0,r0);r<Math.min(H,r1);r++)for(let c=Math.max(0,c0);c<Math.min(W,c1);c++){cnt[cls[r*W+c]]++;tot++}
   S.frac=cnt.map(x=>x/tot*100);S.km2=tot*ckm;return S;

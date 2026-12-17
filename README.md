@@ -6,10 +6,10 @@ Si apre `index.html` nel browser (anche in locale, con doppio clic) o da GitHub 
 
 ## Come si usa
 
-1. **Zona.** Cerca un luogo, scegli la taglia (L6 25 km², L7 625 km², L8 15.625 km²), premi *Scegli la casella sulla mappa* e clicca. Il link nella barra dell'indirizzo (`#zona=L7:25:-42`) riapre la stessa casella.
+1. **Zona.** Cerca un luogo e scegli la taglia (L6 25 km², L7 625 km², L8 15.625 km²). Per centrare la zona su un punto preciso: clic destro sulla mappa e *Centra la griglia qui*, oppure scrivi le coordinate e premi *Centra*. Quel punto diventa il centro della casella 0:0 di ogni livello, e lì le caselle restano regolari. In alternativa, *Scegli la casella sulla mappa* usa la griglia com'è. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
 2. **Epoca.** Archetipo regionale e anno danno densità, quota urbana, regime e fase; si possono correggere a mano. *Usa le località OSM* prende i paesi di oggi come indizio di quelli di allora (genius loci).
 3. **Trasforma.** L'app scarica il rilievo, applica le regole e mostra i passaggi sul posto: partenza, acque, insediamenti, dove si apre la terra, copertura, strade, e infine la mappa a esagoni.
-4. **Esagoni.** Zoomando si passa da un livello all'altro: le caselle grandi sono la somma esatta delle 25 piccole. Clic su una casella per i dettagli (classi, quota, pendenza, marcia, fiume, abitati). Colori per copertura (9 classi o 5 da tavolo), marcia o quota.
+4. **Esagoni.** Zoomando si passa da un livello all'altro: le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
 5. **Viaggio.** *Misura un percorso*: due clic, e l'app trova la strada più rapida sulle caselle storiche, con km, ore di marcia e giorni da 8 ore.
 6. **Esporta** tutte le caselle generate in GeoJSON (si apre in QGIS o in altri strumenti), con id, padre e attributi.
 
@@ -30,13 +30,23 @@ L7 è la taglia consigliata. L6 dà più dettaglio (fino a caselle da 1.600 m²)
 | 9 | 390.625 km² | Un regno | 672 km |
 | 10 | ~9,8 mln km² | Un impero, un continente | 3.358 km |
 
+## Gli strati di una casella
+
+Come nei layer di OpenStreetMap, ogni casella ha tre strati separati.
+
+- **Terreno**: quota media e pendenza media. Classi (ipotesi): pianura sotto il 5%, collina sotto il 15%, montagna sotto il 35%, ripido oltre.
+- **Copertura**, cioè cosa c'è sopra (il colore della casella, la classe più presente): abitato, seminativo, colture permanenti, prato e pascolo, landa e macchia, bosco, palude, acque interne, roccia nuda, mare. L'abitato colora la casella solo se ne copre almeno il 40%; sotto, è un simbolo.
+- **Elementi**, disegnati sopra: fiumi (da centro a centro, più spessi con il bacino; blu scuro se navigabili) con un ">" vicino a ogni lato da cui l'acqua esce; strade maestre, strade e sentieri; ponti; città e villaggi.
+
+Il colore delle caselle si sceglie tra copertura (predefinito), terreno, marcia e quota media.
+
 ## La griglia
 
-- **Proiezione equivalente** ETRS89-LAEA (EPSG:3035), centrata a 52°N 10°E, senza falso est e nord. Conserva le aree: una casella L5 è 1 km² ovunque. La vecchia proiezione piana attorno a Livorno allargava le caselle dell'8% in Bretagna e del 45% a 60°N.
+- **Proiezione equivalente**: azimutale di Lambert sull'ellissoide GRS80. Conserva le aree: una casella L5 è 1 km² ovunque. La griglia mondiale è centrata a 52°N 10°E (come EPSG:3035, senza falso est e nord). Una mappa di gioco può essere centrata su qualsiasi punto: lì le caselle sono regolari e orientate a nord, e si storcono solo lontano dal centro. La vecchia proiezione piana attorno a Livorno allargava le caselle dell'8% in Bretagna e del 45% a 60°N.
 - **Esagoni a punta in alto**, coordinate assiali (q, r); raggio `R = √(2·A / 3√3)`.
 - **Arrotondamento cubico**: ogni punto cade nell'esagono giusto (prima circa il 16% dei punti finiva nella casella accanto, perché si arrotondavano q e r separatamente, cioè dei rombi).
 - **Annidamento esatto.** Il padre di una casella è la casella del livello sopra con il centro più vicino; a parità vince sempre lo stesso verso. Ogni padre ha così esattamente 25 figli (un esagono di 19 caselle più 6 "denti", uno per lato), senza buchi né doppioni, a ogni livello. Per questo il contorno vero di una casella grande è un po' frastagliato: è quello che la mappa disegna in rosso e con le linee spesse.
-- **Id stabili**: `L7:25:-42` (livello, q, r). L'origine è fissa, quindi lo stesso id indica sempre la stessa casella.
+- **Id**: `L7:25:-42` (livello, q, r), sempre insieme al centro della griglia. Con lo stesso centro, lo stesso id indica sempre la stessa casella.
 
 ## Le regole storiche (in breve)
 

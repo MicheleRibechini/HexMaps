@@ -1,6 +1,7 @@
 // HexMaps: griglia esagonale frattale comune.
-// - Proiezione equivalente ETRS89-LAEA (EPSG:3035): ogni casella ha davvero l'area dichiarata, ovunque.
-//   Coordinate in metri dal centro di proiezione (52°N 10°E), senza falso est/nord.
+// - Proiezione azimutale equivalente di Lambert (ellissoide GRS80): ogni casella ha davvero l'area dichiarata.
+//   Griglia mondiale: centro a 52°N 10°E (come EPSG:3035, senza falso est/nord). Mappa di gioco: centro scelto
+//   dall'utente (setOrigin), che diventa il centro della casella 0:0 di ogni livello; li' le caselle sono regolari.
 // - 10 livelli, area x25 per livello; L5 = 1 km². Esagoni a punta in alto, coordinate assiali (q, r).
 // - Annidamento esatto: ogni casella ha un solo padre e ogni padre esattamente 25 figli
 //   (padre piu' vicino, spareggio fisso). Lo zoom x25 e /25 non lascia buchi ne' doppioni.
@@ -8,12 +9,19 @@
   "use strict";
   // ---------- proiezione LAEA ellissoidica (EPSG guidance note 7-2, metodo 9820)
   const a = 6378137, e2 = 0.0066943800229, e = Math.sqrt(e2), D2R = Math.PI / 180;
-  const phi0 = 52 * D2R, lam0 = 10 * D2R;
   const qf = s => (1 - e2) * (s / (1 - e2 * s * s) - (1 / (2 * e)) * Math.log((1 - e * s) / (1 + e * s)));
-  const qP = qf(1), Rq = a * Math.sqrt(qP / 2), b0 = Math.asin(qf(Math.sin(phi0)) / qP);
-  const sb0 = Math.sin(b0), cb0 = Math.cos(b0);
-  const Dd = a * (Math.cos(phi0) / Math.sqrt(1 - e2 * Math.sin(phi0) ** 2)) / (Rq * cb0);
+  const qP = qf(1), Rq = a * Math.sqrt(qP / 2);
   const k1 = e2 / 3 + 31 * e2 * e2 / 180 + 517 * e2 ** 3 / 5040, k2 = 23 * e2 * e2 / 360 + 251 * e2 ** 3 / 3780, k3 = 761 * e2 ** 3 / 45360;
+  // Centro della griglia. Mondiale: 52N 10E (EPSG:3035). Mappa di gioco: un punto scelto, che diventa il centro
+  // della casella (0,0) a ogni livello; vicino al centro le caselle restano regolari e orientate a nord.
+  const WORLD = [52, 10];
+  let phi0, lam0, sb0, cb0, Dd, ORIGIN;
+  function setOrigin(lat, lng) {
+    ORIGIN = [lat, lng]; phi0 = lat * D2R; lam0 = lng * D2R;
+    const b0 = Math.asin(qf(Math.sin(phi0)) / qP); sb0 = Math.sin(b0); cb0 = Math.cos(b0);
+    Dd = a * (Math.cos(phi0) / Math.sqrt(1 - e2 * Math.sin(phi0) ** 2)) / (Rq * cb0);
+  }
+  setOrigin(WORLD[0], WORLD[1]);
   function fwd(lat, lng) {
     const s = Math.sin(lat * D2R), b = Math.asin(Math.max(-1, Math.min(1, qf(s) / qP))), dl = lng * D2R - lam0;
     const B = Rq * Math.sqrt(2 / (1 + sb0 * Math.sin(b) + cb0 * Math.cos(b) * Math.cos(dl)));
@@ -76,6 +84,6 @@
   function descendants(L, q, r, L2) { let cur = [[q, r]]; for (let k = L; k > L2; k--) { const nx = []; for (const [a_, b_] of cur) for (const c of children(a_, b_)) nx.push(c); cur = nx; } return cur; }
   const id = (L, q, r) => `L${L}:${q}:${r}`;
   const key = (q, r) => (q + 2097152) * 4194304 + (r + 2097152); // chiave numerica per le mappe
-  G.HexGrid = { fwd, inv, LEVELS, lv, toXY, fromXY, fromLatLng, center, corners, cornersXY, NB, EDGE_NB, parent, children, ancestor, descendants, id, key, OFFS, round, dist2 };
+  G.HexGrid = { setOrigin, origin: () => ORIGIN, isWorld: () => ORIGIN[0] == WORLD[0] && ORIGIN[1] == WORLD[1], WORLD, fwd, inv, LEVELS, lv, toXY, fromXY, fromLatLng, center, corners, cornersXY, NB, EDGE_NB, parent, children, ancestor, descendants, id, key, OFFS, round, dist2 };
   if (typeof module !== "undefined") module.exports = G.HexGrid;
 })(typeof window !== "undefined" ? window : globalThis);
