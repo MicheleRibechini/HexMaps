@@ -10,6 +10,10 @@ La risorsa principale è il **rilievo** di oggi: da quote e pendenze vengono fiu
 
 Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. **Tutte le soglie sono ipotesi** (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.
 
+## Scegliere la zona
+
+Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L6 a L8: zoomando di più si resta a L6, che serve un minimo di dintorni per città e strade). La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.
+
 ## Input
 
 - **Base**: solo la zona. Anno 1300, archetipo dedotto dall'area.
@@ -66,7 +70,7 @@ La stessa mappa storica, disegnata come una carta e non come pixel: copertura am
 
 ## Dettaglio fine L1-L3
 
-Le regole del motore lavorano su celle da 15-60 m: sotto L4 (4 ha) direbbero sempre la stessa cosa, e caselle generate da regole generiche finirebbero tutte uguali. Per questo il dettaglio fine **non si inventa**: viene dalle forme reali di OpenStreetMap, filtrate per plausibilità storica. Si chiede casella per casella (clic su una casella L4, poi «Dettaglia»), con una richiesta Overpass di pochi ettari.
+Le regole del motore lavorano su celle da 15-60 m: sotto L4 (4 ha) direbbero sempre la stessa cosa, e caselle generate da regole generiche finirebbero tutte uguali. Per questo il dettaglio fine **non si inventa**: viene dalle forme reali di OpenStreetMap, filtrate per plausibilità storica. È automatico: quando lo zoom arriva a L3 o sotto, dentro la zona generata, l'app scarica le forme OSM delle caselle L4 in vista (una richiesta Overpass di pochi ettari o km²) e le ridisegna; le caselle già fatte restano in memoria. Così funziona per qualsiasi taglia di zona, senza scaricare tutto in anticipo.
 
 | Forma OSM | Diventa | Filtro storico |
 |:--|:--|:--|
@@ -80,11 +84,11 @@ Le regole del motore lavorano su celle da 15-60 m: sotto L4 (4 ha) direbbero sem
 | Siepi, filari, mura | elementi disegnati sopra | siepi e filari ovunque, mura se storiche |
 | Strade di oggi | non usate | le strade restano quelle del motore |
 
-Dove OSM non ha forme resta la classe del motore. L3 e L2 sono la somma esatta dei loro 25 figli.
+Dove OSM non ha forme resta la classe del motore, interpolata tra le quattro celle vicine: i bordi diventano curve morbide invece di quadrati da 15-60 m, ma non contengono informazione nuova. Per questo L1 (1,7 m) è preciso solo dove OSM ha forme: edifici, campi, boschi e acque sono mappati al metro; altrove L1 ripete la cella del motore. L3 e L2 sono la somma esatta dei loro 25 figli.
 
 ## Viaggio
 
-Come un navigatore: Da, tappe e A, scritti come coordinate o nomi di luogo, oppure col clic destro (Parti da qui, Aggiungi una tappa, Arriva qui), oppure con «Clic sulla mappa» (ogni clic aggiunge un punto). Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.
+Come un navigatore, nella barra di ricerca: il primo luogo cercato (nome o coordinate) diventa la partenza; poi ogni ricerca, ogni «Aggiungi col clic» o «Aggiungi al viaggio» (clic sinistro o destro sulla mappa) aggiunge una tappa in coda. Le tappe si riordinano con le frecce e si tolgono con la croce. Dal clic su una casella, «Inizia viaggio da qui» apre il viaggio da quel punto. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.
 
 ## Da dove vengono i dati
 

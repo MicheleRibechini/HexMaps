@@ -4,13 +4,13 @@
   const H = window.HexGrid, D = window.HexData, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
-    lockLevel: 0, gridOn: true, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7,
-    view: "cov", show: { rivers: true, roads: true, paths: false, towns: true }, route: null, trip: { from: null, stops: [], to: null }, opacity: 0.85
+    regionStyle: "mid", lockLevel: 0, gridOn: true, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7,
+    view: "cov", show: { rivers: true, roads: true, paths: false, towns: true }, route: null, trip: { pts: [] }, opacity: 0.85
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; };
 
   // ---------------------------------------------------------------- mappa e sfondi
-  const map = L.map("map", { zoomControl: false, zoomSnap: 0.5, worldCopyJump: true, maxZoom: 19 }).setView([43.72, 10.9], 9);
+  const map = L.map("map", { zoomControl: false, zoomSnap: 0.5, worldCopyJump: true, maxZoom: 22 }).setView([43.72, 10.9], 9);
   L.control.zoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   map.createPane("raster").style.zIndex = 350;
@@ -33,11 +33,11 @@
     }
   });
   const BASE = {
-    osm: ["OpenStreetMap", () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" })],
-    topo: ["OpenTopoMap (rilievo)", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 17, attribution: "© OpenTopoMap, © OpenStreetMap" })],
-    esritopo: ["Esri topografica", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri" })],
-    sat: ["Esri satellite", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri" })],
-    relief: ["Rilievo ombreggiato (sempre disponibile)", () => new Relief({ maxZoom: 19, maxNativeZoom: 15, attribution: "Rilievo: Terrarium (Mapzen/AWS)" })],
+    osm: ["OpenStreetMap", () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 19, attribution: "© OpenStreetMap" })],
+    topo: ["OpenTopoMap (rilievo)", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 17, attribution: "© OpenTopoMap, © OpenStreetMap" })],
+    esritopo: ["Esri topografica", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Tiles © Esri" })],
+    sat: ["Esri satellite", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Tiles © Esri" })],
+    relief: ["Rilievo ombreggiato (sempre disponibile)", () => new Relief({ maxZoom: 22, maxNativeZoom: 15, attribution: "Rilievo: Terrarium (Mapzen/AWS)" })],
     none: ["Nessuno sfondo", () => L.layerGroup()]
   };
   let baseLayer = null, baseKey = "", tileErr = 0;
@@ -52,10 +52,16 @@
 
   // ---------------------------------------------------------------- ricerca (Nominatim)
   let sTimer = null;
-  $("search").addEventListener("input", () => { clearTimeout(sTimer); const q = $("search").value.trim(); if (q.length < 3) { $("results").hidden = true; return; } sTimer = setTimeout(() => search(q), 400); });
+  $("search").addEventListener("input", () => { clearTimeout(sTimer); const q = $("search").value.trim(); if (q.length < 3 || parseCoord(q)) { $("results").hidden = true; return; } sTimer = setTimeout(() => search(q), 400); });
   $("search").addEventListener("keydown", e => { if (e.key == "Escape") { $("results").hidden = true; } if (e.key == "Enter") { clearTimeout(sTimer); search($("search").value.trim()); } });
   document.addEventListener("click", e => { if (!$("searchwrap").contains(e.target)) $("results").hidden = true; });
+  // un luogo scelto: se non c'e' un viaggio diventa la prima tappa (e la mappa ci va), altrimenti si aggiunge in coda
+  function placePick(lat, lng, name, bb) {
+    if (!st.trip.pts.length) { if (bb) map.fitBounds([[+bb[0], +bb[2]], [+bb[1], +bb[3]]], { maxZoom: 13 }); else map.setView([lat, lng], 12); tripStart(lat, lng, name); }
+    else { tripAdd(lat, lng, name); map.fitBounds(L.latLngBounds(st.trip.pts.map(p => p.ll)).pad(0.2), { maxZoom: 13 }); }
+  }
   async function search(q) {
+    const c = parseCoord(q); if (c) { $("results").hidden = true; $("search").value = ""; placePick(c[0], c[1], ptName(c[0], c[1])); return; }
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(q)}`, { headers: { "Accept-Language": "it" } });
       const items = await r.json(); const el = $("results"); el.innerHTML = "";
@@ -63,7 +69,7 @@
       for (const it of items) {
         const d = document.createElement("div"); d.className = "sr"; const nm = it.name || it.display_name.split(",")[0];
         d.innerHTML = `<div>${esc(nm)}</div><div class="muted small">${esc(it.display_name.split(",").slice(1, 3).join(",").trim())}</div>`;
-        d.onclick = () => { const bb = it.boundingbox; if (bb) map.fitBounds([[+bb[0], +bb[2]], [+bb[1], +bb[3]]], { maxZoom: 12 }); else map.setView([+it.lat, +it.lon], 11); el.hidden = true; $("search").value = nm; };
+        d.onclick = () => { el.hidden = true; $("search").value = ""; placePick(+it.lat, +it.lon, nm, it.boundingbox); };
         el.appendChild(d);
       }
       el.hidden = false;
@@ -134,7 +140,7 @@
 
   function draw(x, s) {
     x.clearRect(0, 0, s.x, s.y);
-    const L = curLevel(), ink = st.dark ? "rgba(120,200,210," : "rgba(1,90,100,";
+    const L = curLevel(), ink = baseKey == "sat" && !(st.res && st.step == 7) ? "rgba(245,245,245," : "rgba(15,15,15,";
     [...$("levels").children].forEach(b => b.classList.toggle("on", +b.dataset.l == st.lockLevel || (!st.lockLevel && +b.dataset.l == 0)));
     [...$("levels").children].forEach(b => b.classList.toggle("cur", +b.dataset.l == L));
     $("lvinfo").textContent = `L${L} · ${H.lv(L).area} · ${H.lv(L).example}`;
@@ -146,10 +152,16 @@
       if (vis) {
         x.lineWidth = 0.8; x.strokeStyle = ink + "0.45)"; x.beginPath(); for (const [q, r] of vis) pathHex(x, geo(L, q, r)); x.stroke();
         if (L < 10) { // confine del padre: i lati tra caselle con padre diverso (forma esatta dei 25 figli)
-          x.lineWidth = 2.2; x.strokeStyle = ink + "0.9)"; x.beginPath();
-          for (const [q, r] of vis) { const pa = H.parent(q, r), g = geo(L, q, r);
-            for (let k = 0; k < 6; k++) { const [dq, dr] = H.EDGE_NB[k], pb = H.parent(q + dq, r + dr); if (pb[0] != pa[0] || pb[1] != pa[1]) { const a = P(g.v[k]), b = P(g.v[(k + 1) % 6]); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); } } }
-          x.stroke();
+          // confine della regione (i 25 figli di un padre): stile scelto in st.regionStyle
+          const rs = st.regionStyle; x.lineWidth = rs == "solid" ? 2.2 : 2.6; x.strokeStyle = ink + "0.9)"; x.setLineDash(rs == "dash" ? [6, 5] : []); x.beginPath();
+          for (const [q, r] of vis) { const pa = H.parent(q, r), g = geo(L, q, r), pc = rs == "inner" ? P(g.c) : null;
+            for (let k = 0; k < 6; k++) { const [dq, dr] = H.EDGE_NB[k], pb = H.parent(q + dq, r + dr); if (pb[0] == pa[0] && pb[1] == pa[1]) continue;
+              let a = P(g.v[k]), b = P(g.v[(k + 1) % 6]);
+              if (rs == "solid" || rs == "dash") { x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); continue; }
+              const t0 = rs == "inner" ? 0.28 : 0.32, t1 = 1 - t0, A = { x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0 }, B = { x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1 };
+              if (rs == "inner") { const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, d = Math.hypot(pc.x - mx, pc.y - my) || 1, o = Math.min(3, d * 0.12); A.x += (pc.x - mx) / d * o; A.y += (pc.y - my) / d * o; B.x += (pc.x - mx) / d * o; B.y += (pc.y - my) / d * o; }
+              x.moveTo(A.x, A.y); x.lineTo(B.x, B.y); } }
+          x.stroke(); x.setLineDash([]);
         }
       }
     }
@@ -158,8 +170,8 @@
     const outline = (h, col, w, dash) => { if (!h) return; const segs = border(h); x.save(); x.beginPath();
       for (const [a, b] of segs) { const pa = P(a), pb = P(b); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
       x.lineJoin = "round"; x.lineWidth = w + 3; x.strokeStyle = "rgba(10,10,20,.85)"; x.stroke(); x.setLineDash(dash || []); x.lineWidth = w; x.strokeStyle = col; x.stroke(); x.restore(); };
-    if (st.mode == "select") outline(st.hover, "#ffe14d", 2.5, [7, 5]);
-    outline(st.sel, "#ff3df2", 3);
+    if (st.mode == "select") outline(st.hover, "#ffffff", 2.5, [7, 5]);
+    outline(st.sel, "#ffffff", 3);
     // 4. percorso
     if (st.route) drawRoute(x);
     tripMarks(x);
@@ -174,13 +186,15 @@
     if (st.view == "ter") return TER[h.ter][1];
     return COV[h.cov][1];
   }
+  // vista allargata di quanto serve perche' le caselle grandi, col centro fuori schermo, vengano comunque disegnate
+  function viewPad(L) { const w = map.getSize().x * mpp(); return map.getBounds().pad(0.1 + 1.2 * H.lv(L).dist / Math.max(1, w)); }
   function drawResult(x, s) {
-    const R = st.res, L = resLevel(), lvd = R.lv[L], view = map.getBounds().pad(0.1);
+    const R = st.res, L = resLevel(), lvd = R.lv[L], view = viewPad(L);
     x.globalAlpha = st.opacity;
     for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!view.contains(g.c)) continue; x.beginPath(); pathHex(x, g); x.fillStyle = hexColor(h, L); x.fill(); }
     x.globalAlpha = 1;
     x.lineWidth = 0.5; x.strokeStyle = "rgba(255,255,255,0.5)"; x.beginPath(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (view.contains(g.c)) pathHex(x, g); } x.stroke();
-    if (R.detail && curLevel() < R.Lmin) drawDetail(x, view);
+    if (R.detail && (curLevel() <= 3 || curLevel() < R.Lmin)) drawDetail(x, view);
     const px = H.lv(L).dist / mpp();
     // strade (centro-centro, come i percorsi di HexMaps)
     if (st.show.roads) for (const cl of [1, 2, 3]) {
@@ -225,7 +239,7 @@
     if (st.mode == "route") { tripClick(lat, lng); return; }
     info(lat, lng);
   });
-  function setMode(m) { st.mode = m; st.hover = null; map.getContainer().style.cursor = m ? "crosshair" : ""; $("pick").classList.toggle("active", m == "select"); $("routebtn").classList.toggle("active", m == "route"); redraw(); }
+  function setMode(m) { st.mode = m; st.hover = null; map.getContainer().style.cursor = m ? "crosshair" : ""; $("pick").classList.toggle("active", m == "select"); $("tclick").classList.toggle("active", m == "route"); $("tclick").textContent = m == "route" ? "Fine clic" : "Aggiungi col clic"; redraw(); }
   $("pick").onclick = () => setMode(st.mode == "select" ? "" : "select");
   [...$("sellv").children].forEach(b => b.onclick = () => { st.selLevel = +b.dataset.l; fillDetail(); [...$("sellv").children].forEach(c => c.classList.toggle("on", c == b)); if (st.sel && st.sel.L != st.selLevel) { const c = geo(st.sel.L, st.sel.q, st.sel.r).c, [q, r] = H.fromLatLng(st.selLevel, c[0], c[1]); st.sel = { L: st.selLevel, q, r }; selInfo(); } redraw(); });
   // ---------------------------------------------------------------- griglia di gioco: centro scelto
@@ -249,12 +263,21 @@
   $("ctx").onclick = e => { const a = e.target.closest("[data-a]"); if (!a || !ctxLL) return; $("ctx").hidden = true;
     if (a.dataset.a == "center") { $("coord").value = `${ctxLL.lat.toFixed(5)}, ${ctxLL.lng.toFixed(5)}`; setGridOrigin(ctxLL.lat, ctxLL.lng, true); }
     if (a.dataset.a == "pick") { const [q, r] = H.fromLatLng(st.selLevel, ctxLL.lat, ctxLL.lng); st.sel = { L: st.selLevel, q, r }; selInfo(); updHash(); redraw(); }
-    if (a.dataset.a == "from") { st.trip.from = [ctxLL.lat, ctxLL.lng]; tripUI(); trip(); }
-    if (a.dataset.a == "stop") { if (!st.trip.from) st.trip.from = [ctxLL.lat, ctxLL.lng]; else st.trip.stops.push([ctxLL.lat, ctxLL.lng]); tripUI(); trip(); }
-    if (a.dataset.a == "to") { st.trip.to = [ctxLL.lat, ctxLL.lng]; tripUI(); trip(); }
+    if (a.dataset.a == "rebuild") rebuild(ctxLL.lat, ctxLL.lng);
+    if (a.dataset.a == "from") tripStart(ctxLL.lat, ctxLL.lng);
+    if (a.dataset.a == "stop") tripAdd(ctxLL.lat, ctxLL.lng);
     if (a.dataset.a == "copy") { navigator.clipboard && navigator.clipboard.writeText(`${ctxLL.lat.toFixed(6)}, ${ctxLL.lng.toFixed(6)}`); } };
-  function newZone() { st.res = null; st.route = null; if (overlay) { map.removeLayer(overlay); overlay = null; } $("result").hidden = true; $("routeinfo").textContent = ""; if (st.mode == "route") setMode(""); legend(); redraw(); }
+  function newZone() { st.res = null; st.route = null; $("regen").hidden = true; if (overlay) { map.removeLayer(overlay); overlay = null; } $("result").hidden = true; $("routeinfo").textContent = ""; if (st.mode == "route") setMode(""); legend(); redraw(); }
   $("discard").onclick = () => { newZone(); log("Mappa scartata."); };
+  // ---------------------------------------------------------------- Centra e ricostruisci: la taglia della zona segue lo zoom
+  const zoneLevel = () => Math.max(6, Math.min(8, curLevel()));
+  function setSelLevel(Lz) { st.selLevel = Lz; [...$("sellv").children].forEach(c => c.classList.toggle("on", +c.dataset.l == Lz)); fillDetail(); }
+  function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; setTimeout(() => map.invalidateSize(), 250); }
+  function rebuild(lat, lng) {
+    setSelLevel(zoneLevel()); $("coord").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`; setGridOrigin(lat, lng, true);
+    setInMode("base"); openPanel(); $("go").click();
+  }
+  map.on("zoomend", () => { if (!st.res && !st.sel) setSelLevel(zoneLevel()); });
   function selInfo() {
     if (!st.sel) { $("selinfo").textContent = "Nessuna zona scelta."; $("go").disabled = true; return; }
     const l = H.lv(st.sel.L), c = geo(st.sel.L, st.sel.q, st.sel.r).c;
@@ -276,11 +299,11 @@
           (h.pop ? `<br>Abitanti ~${fmt(h.pop)}${h.name ? " · " + esc(h.name) : ""}${h.town ? " (città)" : ""}` : "");
       }
     }
-    if (html && st.res.lv[4]) { const R = st.res, [q1, r1] = H.fromLatLng(1, lat, lng), [q4, r4] = H.ancestor(1, q1, r1, 4), id4 = H.id(4, q4, r4);
-      html += R.detail && R.detail[id4] ? `<br><span class="muted small">${id4} è già dettagliata: zooma fino a L3-L1.</span>` : `<button data-det="${q4},${r4}">Dettaglia ${id4} (L1-L3, dati OSM fini)</button>`; }
-    else if (html) html += `<br><span class="muted small">Il dettaglio L1-L3 si fa dentro una casella L4: genera con dettaglio minimo L4.</span>`;
     if (!html) { const [q, r] = H.fromLatLng(Lv, lat, lng); html = `<b>${H.id(Lv, q, r)}</b> · ${H.lv(Lv).area}<br>${H.lv(Lv).example}`; }
-    html += `<br><span class="muted small">${fmt(lat, 5)}, ${fmt(lng, 5)}</span>`;
+    const Lz = zoneLevel();
+    html += `<br><span class="muted small">${fmt(lat, 5)}, ${fmt(lng, 5)}</span>` +
+      `<button data-rebuild="${lat},${lng}" title="Questo punto diventa il centro della griglia e la casella L${Lz} attorno diventa la zona da ricostruire">Centra e ricostruisci (L${Lz} · ${H.lv(Lz).area})</button>` +
+      `<button data-trip="${lat},${lng}">${st.trip.pts.length ? "Aggiungi al viaggio" : "Inizia viaggio da qui"}</button>`;
     L.popup({ maxWidth: 280 }).setLatLng([lat, lng]).setContent(html).openOn(map);
   }
 
@@ -315,6 +338,9 @@
   fillDetail();
 
   // ---------------------------------------------------------------- generazione e passaggio agli esagoni
+  $("regen").onclick = () => $("go").click();
+  const markDirty = e => { if (st.res && e.target.closest("#inmode,#m_base,#m_reg,#m_adv,#knobs,#detail,#osm,#arch,#year,#kreset")) $("regen").hidden = false; };
+  $("panel").addEventListener("input", markDirty); $("panel").addEventListener("change", markDirty); $("panel").addEventListener("click", e => { if (e.target.closest("#inmode button,#kreset")) markDirty(e); });
   $("go").onclick = async () => {
     if (!st.sel) return; $("go").disabled = true; $("log").textContent = ""; st.route = null;
     try {
@@ -336,7 +362,7 @@
       log(`Regole applicate in ${((performance.now() - t0) / 1000).toFixed(1)} s. Passo agli esagoni…`); await new Promise(r => setTimeout(r, 10));
       const t1 = performance.now(); st.res = hexify(S, A, sel, T, Lwant); st.res.year = year; st.res.arch = arch; log(`Esagoni L${st.res.Lmin}-L${sel.L} in ${((performance.now() - t1) / 1000).toFixed(1)} s.`);
       if (st.res.Lmin > Lwant) log(`Nota: il rilievo scaricato non basta per L${Lwant}; il livello più fine è L${st.res.Lmin}.`);
-      st.res.rasters = {}; $("result").hidden = false; summary(); setStep(7); if (st.trip.from && st.trip.to) trip();
+      st.res.rasters = {}; $("result").hidden = false; $("regen").hidden = true; summary(); setStep(7); if (st.trip.pts.length > 1) trip();
       { const top = st.res.lv[st.res.Lsel].hexes[0], mx = Math.max(...top.cnt) / (top.n || 1); if (mx > 0.95) log(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
       map.fitBounds([[box.S, box.W], [box.N, box.E]], { padding: [20, 20] });
     } catch (e) { log("Errore: " + e.message); console.error(e); }
@@ -574,24 +600,22 @@
     return null;
   }
   const PRIO = c => c >= 20 ? 1 : c == 5 ? 2 : c == 6 ? 3 : c == 8 ? 3 : c == 10 ? 4 : c == 7 ? 5 : 6;
-  async function detailHex(q4, r4) {
+  function computeDetail(q4, r4, els) {
     const R = st.res, S = R.S, id = H.id(4, q4, r4); R.detail = R.detail || {};
     const d2 = H.descendants(4, q4, r4, 2), xs = [], ys = [];
     for (const [q, r] of d2) for (const [a, b] of H.cornersXY(2, q, r)) { xs.push(a); ys.push(b); }
     const x0 = Math.min(...xs) - 5, x1 = Math.max(...xs) + 5, y0 = Math.min(...ys) - 5, y1 = Math.max(...ys) + 5;
     const ll = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([a, b]) => H.inv(a, b)), bb = { S: Math.min(...ll.map(p => p[0])), N: Math.max(...ll.map(p => p[0])), W: Math.min(...ll.map(p => p[1])), E: Math.max(...ll.map(p => p[1])) };
-    map.closePopup(); $("detailinfo").textContent = `Dettaglio di ${id}: scarico le forme fini da OpenStreetMap…`;
-    let els = [];
-    try { els = await D.fine(bb.S, bb.W, bb.N, bb.E); } catch (e) { $("detailinfo").textContent = `OpenStreetMap non risponde: il dettaglio di ${id} viene solo dal motore (a blocchi).`; }
+    els = (els || []).filter(e => !e.bounds || (e.bounds.maxlat >= bb.S && e.bounds.minlat <= bb.N && e.bounds.maxlon >= bb.W && e.bounds.minlon <= bb.E));
     // tela in coordinate di griglia, mezzo metro per pixel; colore = codice, con controllo per scartare i bordi sfumati
-    const res = 0.5, cw = Math.ceil((x1 - x0) / res), ch = Math.ceil((y1 - y0) / res), cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const res = 0.75, cw = Math.ceil((x1 - x0) / res), ch = Math.ceil((y1 - y0) / res), cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
     const x = cv.getContext("2d"), toC = (lat, lng) => { const [a, b] = H.fwd(lat, lng); return [(a - x0) / res, (y1 - b) / res]; }, lines = [];
     const shapes = [];
     for (const e of els) { const t = e.tags || {};
       const rings = e.type == "way" ? (e.geometry ? [e.geometry] : []) : (e.members || []).filter(m => m.geometry && m.role != "inner").map(m => m.geometry);
       for (const g of rings) { const closed = g.length > 3 && g[0].lat == g[g.length - 1].lat && g[0].lon == g[g.length - 1].lon, isLine = !closed || (e.type == "way" && (t.waterway && !t.water && t.waterway != "riverbank" || t.barrier || t.natural == "tree_row"));
         const c = osmCode(t, isLine); if (!c) continue;
-        if (isLine && typeof c[0] == "string") { lines.push({ k: c[0], ll: g.map(p => [p.lat, p.lon]) }); continue; }
+        if (isLine && typeof c[0] == "string") { lines.push({ id: e.type + e.id, k: c[0], ll: g.map(p => [p.lat, p.lon]) }); continue; }
         shapes.push({ code: c[0], w: c[1], line: isLine, pts: g.map(p => toC(p.lat, p.lon)) }); } }
     shapes.sort((a, b) => PRIO(a.code) - PRIO(b.code));
     for (const sh of shapes) { const col = `rgb(${sh.code},${255 - sh.code},77)`; x.beginPath(); sh.pts.forEach(([a, b], j) => j ? x.lineTo(a, b) : x.moveTo(a, b));
@@ -601,33 +625,57 @@
       const o = (py * cw + px) * 4; if (img[o + 3] < 250) return -1; if (img[o + 2] == 77 && img[o] + img[o + 1] == 255) return img[o]; } return -1; };
     // base dal motore, e vicinanza al nucleo abitato del motore (200 m)
     const g = R.A.grid, near = Math.ceil(200 / S.cm), epix = (lat, lng) => { const c = Math.floor(D.lon2px(lng, g.z) - g.px0), r = Math.floor(D.lat2py(lat, g.z) - g.py0); return c >= 0 && r >= 0 && c < S.W && r < S.H ? r * S.W + c : -1; };
+    // base: la classe del motore interpolata tra le 4 celle vicine (bordi morbidi invece di quadrati da 15-60 m)
+    const wsum = new Float32Array(NC), baseAt = (lat, lng) => { const fx = D.lon2px(lng, g.z) - g.px0 - 0.5, fy = D.lat2py(lat, g.z) - g.py0 - 0.5, c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0; wsum.fill(0);
+      for (const [dr, dc, w] of [[0, 0, (1 - tx) * (1 - ty)], [0, 1, tx * (1 - ty)], [1, 0, (1 - tx) * ty], [1, 1, tx * ty]]) { const r = Math.min(S.H - 1, Math.max(0, r0 + dr)), c = Math.min(S.W - 1, Math.max(0, c0 + dc)); wsum[covOf(S, r * S.W + c)] += w; }
+      let b = 1; for (let k = 0; k < NC; k++) if (wsum[k] > wsum[b]) b = k; return b; };
     const coreCache = new Map(), nearCore = i => { if (coreCache.has(i)) return coreCache.get(i); const r0 = (i / S.W) | 0, c0 = i % S.W; let ok = false;
       for (let r = Math.max(0, r0 - near); r <= Math.min(S.H - 1, r0 + near) && !ok; r++) for (let c = Math.max(0, c0 - near); c <= Math.min(S.W - 1, c0 + near); c++) if (S.cls[r * S.W + c] == 0) { ok = true; break; }
       coreCache.set(i, ok); return ok; };
     const lv = {}, d1 = H.descendants(4, q4, r4, 1), hex1 = [], idx1 = new Map(); let osmHit = 0;
-    for (const [q, r] of d1) { const [cx, cy] = H.toXY(1, q, r), [lat, lng] = H.inv(cx, cy), i = epix(lat, lng), base = i >= 0 ? covOf(S, i) : 1, code = codeAt((cx - x0) / res, (y1 - cy) / res);
+    for (const [q, r] of d1) { const [cx, cy] = H.toXY(1, q, r), [lat, lng] = H.inv(cx, cy), i = epix(lat, lng), base = i >= 0 ? baseAt(lat, lng) : 1, code = codeAt((cx - x0) / res, (y1 - cy) / res);
       let cl = base; if (code >= 0) { osmHit++;
         if (code < 10) cl = code; else if (code == 10) cl = i >= 0 && nearCore(i) ? 0 : base; else if (code == 11) cl = base >= 1 && base <= 4 ? 0 : base; else if (code >= 20) cl = base == 5 || base == 6 ? base : code - 20; }
       const cnt = new Float32Array(NC); cnt[cl] = 1; idx1.set(H.key(q, r), hex1.length); hex1.push({ q, r, cov: cl, cnt, n: 1 }); }
     lv[1] = { hexes: hex1, idx: idx1 };
-    for (let L = 2; L <= 3; L++) { const prev = lv[L - 1], hexes = [], idx = new Map();
+    for (let L = 2; L <= 4; L++) { const prev = lv[L - 1], hexes = [], idx = new Map();
       for (const h of prev.hexes) { const [q, r] = H.parent(h.q, h.r), k = H.key(q, r); let j = idx.get(k); if (j === undefined) { j = hexes.length; idx.set(k, j); hexes.push({ q, r, cnt: new Float32Array(NC), n: 0 }); } const p = hexes[j]; for (let c = 0; c < NC; c++) p.cnt[c] += h.cnt[c]; p.n += h.n; }
       for (const h of hexes) { let b = 1; for (let c = 1; c < NC; c++) if (h.cnt[c] > h.cnt[b]) b = c; if (h.cnt[0] >= 0.4 * h.n) b = 0; h.cov = b; }
       lv[L] = { hexes, idx }; }
-    R.detail[id] = { q: q4, r: r4, lv, lines: lines.filter(l => l.k == "mura" || true), osm: els.length, hit: osmHit / d1.length };
-    $("detailinfo").innerHTML = `Dettaglio di <b>${id}</b>: ${fmt(d1.length)} caselle L1, ${els.length ? `${fmt(els.length)} forme OSM, ${fmt(osmHit / d1.length * 100)}% delle caselle coperte da una forma` : "nessuna forma OSM, solo il motore"}. Zooma per vedere L3, L2, L1.`;
-    const c = H.center(4, q4, r4); map.setView(c, 17); redraw();
+    R.detail[id] = { q: q4, r: r4, lv, lines, osm: els.length, hit: osmHit / d1.length };
+    return R.detail[id];
   }
+  // dettaglio fine automatico: quando lo zoom arriva a L3 o sotto, scarica le forme OSM della vista e ridisegna le caselle L4 visibili
+  let fineBusy = false, fineTimer = null;
+  const needDetail = () => st.res && st.step == 7 && (curLevel() <= 3 || curLevel() < st.res.Lmin);
+  async function autoDetail() {
+    const R = st.res; if (!needDetail() || fineBusy) return;
+    const vis = visible(4, 400); if (!vis) return; R.detail = R.detail || {};
+    const need = vis.filter(([q, r]) => { const [qa, ra] = H.ancestor(4, q, r, R.Lsel); return qa == R.sel.q && ra == R.sel.r && !R.detail[H.id(4, q, r)]; });
+    if (!need.length) return;
+    fineBusy = true; const b = map.getBounds().pad(0.15), b4 = viewPad(4); let els = null;
+    if (!R.fineFail || Date.now() - R.fineFail > 60000) { $("lvinfo").textContent = "Dettaglio fine: scarico le forme di OpenStreetMap…";
+      // riquadro: l'unione delle caselle L4 da calcolare (cosi' una casella non resta mai a meta')
+      const todo = need.filter(([q, r]) => b4.contains(H.center(4, q, r))), la = [], lo = []; for (const [q, r] of todo) for (const [p1, p2] of H.corners(4, q, r)) { la.push(p1); lo.push(p2); }
+      const m = 0.0015; try { els = await D.fine(Math.min(...la) - m, Math.min(...lo) - m, Math.max(...la) + m, Math.max(...lo) + m); R.fineFail = 0; } catch (e) { R.fineFail = Date.now(); log("Dettaglio fine: OpenStreetMap non risponde, uso solo il motore (riprovo tra un minuto)."); } }
+    const t0 = performance.now(); let n = 0;
+    for (const [q, r] of need) { const c = H.center(4, q, r); if (!b4.contains(c)) continue; computeDetail(q, r, els); n++; }
+    fineBusy = false; if (n) log(`Dettaglio fine: ${n} caselle L4 ${els ? `con ${fmt(els.length)} forme OSM` : "solo dal motore"} in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
+    redraw(); if (n) setTimeout(autoDetail, 50);
+  }
+  map.on("moveend zoomend", () => { clearTimeout(fineTimer); if (needDetail()) fineTimer = setTimeout(autoDetail, 600); });
   function drawDetail(x, view) {
     const L = Math.max(1, curLevel());
-    for (const d of Object.values(st.res.detail)) { const lvd = d.lv[L]; if (!lvd) continue; const c = H.center(4, d.q, d.r); if (!view.pad(0.5).contains(c)) continue;
+    const seen = new Set();
+    for (const d of Object.values(st.res.detail)) { const lvd = d.lv[L]; if (!lvd) continue; const c = H.center(4, d.q, d.r); if (!viewPad(4).contains(c)) continue;
       for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!view.contains(g.c)) continue; x.beginPath(); pathHex(x, g); x.fillStyle = hexColorD(h); x.fill(); }
       if (L <= 2) { x.lineWidth = 0.4; x.strokeStyle = "rgba(255,255,255,.45)"; x.beginPath(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (view.contains(g.c)) pathHex(x, g); } x.stroke(); }
-      for (const l of d.lines) { x.beginPath(); l.ll.forEach((p, j) => { const pp = P(p); j ? x.lineTo(pp.x, pp.y) : x.moveTo(pp.x, pp.y); });
+      for (const l of d.lines) { if (seen.has(l.id)) continue; seen.add(l.id); x.beginPath(); l.ll.forEach((p, j) => { const pp = P(p); j ? x.lineTo(pp.x, pp.y) : x.moveTo(pp.x, pp.y); });
         if (l.k == "siepe") { x.setLineDash([2, 3]); x.lineWidth = 3; x.strokeStyle = "#1d5a2a"; } else { x.setLineDash([]); x.lineWidth = 4; x.strokeStyle = "#4a4038"; } x.stroke(); x.setLineDash([]); } }
   }
   const hexColorD = h => COV[h.cov][1];
-  document.addEventListener("click", e => { const b = e.target.closest("[data-det]"); if (!b) return; const [q, r] = b.dataset.det.split(",").map(Number); detailHex(q, r); });
+  document.addEventListener("click", e => { let b = e.target.closest("[data-rebuild]"); if (b) { const [la, lo] = b.dataset.rebuild.split(",").map(Number); map.closePopup(); rebuild(la, lo); return; }
+    b = e.target.closest("[data-trip]"); if (b) { const [la, lo] = b.dataset.trip.split(",").map(Number); map.closePopup(); if (st.trip.pts.length) tripAdd(la, lo); else tripStart(la, lo); } });
 
   // ---------------------------------------------------------------- esportazione SVG e PNG
   function svgText() {
@@ -662,27 +710,26 @@
       cv.toBlob(b => { const v = URL.createObjectURL(b); download(v, name + ".png"); setTimeout(() => URL.revokeObjectURL(v), 5000); }); };
     im.src = u; };
 
-  // ---------------------------------------------------------------- viaggio: Da, tappe, A (come un navigatore)
-  const llTxt = p => p ? `${p[0].toFixed(5)}, ${p[1].toFixed(5)}` : "";
-  function tripUI() { const T = st.trip; $("t_from").value = llTxt(T.from); $("t_to").value = llTxt(T.to);
-    $("t_stops").innerHTML = T.stops.map((p, i) => `<div class="tp"><span class="tl">Tappa ${i + 1}</span><input type="text" data-s="${i}" value="${llTxt(p)}" spellcheck="false"><button data-x="${i}" title="Togli la tappa">✕</button></div>`).join(""); }
-  $("t_stops").addEventListener("click", e => { const b = e.target.closest("[data-x]"); if (!b) return; st.trip.stops.splice(+b.dataset.x, 1); tripUI(); trip(); });
-  $("t_add").onclick = () => { st.trip.stops.push(null); tripUI(); const ins = $("t_stops").querySelectorAll("input"); ins[ins.length - 1].focus(); };
-  $("t_clear").onclick = () => { st.trip = { from: null, stops: [], to: null }; st.route = null; tripUI(); $("routeinfo").textContent = ""; if (st.mode == "route") setMode(""); redraw(); };
-  $("routebtn").onclick = () => { setMode(st.mode == "route" ? "" : "route"); $("routeinfo").textContent = st.mode == "route" ? "Ogni clic sulla mappa aggiunge un punto: prima la partenza, poi l'arrivo, poi altre tappe in coda." : ""; };
-  $("t_go").onclick = () => readTrip().then(trip);
-  for (const id of ["t_from", "t_to"]) $(id).addEventListener("keydown", e => { if (e.key == "Enter") $("t_go").click(); });
-  async function where(t) { t = (t || "").trim(); if (!t) return null; const c = parseCoord(t); if (c) return c;
-    try { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(t)}`, { headers: { "Accept-Language": "it" } }), j = await r.json(); if (j[0]) return [+j[0].lat, +j[0].lon]; } catch (e) { }
-    $("routeinfo").textContent = `Non trovo «${t}»: scrivi le coordinate (lat, lng) o usa il clic destro.`; return undefined; }
-  async function readTrip() { const T = st.trip, f = await where($("t_from").value), a = await where($("t_to").value); if (f === undefined || a === undefined) return;
-    const stops = []; for (const el of $("t_stops").querySelectorAll("input")) { const p = await where(el.value); if (p === undefined) return; if (p) stops.push(p); }
-    T.from = f; T.to = a; T.stops = stops; tripUI(); }
-  function tripClick(lat, lng) { const T = st.trip, p = [lat, lng]; if (!T.from) T.from = p; else if (!T.to) T.to = p; else { T.stops.push(T.to); T.to = p; } tripUI(); trip(); }
+  // ---------------------------------------------------------------- viaggio, nella barra di ricerca (come Google Maps)
+  const PCOL = i => i == 0 ? "#2e9e4f" : "#e0a35a";
+  function tripUI() { const pts = st.trip.pts; $("tripbox").hidden = !pts.length; $("search").placeholder = pts.length ? "Aggiungi una tappa: nome o lat, lng" : "Cerca un luogo…";
+    $("tpts").innerHTML = pts.map((p, i) => `<div class="tp"><b style="background:${i == pts.length - 1 && i ? "#d23b2f" : PCOL(i)}">${i == 0 ? "A" : i == pts.length - 1 ? "B" : i}</b><span title="${esc(p.name)}">${esc(p.name)}</span><button data-u="${i}" title="Sposta su" ${i ? "" : "disabled"}>↑</button><button data-d="${i}" title="Sposta giù" ${i < pts.length - 1 ? "" : "disabled"}>↓</button><button data-x="${i}" title="Togli">✕</button></div>`).join("");
+    if (!pts.length) $("routeinfo").textContent = ""; }
+  $("tpts").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const P_ = st.trip.pts;
+    if (b.dataset.x !== undefined) P_.splice(+b.dataset.x, 1);
+    if (b.dataset.u !== undefined) { const i = +b.dataset.u; [P_[i - 1], P_[i]] = [P_[i], P_[i - 1]]; }
+    if (b.dataset.d !== undefined) { const i = +b.dataset.d; [P_[i + 1], P_[i]] = [P_[i], P_[i + 1]]; }
+    tripUI(); trip(); });
+  $("tclick").onclick = () => setMode(st.mode == "route" ? "" : "route");
+  $("tclose").onclick = () => { st.trip.pts = []; st.route = null; tripUI(); if (st.mode == "route") setMode(""); redraw(); };
+  const ptName = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  function tripStart(lat, lng, name) { st.trip.pts = [{ ll: [lat, lng], name: name || ptName(lat, lng) }]; st.route = null; tripUI(); redraw(); }
+  function tripAdd(lat, lng, name) { st.trip.pts.push({ ll: [lat, lng], name: name || ptName(lat, lng) }); tripUI(); trip(); }
+  function tripClick(lat, lng) { tripAdd(lat, lng); }
   const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
   function hexLine(L, a, b) { const n = hexDist(a, b), out = []; for (let i = 0; i <= n; i++) { const t = n ? i / n : 0, [q, r] = H.round(a.q + (b.q - a.q) * t + 1e-6, a.r + (b.r - a.r) * t + 2e-6); if (!out.length || out[out.length - 1].q != q || out[out.length - 1].r != r) out.push({ q, r, pace: "normale" }); } return out; }
   function trip() {
-    const T = st.trip, pts = [T.from, ...T.stops.filter(Boolean), T.to]; if (!T.from || !T.to) { st.route = null; redraw(); return; }
+    const pts = st.trip.pts.map(p => p.ll); if (pts.length < 2) { st.route = null; redraw(); return; }
     const legs = []; let L0 = st.res ? resLevel() : Math.max(4, curLevel());
     for (let i = 1; i < pts.length; i++) { const A = pts[i - 1], B = pts[i];
       if (st.res) { const R = st.res, L = L0, lvd = R.lv[L], at = p => { const [q0, r0] = H.fromLatLng(R.Lmin, p[0], p[1]), [q, r] = H.ancestor(R.Lmin, q0, r0, L); return lvd.idx.has(H.key(q, r)) ? { q, r } : null; }, a = at(A), b = at(B);
@@ -722,7 +769,7 @@
     x.lineCap = "butt";
   }
   function tripMarks(x) {
-    const T = st.trip, list = [[T.from, "A", "#2e9e4f"], ...T.stops.filter(Boolean).map((p, i) => [p, String(i + 1), "#e0a35a"]), [T.to, "B", "#d23b2f"]];
+    const n = st.trip.pts.length, list = st.trip.pts.map((p, i) => [p.ll, i == 0 ? "A" : i == n - 1 ? "B" : String(i), i == n - 1 && i ? "#d23b2f" : PCOL(i)]);
     x.font = "700 11px Inter, system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
     for (const [p, t, c] of list) { if (!p) continue; const q = P(p); x.beginPath(); x.arc(q.x, q.y, 9, 0, 7); x.fillStyle = c; x.fill(); x.lineWidth = 2; x.strokeStyle = "#fff"; x.stroke(); x.fillStyle = "#fff"; x.fillText(t, q.x, q.y + 0.5); }
     x.textAlign = "start";
@@ -744,8 +791,8 @@
     if (c) { H.setOrigin(+c[1], +c[2]); $("coord").value = `${c[1]}, ${c[2]}`; }
     if (m && +m[1] >= 6 && +m[1] <= 8) { st.selLevel = +m[1]; fillDetail(); st.sel = { L: +m[1], q: +m[2], r: +m[3] }; [...$("sellv").children].forEach(b => b.classList.toggle("on", +b.dataset.l == st.selLevel));
       const cc = H.center(st.sel.L, st.sel.q, st.sel.r); map.setView(cc, st.sel.L == 6 ? 12 : st.sel.L == 7 ? 10 : 8); } }
-  gridInfo();
+  gridInfo(); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹";
   hexLayer = new HexCanvas().addTo(map);
   selInfo(); legend(); redraw();
-  window.__hexmaps = { st, map, setStep, redraw, H, svgText, detailHex, trip, mapRender };
+  window.__hexmaps = { st, map, setStep, redraw, H, svgText, computeDetail, autoDetail, trip, mapRender, rebuild };
 })();
