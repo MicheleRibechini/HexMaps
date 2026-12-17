@@ -124,6 +124,7 @@ body.nopanel #paneltab{left:0}
     <div id="steps"></div>
     <p id="cap"></p>
     <div id="viewopts">
+      <div class="seg" id="style" title="Prova A/B dello stile"><button data-s="A" class="on">A · Colori</button><button data-s="B">B · Quota e icone</button></div>
       <select id="viewsel"><option value="cov">Copertura</option><option value="ter">Terreno</option><option value="pace">Marcia</option><option value="elev">Quota</option></select>
       <div class="g2" style="margin-top:6px">
         <label class="chk"><input type="checkbox" id="sh_rivers" checked> Fiumi</label>
@@ -438,6 +439,12 @@ body.nopanel #paneltab{left:0}
 </tr>
 </tbody>
 </table>
+<h2>Stili della mappa a esagoni (prova A/B)</h2>
+<ul>
+<li><strong>A · Colori</strong>: il colore della casella è la copertura (campi, bosco, palude, acque...).</li>
+<li><strong>B · Quota e icone</strong>: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua resta azzurra, perché la quota da sola non distingue un prato da un terreno allagato; l'umido parziale (palude oltre il 25%) ha un segno piccolo in aggiunta.</li>
+<li>In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom. Niente fiumi né frecce sulle caselle di mare.</li>
+</ul>
 <h2>Manopole (Avanzato)</h2>
 <table>
 <thead>

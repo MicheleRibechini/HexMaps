@@ -99,6 +99,12 @@ Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luog
 | Ricerca dei luoghi | Nominatim (OpenStreetMap) | gratuito, al massimo una richiesta al secondo |
 | Sfondi | OpenStreetMap, OpenTopoMap, Esri | ognuno con le sue condizioni d'uso (Esri da verificare per un uso pubblico) |
 
+## Stili della mappa a esagoni (prova A/B)
+
+- **A · Colori**: il colore della casella è la copertura (campi, bosco, palude, acque...).
+- **B · Quota e icone**: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua resta azzurra, perché la quota da sola non distingue un prato da un terreno allagato; l'umido parziale (palude oltre il 25%) ha un segno piccolo in aggiunta.
+- In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom. Niente fiumi né frecce sulle caselle di mare.
+
 ## Manopole (Avanzato)
 
 | Manopola | Predefinito | Effetto |

@@ -4,14 +4,14 @@
   const H = window.HexGrid, D = window.HexData, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
-    regionStyle: "mid", lockLevel: 0, gridOn: true, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7,
+    regionStyle: "mid", lockLevel: 0, gridOn: true, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7, style: "A",
     view: "cov", show: { rivers: true, roads: true, paths: false, towns: true }, route: null, trip: { pts: [] }, opacity: 0.85
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; const s_ = document.getElementById("status"); if (s_) s_.textContent = t.trim(); };
   const busy = on => document.body.classList.toggle("busy", on);
 
   // ---------------------------------------------------------------- mappa e sfondi
-  const map = L.map("map", { zoomControl: false, zoomSnap: 0.5, worldCopyJump: true, maxZoom: 22 }).setView([43.72, 10.9], 9);
+  const map = L.map("map", { zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 160, wheelDebounceTime: 60, worldCopyJump: true, maxZoom: 22 }).setView([43.72, 10.9], 9);
   L.control.zoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   map.createPane("raster").style.zIndex = 350;
@@ -168,7 +168,7 @@
       if (vis) {
         x.lineWidth = 0.8; x.strokeStyle = ink + "0.45)"; x.beginPath(); for (const [q, r] of vis) halfHex(x, geo(L, q, r)); x.stroke();
         if (L < 10) { // confine della regione (i 25 figli di un padre): il tratto centrale di ogni lato di confine, piu' spesso
-          x.lineWidth = 2.6; x.strokeStyle = ink + "0.9)"; x.beginPath();
+          x.lineWidth = 0.9; x.strokeStyle = ink + "0.9)"; x.beginPath();
           for (const [q, r] of vis) { const g = geo(L, q, r), m = regionMask(g); if (!m) continue; proj(g); if (g.bad) continue; const v = g.p6;
             for (let k = 0; k < 6; k++) { if (!(m & (1 << k))) continue; const a = v[k], b = v[(k + 1) % 6];
               x.moveTo(a[0] + (b[0] - a[0]) * 0.32 - OX, a[1] + (b[1] - a[1]) * 0.32 - OY); x.lineTo(a[0] + (b[0] - a[0]) * 0.68 - OX, a[1] + (b[1] - a[1]) * 0.68 - OY); } }
@@ -183,7 +183,7 @@
       x.lineJoin = "round"; x.setLineDash(dash || []); x.lineWidth = w; x.strokeStyle = col; x.stroke(); x.restore(); };
     // cornice della zona: appena piu' spessa del bordo delle caselle, scura
     if (st.mode == "select") outline(st.hover, "rgba(10,10,10,.8)", 1.6, [6, 4]);
-    outline(st.sel, "#0a0a0a", 1.8);
+    if (!st.res) outline(st.sel, "#0a0a0a", 1.8);
     // 4. percorso
     if (st.route) drawRoute(x);
     tripMarks(x);
@@ -192,7 +192,32 @@
   // ---------------------------------------------------------------- disegno del risultato
   // mai la zona come casella unica: al massimo il livello sotto (25 caselle), cosi' il risultato non sembra un blocco solo
   function resLevel() { const L = curLevel(), R = st.res; return Math.min(Math.max(R.Lmin, R.Lsel - 1), Math.max(R.Lmin, L)); }
+  // ---- stile B (prova A/B): il colore dice la quota (scala assoluta), le icone dicono cosa c'e' sopra; l'acqua resta azzurra
+  const HYPSO = [[0, [120, 170, 110]], [100, [160, 195, 120]], [250, [205, 215, 140]], [500, [225, 205, 150]], [800, [205, 170, 125]], [1200, [175, 135, 105]], [1800, [200, 190, 185]], [2500, [245, 245, 245]]];
+  function hypso(e) { if (e <= HYPSO[0][0]) return HYPSO[0][1]; for (let k = 1; k < HYPSO.length; k++) if (e < HYPSO[k][0]) { const [e0, a] = HYPSO[k - 1], [e1, b] = HYPSO[k], t = (e - e0) / (e1 - e0); return a.map((v, i) => Math.round(v + (b[i] - v) * t)); } return HYPSO[HYPSO.length - 1][1]; }
+  function hexColorB(h) { const t = h.n || 1, w = (h.cnt[7] + h.cnt[9]) / t; if (w >= 0.5) return h.cnt[9] > h.cnt[7] ? "#6f9fc8" : "#8fc0e6"; return rgb(hypso(h.elev)); }
+  // icone per classe (impianto: si possono cambiare qui, una funzione per classe)
+  const GLYPH = {
+    0: (x, c, y, s) => { x.beginPath(); x.moveTo(c - s, y + s * .8); x.lineTo(c - s, y - s * .1); x.lineTo(c, y - s); x.lineTo(c + s, y - s * .1); x.lineTo(c + s, y + s * .8); x.closePath(); x.fillStyle = "#7a2a22"; x.fill(); },
+    1: (x, c, y, s) => { x.strokeStyle = "#8a6a12"; x.lineWidth = 1.3; x.beginPath(); for (const d of [-0.6, 0, 0.6]) { x.moveTo(c + d * s, y + s * .8); x.lineTo(c + d * s, y - s * .6); x.moveTo(c + d * s, y - s * .2); x.lineTo(c + d * s - s * .25, y - s * .5); x.moveTo(c + d * s, y - s * .2); x.lineTo(c + d * s + s * .25, y - s * .5); } x.stroke(); },
+    2: (x, c, y, s) => { x.fillStyle = "#6d3f86"; for (const [dx, dy] of [[-.35, -.3], [.35, -.3], [0, .25], [-.35, .2], [.35, .2], [0, .75]]) { x.beginPath(); x.arc(c + dx * s, y + dy * s, s * .26, 0, 7); x.fill(); } },
+    3: (x, c, y, s) => { x.strokeStyle = "#3f7a22"; x.lineWidth = 1.3; x.beginPath(); for (const d of [-0.55, 0.55]) { x.moveTo(c + d * s - s * .3, y - s * .3); x.lineTo(c + d * s, y + s * .4); x.lineTo(c + d * s + s * .3, y - s * .3); } x.stroke(); },
+    4: (x, c, y, s) => { x.fillStyle = "#7d5a3c"; for (const [dx, dy] of [[-.6, -.3], [.1, -.6], [.6, .1], [-.2, .4], [.4, .7]]) { x.beginPath(); x.arc(c + dx * s, y + dy * s, s * .14, 0, 7); x.fill(); } },
+    5: (x, c, y, s) => { x.fillStyle = "#1f5a2c"; x.beginPath(); x.moveTo(c, y - s); x.lineTo(c + s * .75, y + s * .45); x.lineTo(c - s * .75, y + s * .45); x.closePath(); x.fill(); x.fillRect(c - s * .12, y + s * .45, s * .24, s * .45); },
+    6: (x, c, y, s) => { x.strokeStyle = "#1f6f8a"; x.lineWidth = 1.3; x.beginPath(); for (const d of [-.45, .45]) { x.moveTo(c - s * .9, y + d * s); x.lineTo(c + s * .9, y + d * s); } x.moveTo(c, y - s * .45); x.lineTo(c, y - s); x.moveTo(c, y - s * .45); x.lineTo(c - s * .35, y - s * .9); x.moveTo(c, y - s * .45); x.lineTo(c + s * .35, y - s * .9); x.stroke(); },
+    8: (x, c, y, s) => { x.fillStyle = "#666"; x.beginPath(); x.moveTo(c - s, y + s * .7); x.lineTo(c - s * .2, y - s * .8); x.lineTo(c + s * .25, y - s * .1); x.lineTo(c + s * .5, y - s * .45); x.lineTo(c + s, y + s * .7); x.closePath(); x.fill(); }
+  };
+  const glyphCache = {}; function glyphURL(k) { if (!glyphCache[k]) { const c = document.createElement("canvas"); c.width = c.height = 28; const x = c.getContext("2d"); x.fillStyle = "#f2efe6"; x.fillRect(0, 0, 28, 28); GLYPH[k](x, 14, 14, 10); glyphCache[k] = c.toDataURL(); } return glyphCache[k]; }
+  function drawIcons(x, lvd, L, M, px) {
+    if (px < 16) return; const s = Math.min(9, px * 0.18);
+    for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const p = PC(g), t = h.n || 1;
+      if ((h.cnt[7] + h.cnt[9]) / t >= 0.5) continue;
+      let k = h.cov; if (k == 0 && h.pop) { let b = 1; for (let c = 1; c < NC; c++) if (c != 7 && c != 9 && h.cnt[c] > h.cnt[b]) b = c; k = b; } // l'abitato ha gia' il suo simbolo: l'icona dice cosa c'e' attorno
+      const f = GLYPH[k]; if (f) f(x, p.x, p.y, s);
+      if (k != 6 && h.cnt[6] / t >= 0.25) GLYPH[6](x, p.x + s * 1.3, p.y + s * .9, s * .55); } // umido: segno piccolo in aggiunta
+  }
   function hexColor(h, L) {
+    if (st.style == "B" && st.view == "cov") return hexColorB(h);
     if (st.view == "pace") return PACE[h.pace][2];
     if (st.view == "elev") { const R = st.res, t = Math.max(0, Math.min(1, (h.elev - R.eMin) / Math.max(1, R.eMax - R.eMin))); const c = [[46, 110, 80], [200, 200, 140], [170, 120, 80], [245, 245, 245]], k = Math.min(2, Math.floor(t * 3)), f = t * 3 - k; return `rgb(${c[k].map((v, i) => Math.round(v + (c[k + 1][i] - v) * f)).join(",")})`; }
     if (st.view == "ter") return TER[h.ter][1];
@@ -211,26 +236,31 @@
     x.lineWidth = 0.5; x.strokeStyle = "rgba(255,255,255,0.5)"; x.beginPath(); for (const g of vis) halfHex(x, g); x.stroke();
     if (R.detail && (curLevel() <= 3 || curLevel() < R.Lmin)) drawDetail(x, view);
     const px = H.lv(L).dist / mpp();
-    // strade (centro-centro, come i percorsi di HexMaps)
+    if (st.style == "B" && st.view == "cov" && !(R.detail && (curLevel() <= 3 || curLevel() < R.Lmin))) drawIcons(x, lvd, L, M, px);
+    // strade e fiumi: spessore costante sullo schermo a ogni zoom (non scala con le caselle)
+    const LW = 2.2;
     if (st.show.roads) for (const cl of [1, 2, 3]) {
       if (cl == 1 && (!st.show.paths || L >= 6)) continue;
-      if (cl == 2 && L >= 6) continue; // alle scale grandi solo le strade principali
-      x.strokeStyle = cl == 3 ? "#5a1d0a" : cl == 2 ? "#9b6438" : "#c9a47a"; x.lineWidth = cl == 3 ? Math.min(7, Math.max(2, px * 0.16)) : cl == 2 ? Math.min(4.5, Math.max(1.4, px * 0.1)) : 1; x.setLineDash(cl == 1 ? [3, 3] : []);
-      x.beginPath(); for (const [a, b, c] of lvd.roads) { if (c != cl) continue; const pa = PC(geo(L, lvd.hexes[a].q, lvd.hexes[a].r)), pb = PC(geo(L, lvd.hexes[b].q, lvd.hexes[b].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); } x.stroke(); x.setLineDash([]);
+      if (cl == 2 && L >= 7) continue; // alle scale grandi solo le strade maestre
+      x.strokeStyle = cl == 3 ? "#f4f4f0" : "#d9c39a"; x.lineWidth = LW; x.setLineDash(cl == 1 ? [4, 4] : []);
+      x.beginPath(); for (const [a, b, c] of lvd.roads) { if (c != cl) continue; const pa = PC(geo(L, lvd.hexes[a].q, lvd.hexes[a].r)), pb = PC(geo(L, lvd.hexes[b].q, lvd.hexes[b].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
+      if (cl == 3) { x.save(); x.lineWidth = LW + 1.6; x.strokeStyle = "rgba(60,60,60,.55)"; x.stroke(); x.restore(); }
+      x.stroke(); x.setLineDash([]);
     }
-    // fiumi verso valle, spessore dal bacino
+    // fiumi: stesso azzurro e stesso spessore; i non navigabili tratteggiati. Mai nel mare.
     if (st.show.rivers) {
-      const thr = 25 * Math.pow(6, L - 5); x.lineCap = "round";
-      for (const h of lvd.hexes) { if (h.riv < thr || !h.down) continue; const pa = PC(geo(L, h.q, h.r)), pb = h.down.ll ? P(h.down.ll) : PC(geo(L, lvd.hexes[h.down.i].q, lvd.hexes[h.down.i].r));
-        x.strokeStyle = h.nav ? "#123a7a" : "#3b78c4"; x.lineWidth = Math.max(1.2, Math.min(px * 0.22, 0.9 + Math.log10(h.riv / thr + 1) * 3.2)); x.beginPath(); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); x.stroke(); }
-      x.lineCap = "butt";
-      // verso della corrente: un ">" vicino a ogni lato da cui l'acqua esce (uno per corso d'acqua)
-      if (px > 16) { const z = Math.min(9, Math.max(4, px * 0.16));
-        for (const h of lvd.hexes) { if (!h.exits) continue; const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const pc = P(g.c);
+      const thr = 25 * Math.pow(6, L - 5); x.lineCap = "round"; x.strokeStyle = "#3d8fd6"; x.lineWidth = LW;
+      for (const nav of [0, 1]) { x.setLineDash(nav ? [] : [5, 3]); x.beginPath();
+        for (const h of lvd.hexes) { if (h.riv < thr || !h.down || h.cov == 9 || !!h.nav != !!nav) continue; const pa = PC(geo(L, h.q, h.r)), pb = h.down.ll ? P(h.down.ll) : PC(geo(L, lvd.hexes[h.down.i].q, lvd.hexes[h.down.i].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
+        x.stroke(); }
+      x.setLineDash([]); x.lineCap = "butt";
+      // verso della corrente: un ">" vicino a ogni lato da cui l'acqua esce (uno per corso d'acqua), mai nel mare
+      if (px > 22) { const z = 5;
+        for (const h of lvd.hexes) { if (!h.exits || h.cov == 9) continue; const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const pc = P(g.c);
           for (const ex of h.exits) { if (ex.a < thr) continue; const va = P(g.v[ex.k]), vb = P(g.v[(ex.k + 1) % 6]), mx = (va.x + vb.x) / 2, my = (va.y + vb.y) / 2, ang = Math.atan2(my - pc.y, mx - pc.x);
-            const cx = pc.x + (mx - pc.x) * 0.7, cy = pc.y + (my - pc.y) * 0.7;
+            const cx = pc.x + (mx - pc.x) * 0.72, cy = pc.y + (my - pc.y) * 0.72;
             x.beginPath(); x.moveTo(cx - z * Math.cos(ang - 0.7), cy - z * Math.sin(ang - 0.7)); x.lineTo(cx, cy); x.lineTo(cx - z * Math.cos(ang + 0.7), cy - z * Math.sin(ang + 0.7));
-            x.lineWidth = 4; x.strokeStyle = "rgba(255,255,255,.9)"; x.stroke(); x.lineWidth = 2; x.strokeStyle = ex.nav ? "#0b2a5e" : "#1f5fae"; x.stroke(); } } }
+            x.lineWidth = 1.6; x.strokeStyle = "#1f5fae"; x.stroke(); } } }
     }
     // ponti sulle strade
     if (st.show.roads && px > 12) { for (const h of lvd.hexes) { if (!h.bridge || h.road < 2) continue; const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const p = P(g.c), w = Math.max(5, Math.min(10, px * 0.18));
@@ -378,7 +408,9 @@
       if (st.res.Lmin > Lwant) log(`Nota: il rilievo scaricato non basta per L${Lwant}; il livello più fine è L${st.res.Lmin}.`);
       st.res.rasters = {}; $("result").hidden = false; $("regen").hidden = true; summary(); setStep(7); if (st.trip.pts.length > 1) trip();
       { const top = st.res.lv[st.res.Lsel].hexes[0], mx = Math.max(...top.cnt) / (top.n || 1); if (mx > 0.95) log(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
-      map.fitBounds([[zbox.S, zbox.W], [zbox.N, zbox.E]], { padding: [20, 20] });
+      { // si va subito al livello piu' fine generato, al centro della zona: si vedono i dettagli, non le patacche
+        const Lm = Math.max(1, Math.min(st.res.Lmin, sel.L <= 5 ? Math.max(1, sel.L - 3) : st.res.Lmin)), c0 = H.center(sel.L, sel.q, sel.r), mppW = H.lv(Lm).dist / 22, z = Math.log2(156543.034 * Math.cos(c0[0] * Math.PI / 180) / mppW);
+        map.setView(c0, Math.min(22, Math.max(map.getMinZoom(), Math.ceil(z * 4) / 4)), { animate: false }); }
       selInfo(); log(`Fatto. ${st.res.lv[st.res.Lsel].hexes.length ? "" : ""}Zoomando fino a L3 il dettaglio fine arriva da solo.`);
       if (sel.L <= 5) setTimeout(() => autoDetail(true), 400); // zona piccola: il dettaglio fine si fa subito su tutta la zona
     } catch (e) { log("Errore: " + e.message); console.error(e); }
@@ -411,7 +443,7 @@
     for (let L = Lmin; L <= sel.L; L++) {
       const { hexes, pix } = lv[L], n = hexes.length, cnt = new Float32Array(n * NC), brg = new Uint8Array(n), tot = new Float32Array(n), el = new Float64Array(n), sl = new Float64Array(n), road = new Uint8Array(n), riv = new Float32Array(n), rivPix = new Int32Array(n).fill(-1), nav = new Uint8Array(n);
       for (let i = 0; i < N; i++) { const h = pix[i]; if (h < 0) continue; cnt[h * NC + covOf(S, i)]++; if (S.bridge[i]) brg[h] = 1; tot[h]++; el[h] += S.A.dem[i]; sl[h] += Math.tan(S.slope[i] * Math.PI / 180) * 100;
-        if (S.road[i] > road[h]) road[h] = S.road[i]; if (S.stream[i]) { const a = S.acc[i] * S.ckm; if (a > riv[h]) { riv[h] = a; rivPix[h] = i; } } if (S.nav[i] && S.stream[i]) nav[h] = 1; }
+        if (S.road[i] > road[h]) road[h] = S.road[i]; if (S.stream[i] && !S.sea[i]) { const a = S.acc[i] * S.ckm; if (a > riv[h]) { riv[h] = a; rivPix[h] = i; } } if (S.nav[i] && S.stream[i]) nav[h] = 1; }
       hexes.forEach((h, j) => {
         const t = tot[j] || 1; h.n = tot[j]; h.cnt = cnt.slice(j * NC, j * NC + NC); h.bridge = brg[j]; h.elev = el[j] / t; h.slope = sl[j] / t; h.road = road[j]; h.riv = riv[j]; h.nav = nav[j];
         eMin = Math.min(eMin, h.elev); eMax = Math.max(eMax, h.elev);
@@ -429,7 +461,7 @@
       });
       // uscite dei fiumi per lato (per le frecce della corrente)
       { const thr = 25 * Math.pow(6, L - 5) * 0.5, ex = new Map();
-        for (let i = 0; i < N; i++) { const h = pix[i]; if (h < 0 || !S.stream[i]) continue; const j = S.recv[i]; if (j < 0 || pix[j] == h) continue; const a = S.acc[i] * S.ckm; if (a < thr) continue;
+        for (let i = 0; i < N; i++) { const h = pix[i]; if (h < 0 || !S.stream[i] || S.sea[i]) continue; const j = S.recv[i]; if (j < 0 || pix[j] == h || S.sea[j]) continue; const a = S.acc[i] * S.ckm; if (a < thr) continue;
           const [cx, cy] = H.toXY(L, hexes[h].q, hexes[h].r), [px_, py_] = H.fwd(lats[(j / W) | 0], lngs[j % W]);
           const k = ((Math.round((Math.atan2(py_ - cy, px_ - cx) * 180 / Math.PI - 60) / 60) % 6) + 6) % 6, kk = h * 6 + k, o = ex.get(kk);
           if (!o || a > o.a) ex.set(kk, { a, nav: S.nav[i] }); }
@@ -507,12 +539,12 @@
   }
   // legenda a strati: sfondo delle caselle (copertura, terreno, marcia o quota) + elementi disegnati sopra
   const ICON = {
-    river: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3b78c4" stroke-width="3" stroke-linecap="round"/></svg>',
-    nav: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#123a7a" stroke-width="4" stroke-linecap="round"/></svg>',
-    cur: '<svg width="14" height="12"><polyline points="4,2 10,6 4,10" fill="none" stroke="#fff" stroke-width="4"/><polyline points="4,2 10,6 4,10" fill="none" stroke="#1f5fae" stroke-width="2"/></svg>',
-    main: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#5a1d0a" stroke-width="3.5"/></svg>',
-    road: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#9b6438" stroke-width="2"/></svg>',
-    path: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#c9a47a" stroke-width="1.5" stroke-dasharray="3 3"/></svg>',
+    river: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3d8fd6" stroke-width="2.2" stroke-dasharray="5 3"/></svg>',
+    nav: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3d8fd6" stroke-width="2.2"/></svg>',
+    cur: '<svg width="14" height="12"><polyline points="4,2 10,6 4,10" fill="none" stroke="#1f5fae" stroke-width="1.6"/></svg>',
+    main: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#666" stroke-width="3.8"/><line x1="1" y1="5" x2="21" y2="5" stroke="#f4f4f0" stroke-width="2.2"/></svg>',
+    road: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#d9c39a" stroke-width="2.2"/></svg>',
+    path: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#d9c39a" stroke-width="2.2" stroke-dasharray="4 4"/></svg>',
     bridge: '<svg width="16" height="10"><rect x="2" y="3" width="12" height="4.5" fill="#1c1c1c" stroke="#fff"/></svg>',
     town: '<svg width="12" height="12"><rect x="1.5" y="1.5" width="9" height="9" fill="#b3261e" stroke="#fff" stroke-width="1.5"/></svg>',
     vil: '<svg width="12" height="12"><circle cx="6" cy="6" r="3.5" fill="#6e2a2a" stroke="#fff"/></svg>'
@@ -532,8 +564,9 @@
       if (st.view == "pace") { title = "Marcia"; base = Object.values(PACE).map(p => sw(p[2], `${p[0]}${p[1] ? " " + fmt(p[1], 1) + " km/h" : ""}`)); }
       else if (st.view == "elev") { title = "Quota media"; base = [sw("#2e6e50", `${fmt(st.res.eMin)} m`), sw("#c8c88c", "media"), sw("#f5f5f5", `${fmt(st.res.eMax)} m`)]; }
       else if (st.view == "ter") { title = "Terreno (pendenza media)"; base = TER.map((t, i) => sw(t[1], `${t[0]}${i < 3 ? " &lt; " + t[2] + "%" : ""}`)); }
+      else if (st.style == "B") { title = "Quota (colore) e copertura (icone)"; base = [sw(rgb(hypso(0)), "0 m"), sw(rgb(hypso(250)), "250"), sw(rgb(hypso(500)), "500"), sw(rgb(hypso(800)), "800"), sw(rgb(hypso(1200)), "1.200"), sw(rgb(hypso(1800)), "1.800+"), sw("#8fc0e6", "Acque"), sw("#6f9fc8", "Mare")].concat([0, 1, 2, 3, 4, 5, 6, 8].map(k => `<span><img src="${glyphURL(k)}" width="14" height="14" alt=""> ${COV[k][0]}</span>`)); }
       else { title = "Copertura"; const present = new Set(); for (const h of st.res.lv[resLevel()].hexes) present.add(h.cov); base = COV.map((c, i) => present.has(i) ? sw(c[1], c[0]) : "").filter(Boolean); }
-      const el = [ic("river", "Fiume"), ic("nav", "Navigabile"), ic("cur", "Corrente"), ic("main", "Strada maestra"), ic("road", "Strada")].concat(st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("bridge", "Ponte"), ic("town", "Città"), ic("vil", "Villaggio")]);
+      const el = [ic("nav", "Fiume navigabile"), ic("river", "Fiume minore"), ic("cur", "Corrente"), ic("main", "Strada maestra"), ic("road", "Strada")].concat(st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("bridge", "Ponte"), ic("town", "Città"), ic("vil", "Villaggio")]);
       html = `<div class="lg"><b>${title}</b>${base.join("")}</div><div class="lg"><b>Elementi</b>${el.join("")}</div>`;
     }
     $("legend").hidden = false; if ($("legend").dataset.h !== html) { $("legend").innerHTML = html; $("legend").dataset.h = html; }
@@ -546,6 +579,7 @@
   }
   $("opacity").oninput = e => { st.opacity = +e.target.value; if (overlay) overlay.setOpacity(st.opacity); redraw(); };
   $("viewsel").onchange = e => { st.view = e.target.value; legend(); redraw(); };
+  [...$("style").children].forEach(b => b.onclick = () => { st.style = b.dataset.s; [...$("style").children].forEach(c => c.classList.toggle("on", c == b)); legend(); redraw(); });
   for (const k of ["rivers", "roads", "paths", "towns"]) $("sh_" + k).onchange = e => { st.show[k] = e.target.checked; if (st.res) { delete st.res.rasters[6]; if (k == "paths") delete st.res.rasters[5]; if (st.step == 5 || st.step == 6) setStep(st.step); } redraw(); };
 
   // ---------------------------------------------------------------- passaggio "Mappa": resa cartografica (stile carta, non pixel)
@@ -570,7 +604,7 @@
     // fiumi: linee lungo la discesa, spessore dal bacino
     x.lineCap = x.lineJoin = "round";
     const bins = new Map();
-    for (let i = 0; i < N; i++) { if (!S.stream[i] || S.recv[i] < 0) continue; const a = S.acc[i] * S.ckm, w = Math.round((0.5 + Math.log10(1 + a) * 0.9) * 2) / 2, kk = (S.nav[i] ? 100 : 0) + w; (bins.get(kk) || bins.set(kk, []).get(kk)).push(i); }
+    for (let i = 0; i < N; i++) { if (!S.stream[i] || S.recv[i] < 0 || S.sea[i]) continue; const a = S.acc[i] * S.ckm, w = Math.round((0.5 + Math.log10(1 + a) * 0.9) * 2) / 2, kk = (S.nav[i] ? 100 : 0) + w; (bins.get(kk) || bins.set(kk, []).get(kk)).push(i); }
     for (const [kk, list] of [...bins].sort((a, b) => a[0] % 100 - b[0] % 100)) { x.strokeStyle = kk >= 100 ? "#5f9cc8" : "#7fb4d6"; x.lineWidth = (kk % 100) * k; x.beginPath();
       for (const i of list) { const [a, b] = XY(i), [c, d] = XY(S.recv[i]); x.moveTo(a, b); x.lineTo(c, d); } x.stroke(); }
     // strade: percorsi del motore come linee morbide, con bordo
@@ -688,13 +722,16 @@
     const seen = new Set();
     for (const d of Object.values(st.res.detail)) { const lvd = d.lv[L]; if (!lvd) continue; const c = H.center(4, d.q, d.r); if (!v4.contains(c)) continue;
       const small = st.res.Lsel < 4 && L < st.res.Lsel, inZone = h => { const [a, b] = H.ancestor(L, h.q, h.r, st.res.Lsel); return a == st.res.sel.q && b == st.res.sel.r; };
-      const groups = new Map(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M) || (small && !inZone(h))) continue; const col = hexColorD(h); (groups.get(col) || groups.set(col, []).get(col)).push(g); }
+      const groups = new Map(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M) || (small && !inZone(h))) continue; const col = hexColorD(h, L); (groups.get(col) || groups.set(col, []).get(col)).push(g); }
       for (const [col, list] of groups) { x.beginPath(); for (const g of list) pathHex(x, g); x.fillStyle = col; x.fill(); }
+      if (st.style == "B") drawIcons(x, { hexes: small ? lvd.hexes.filter(inZone) : lvd.hexes }, L, M, H.lv(L).dist / mpp());
       if (L <= 2) { x.lineWidth = 0.4; x.strokeStyle = "rgba(255,255,255,.45)"; x.beginPath(); for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (onScreen(g, M)) halfHex(x, g); } x.stroke(); }
       for (const l of d.lines) { if (seen.has(l.id)) continue; seen.add(l.id); x.beginPath(); l.ll.forEach((p, j) => { const pp = P(p); j ? x.lineTo(pp.x, pp.y) : x.moveTo(pp.x, pp.y); });
         if (l.k == "siepe") { x.setLineDash([2, 3]); x.lineWidth = 3; x.strokeStyle = "#1d5a2a"; } else { x.setLineDash([]); x.lineWidth = 4; x.strokeStyle = "#4a4038"; } x.stroke(); x.setLineDash([]); } }
   }
-  const hexColorD = h => COV[h.cov][1];
+  const hexColorD = (h, L) => { if (st.style != "B") return COV[h.cov][1]; if (h.cov == 7 || h.cov == 9) return "#8fc0e6";
+    if (h.elev === undefined) { const R = st.res, Lm = R.Lmin, [q, r] = L < Lm ? H.ancestor(L, h.q, h.r, Lm) : [h.q, h.r], i = R.lv[Lm].idx.get(H.key(q, r)); h.elev = i === undefined ? 0 : R.lv[Lm].hexes[i].elev; }
+    return rgb(hypso(h.elev)); };
   document.addEventListener("click", e => { let b = e.target.closest("[data-rebuild]"); if (b) { const [la, lo] = b.dataset.rebuild.split(",").map(Number); map.closePopup(); rebuild(la, lo); return; }
     b = e.target.closest("[data-trip]"); if (b) { const [la, lo] = b.dataset.trip.split(",").map(Number), nm = b.dataset.name || undefined; map.closePopup(); if (st.trip.pts.length) tripAdd(la, lo, nm); else tripStart(la, lo, nm); } });
 
