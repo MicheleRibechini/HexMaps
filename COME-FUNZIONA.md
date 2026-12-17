@@ -116,6 +116,13 @@ Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luog
 
 Terreno (pendenza media della casella): Piano, Colle, Monte, Dirupo.
 
+### Ghiaccio e Sabbia (ipotesi, da migliorare)
+
+- **Ghiaccio**: sopra il limite delle nevi perenni, che scende con la latitudine (Alpi a 46°N circa 2.900 m oggi, Norvegia a 61°N circa 1.500 m: circa 93 m in meno per grado) e si abbassa di circa 150 m nella piccola era glaciale (1300-1880). Le pareti oltre 45° restano roccia. Nel dettaglio fine conta anche il dato OSM dei ghiacciai, che però è il minimo di oggi.
+- **Sabbia**: spiaggia = terra entro 150 m dal mare, sotto 6 m e quasi piana; duna = entro 400 m dal mare, sotto 12 m, non coltivata e non umida. Nel dettaglio fine contano spiagge, sabbie e dune di OSM.
+- **Affidabilità**: il ghiaccio è discreto, la sabbia debole. Le coste si sono mosse molto (dune che camminavano nelle Landes, delta che avanzano, Ravenna era sul mare), e un lago costiero a quota zero viene preso per mare, quindi le sue rive diventano spiaggia.
+- **Da fare (modi migliori)**: limite delle nevi da dati climatici (temperatura e precipitazioni, per esempio CHELSA o WorldClim con le anomalie della piccola era glaciale) invece della sola latitudine; ghiacciai storici da cartografia (massima estensione del 1850, Randolph Glacier Inventory e ricostruzioni LIA); sabbia da carte geologiche dei depositi (sabbie eoliche e di spiaggia) e da carte storiche della costa; greti larghi dei fiumi alpini (valle piatta con fiume dal bacino grande), oggi non generati; separare i laghi costieri dal mare.
+
 ## Stili della mappa a esagoni (prova A/B)
 
 - **A · Colori**: il colore della casella è la copertura (campi, bosco, palude, acque...).

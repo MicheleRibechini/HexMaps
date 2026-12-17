@@ -150,10 +150,10 @@
   // ---- modello a strati: TERRENO (quota, pendenza), COPERTURA (cosa c'e' sopra), ELEMENTI (abitati, strade, fiumi, ponti)
   // nomi in una parola. Mare e acque interne sono un concetto solo (Acqua): il motore li tiene distinti (fiumi, navigazione), la mappa no
   const COV = [["Abitato", "#8e2c2c"], ["Campo", "#f0d978"], ["Frutteto", "#b98fcb"], ["Prato", "#bfe08a"], ["Landa", "#d8b49c"],
-    ["Bosco", "#2f7a3e"], ["Palude", "#7cbfae"], ["Acqua", "#4f8fd6"], ["Roccia", "#b4b4b4"], ["Acqua", "#4f8fd6"]];
+    ["Bosco", "#2f7a3e"], ["Palude", "#7cbfae"], ["Acqua", "#4f8fd6"], ["Roccia", "#b4b4b4"], ["Acqua", "#4f8fd6"], ["Ghiaccio", "#8fc8e3"], ["Sabbia", "#d9a95b"]];
   // uso che deriva dalla copertura (solo nella scheda della casella e nei calcoli)
-  const USE = ["case, botteghe, orti", "grano e altri cereali", "vino, olio, frutta", "fieno e pascolo", "pascolo magro, legna minuta", "legna, ghiande e castagne, pascolo in bosco", "canne, pesca, caccia", "pesca, trasporto", "pietra", "pesca, trasporto"];
-  const NC = COV.length, covOf = (S, i) => (S.cls[i] == 7 && S.sea[i]) ? 9 : S.cls[i];
+  const USE = ["case, botteghe, orti", "grano e altri cereali", "vino, olio, frutta", "fieno e pascolo", "pascolo magro, legna minuta", "legna, ghiande e castagne, pascolo in bosco", "canne, pesca, caccia", "pesca, trasporto", "pietra", "pesca, trasporto", "nessuno (valichi d'estate)", "pesca, sale, pascolo magro sulle dune"];
+  const NC = COV.length, covOf = (S, i) => { const c = S.cls[i]; return c == 7 && S.sea[i] ? 9 : c == 9 ? 10 : c == 10 ? 11 : c; }; // motore: 9 ghiaccio, 10 sabbia
   // terreno dalla pendenza media della casella (ipotesi): pianura < 5%, collina < 15%, montagna < 35%, ripido oltre
   const TER = [["Piano", "#ece6c8", 5], ["Colle", "#cdb98a", 15], ["Monte", "#a27b55", 35], ["Dirupo", "#6b4a35", 1e9]];
   const terOf = sl => TER.findIndex(t => sl < t[2]);
@@ -229,6 +229,8 @@
     4: (x, c, y, s) => { x.fillStyle = "#7d5a3c"; for (const [dx, dy] of [[-.6, -.3], [.1, -.6], [.6, .1], [-.2, .4], [.4, .7]]) { x.beginPath(); x.arc(c + dx * s, y + dy * s, s * .14, 0, 7); x.fill(); } },
     5: (x, c, y, s) => { x.fillStyle = "#1f5a2c"; x.beginPath(); x.moveTo(c, y - s); x.lineTo(c + s * .75, y + s * .45); x.lineTo(c - s * .75, y + s * .45); x.closePath(); x.fill(); x.fillRect(c - s * .12, y + s * .45, s * .24, s * .45); },
     6: (x, c, y, s) => { x.strokeStyle = "#1f6f8a"; x.lineWidth = 1.3; x.beginPath(); for (const d of [-.45, .45]) { x.moveTo(c - s * .9, y + d * s); x.lineTo(c + s * .9, y + d * s); } x.moveTo(c, y - s * .45); x.lineTo(c, y - s); x.moveTo(c, y - s * .45); x.lineTo(c - s * .35, y - s * .9); x.moveTo(c, y - s * .45); x.lineTo(c + s * .35, y - s * .9); x.stroke(); },
+    10: (x, c, y, s) => { x.strokeStyle = "#4a7fa0"; x.lineWidth = 1.4; x.beginPath(); for (let k = 0; k < 3; k++) { const an = k * Math.PI / 3; x.moveTo(c - Math.cos(an) * s * .8, y - Math.sin(an) * s * .8); x.lineTo(c + Math.cos(an) * s * .8, y + Math.sin(an) * s * .8); } x.stroke(); },
+    11: (x, c, y, s) => { x.strokeStyle = "#a8873a"; x.lineWidth = 1.4; x.beginPath(); for (const d of [-.45, .1, .65]) { x.moveTo(c - s * .9, y + d * s); x.quadraticCurveTo(c - s * .45, y + d * s - s * .35, c, y + d * s); x.quadraticCurveTo(c + s * .45, y + d * s + s * .35, c + s * .9, y + d * s); } x.stroke(); },
     8: (x, c, y, s) => { x.fillStyle = "#666"; x.beginPath(); x.moveTo(c - s, y + s * .7); x.lineTo(c - s * .2, y - s * .8); x.lineTo(c + s * .25, y - s * .1); x.lineTo(c + s * .5, y - s * .45); x.lineTo(c + s, y + s * .7); x.closePath(); x.fill(); }
   };
   const glyphCache = {}; function glyphURL(k) { if (!glyphCache[k]) { const c = document.createElement("canvas"); c.width = c.height = 28; const x = c.getContext("2d"); x.fillStyle = "#f2efe6"; x.fillRect(0, 0, 28, 28); GLYPH[k](x, 14, 14, 10); glyphCache[k] = c.toDataURL(); } return glyphCache[k]; }
@@ -504,6 +506,7 @@
       let T;
       if (st.inMode == "adv") T = { d: +$("dens").value, u: +$("urb").value, r: $("regime").value, f: $("fase").value, p: +$("prima").value, k: Object.fromEntries(KN.map(([k]) => [k, +$("k_" + k).value])) };
       else { const a = archRow(arch, year); T = { d: a.d, u: a.u, r: a.r, f: a.f, p: a.p }; lg(`Anno ${year}: densità ~${a.d} ab/km², ${a.u}% in città, regime ${a.r}, fase ${a.f}.`); }
+      T.lat = c[0]; T.y = year; // per ghiaccio (limite delle nevi) e sabbia
       lg("Applico le regole…"); await new Promise(r => setTimeout(r, 30)); const t0 = performance.now();
       const S = await runEngine(A, T, s => lg("  " + s), tok); chk();
       lg(`Regole applicate in ${((performance.now() - t0) / 1000).toFixed(1)} s. Passo agli esagoni…`); await new Promise(r => setTimeout(r, 10));
@@ -554,7 +557,7 @@
         if (h.cnt[0] >= 0.4 * t) best = 0; h.cov = best; h.ter = terOf(h.slope);
         // marcia (ipotesi): strada = Normale; acqua o roccia = Ostacolo; bosco, palude o pendenza oltre il 20% (Tobler: ~2,5 km/h in salita) = Lenta
         const f = k => h.cnt[k] / t, closed = f(5) + f(6);
-        h.pace = f(7) + f(9) >= 0.5 ? "ostacolo" : h.road >= 2 ? "normale" : (h.slope >= 45 || f(8) >= 0.5) ? "ostacolo" : (h.slope >= 20 || closed >= 0.5) ? "lenta" : "normale";
+        h.pace = f(7) + f(9) >= 0.5 || f(10) >= 0.5 ? "ostacolo" : h.road >= 2 ? "normale" : (h.slope >= 45 || f(8) >= 0.5) ? "ostacolo" : (h.slope >= 20 || closed >= 0.5) ? "lenta" : "normale";
         // fiume: si segue l'acqua dal punto di bacino massimo fino a uscire dalla casella
         h.down = null; const m = rivPix[j];
         if (m >= 0) { let i = m, steps = 0; while (S.recv[i] >= 0 && pix[i] == j && steps < 20000) { i = S.recv[i]; steps++; }
@@ -668,7 +671,7 @@
       if (st.view == "pace") { title = "Marcia"; base = Object.values(PACE).map(p => sw(p[2], `${p[0]}${p[1] ? " " + fmt(p[1], 1) + " km/h" : ""}`)); }
       else if (st.view == "elev") { title = "Quota media"; base = [sw("#2e6e50", `${fmt(st.res.eMin)} m`), sw("#c8c88c", "media"), sw("#f5f5f5", `${fmt(st.res.eMax)} m`)]; }
       else if (st.view == "ter") { title = "Terreno (pendenza media)"; base = TER.map((t, i) => sw(t[1], `${t[0]}${i < 3 ? " &lt; " + t[2] + "%" : ""}`)); }
-      else if (st.style == "B") { title = st.iconMode == "dot" ? "Quota (colore) e copertura (pallino o icona)" : "Quota (colore) e copertura (icone)"; base = [0, 250, 500, 800, 1200, 1800].map(e => sw(rgb(hypso(e)), e ? fmt(e) + " m" : "0 m")).concat([sw(HATCH_CSS + "," + rgb(hypso(100)), "Acqua")]).concat([0, 1, 2, 3, 4, 5, 6, 8].map(k => `<span>${st.iconMode == "dot" ? `<i style="background:${COV[k][1]};border-radius:50%" title="pallino quando le caselle sono piccole"></i>` : ""}<img src="${glyphURL(k)}" width="14" height="14" alt=""> ${COV[k][0]}</span>`)); }
+      else if (st.style == "B") { title = st.iconMode == "dot" ? "Quota (colore) e copertura (pallino o icona)" : "Quota (colore) e copertura (icone)"; base = [0, 250, 500, 800, 1200, 1800].map(e => sw(rgb(hypso(e)), e ? fmt(e) + " m" : "0 m")).concat([sw(HATCH_CSS + "," + rgb(hypso(100)), "Acqua")]).concat([0, 1, 2, 3, 4, 5, 6, 8, 10, 11].map(k => `<span>${st.iconMode == "dot" ? `<i style="background:${COV[k][1]};border-radius:50%" title="pallino quando le caselle sono piccole"></i>` : ""}<img src="${glyphURL(k)}" width="14" height="14" alt=""> ${COV[k][0]}</span>`)); }
       else { title = "Copertura"; const present = new Set(); for (const h of st.res.lv[resLevel()].hexes) present.add(h.cov); if (present.has(9)) present.add(7); present.delete(9); base = COV.map((c, i) => present.has(i) ? sw(c[1], c[0]) : "").filter(Boolean); }
       const el = [ic("nav", "Fiume navigabile"), ic("river", "Fiume minore"), ic("cur", "Corrente"), ic("main", "Strada")].concat(st.show.slope ? [ic("acc", "Accidentato"), ic("cliff", "Da scalare")] : []).concat(st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("bridge", "Ponte"), ic("town", "Città"), ic("vil", "Abitato")]);
       html = `<div class="lg"><b>${title}</b>${base.join("")}</div><div class="lg"><b>Elementi</b>${el.join("")}</div>`;
@@ -689,7 +692,7 @@
   for (const k of ["rivers", "roads", "paths", "towns", "slope"]) $("sh_" + k).onchange = e => { st.show[k] = e.target.checked; if (st.res) { delete st.res.rasters[6]; if (k == "paths") delete st.res.rasters[5]; if (st.step == 5 || st.step == 6) setStep(st.step); } redraw(); };
 
   // ---------------------------------------------------------------- passaggio "Mappa": resa cartografica (stile carta, non pixel)
-  const MPAL = ["#e2cfc8", "#f4efd3", "#e3d6ea", "#d6ebb5", "#e8dcbd", "#b3d19c", "#c3dfd5", "#aad3df", "#e9e4dc", "#aad3df"].map(hx);
+  const MPAL = ["#e2cfc8", "#f4efd3", "#e3d6ea", "#d6ebb5", "#e8dcbd", "#b3d19c", "#c3dfd5", "#aad3df", "#e9e4dc", "#aad3df", "#f3f8fa", "#f1e6c2"].map(hx);
   const rgb = c => `rgb(${c.join(",")})`;
   function mapRender() {
     const R = st.res, S = R.S, { W, H: Hh } = S, N = W * Hh, pix = R.lv[R.Lmin].pix, sh = shade(S), sc = Math.max(2, Math.min(5, Math.round(2600 / Math.max(W, Hh))));
@@ -737,12 +740,14 @@
   }
 
   // ---------------------------------------------------------------- dettaglio fine L1-L3 su una casella L4, da forme OSM filtrate
-  // classi: 0-9 come COV; 10 abitato solo vicino al nucleo storico del motore; 11 casa rurale (solo su terra aperta); 20+k aperto, solo se il motore non dice bosco o palude
+  // classi: 0-11 come COV (10 ghiaccio, 11 sabbia); 30 abitato solo vicino al nucleo storico del motore; 31 casa rurale (solo su terra aperta); 20+k aperto, solo se il motore non dice bosco o palude
   function osmCode(t, isLine) {
     if (isLine) { const w = t.waterway; if (w == "river") return [7, 10]; if (w == "stream") return [7, 3]; if (w == "brook" || w == "rivulet") return [7, 1.5];
       if (t.barrier == "hedge" || t.natural == "tree_row") return ["siepe"]; if (t.barrier == "city_wall" || t.historic == "city_walls" || t.barrier == "wall" && t.historic) return ["mura"]; return null; }
     if (t.historic && t.historic != "memorial" || t.amenity == "place_of_worship" || /^(church|chapel|cathedral|basilica|castle|monastery|tower|fort)$/.test(t.building || "")) return [0];
-    if (t.building) return /^(farm|farmhouse|barn|farm_auxiliary|stable|cowshed)$/.test(t.building) ? [11] : [10];
+    if (t.building) return /^(farm|farmhouse|barn|farm_auxiliary|stable|cowshed)$/.test(t.building) ? [31] : [30];
+    if (t.natural == "glacier") return [10];
+    if (/^(beach|sand|dune)$/.test(t.natural || "")) return [11];
     if (t.water == "reservoir" || t.landuse == "reservoir" || t.landuse == "basin") return null; // invasi artificiali: fuori
     if (t.natural == "water" || t.waterway == "riverbank") return [7];
     if (t.natural == "wetland") return [6];
@@ -752,10 +757,10 @@
     if (t.natural == "grassland" || /^(meadow|grass|village_green|pasture)$/.test(t.landuse || "")) return [23];
     if (/^(vineyard|orchard|olive_grove)$/.test(t.landuse || "") || t.leisure == "garden") return [22];
     if (/^(farmland|farmyard|allotments)$/.test(t.landuse || "")) return [21];
-    if (/^(residential|retail|commercial|religious)$/.test(t.landuse || "")) return [10];
+    if (/^(residential|retail|commercial|religious)$/.test(t.landuse || "")) return [30];
     return null;
   }
-  const PRIO = c => c >= 20 ? 1 : c == 5 ? 2 : c == 6 ? 3 : c == 8 ? 3 : c == 10 ? 4 : c == 7 ? 5 : 6;
+  const PRIO = c => c >= 20 && c < 30 ? 1 : c == 5 ? 2 : c == 6 || c == 8 || c == 10 || c == 11 ? 3 : c == 30 ? 4 : c == 7 ? 5 : 6;
   function computeDetail(q4, r4, els) {
     const R = st.res, S = R.S, id = H.id(4, q4, r4); R.detail = R.detail || {};
     const d2 = H.descendants(4, q4, r4, 2), xs = [], ys = [];
@@ -791,7 +796,7 @@
     const lv = {}, d1 = H.descendants(4, q4, r4, 1), hex1 = [], idx1 = new Map(); let osmHit = 0;
     for (const [q, r] of d1) { const [cx, cy] = H.toXY(1, q, r), [lat, lng] = H.inv(cx, cy), i = epix(lat, lng), base = i >= 0 ? baseAt(lat, lng) : 1, code = codeAt((cx - x0) / res, (y1 - cy) / res);
       let cl = base; if (code >= 0) { osmHit++;
-        if (code < 10) cl = code; else if (code == 10) cl = i >= 0 && nearCore(i) ? 0 : base; else if (code == 11) cl = base >= 1 && base <= 4 ? 0 : base; else if (code >= 20) cl = base == 5 || base == 6 ? base : code - 20; }
+        if (code < 20) cl = code; else if (code == 30) cl = i >= 0 && nearCore(i) ? 0 : base; else if (code == 31) cl = base >= 1 && base <= 4 ? 0 : base; else if (code >= 20) cl = base == 5 || base == 6 ? base : code - 20; }
       const cnt = new Float32Array(NC); cnt[cl] = 1; idx1.set(H.key(q, r), hex1.length); hex1.push({ q, r, cov: cl, cnt, n: 1 }); }
     lv[1] = { hexes: hex1, idx: idx1 };
     for (let L = 2; L <= 4; L++) { const prev = lv[L - 1], hexes = [], idx = new Map();
