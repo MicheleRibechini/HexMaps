@@ -1,5 +1,7 @@
 // Motore del generatore di mappe storiche v0.5 (HexMaps). Solo regole (MAPPE-STORICHE-REGOLE), nessuna IA, nessun caso.
 // Tutti i numeri marcati "ipotesi" vanno tarati (fase 4).
+// Tutto il motore sta in una funzione: cosi' gira sia nella pagina sia in un Web Worker (calcolo in background, annullabile).
+function HM_ENGINE(){
 const OPEN_CURVE=[[0,.10],[5,.15],[15,.30],[30,.50],[60,.67],[120,.80]];
 const REGIME={atlantico:[.50,0,.30,.20],continentale:[.68,.04,.25,.03],mediterraneo:[.52,.18,.25,.05],montano:[.30,.02,.63,.05]};
 const PAL=["#7a2e2e","#e6d47e","#a77cc9","#a9d27c","#c79aa3","#2f6b3a","#5fa89c","#3b6fb5","#9a9a9a"];
@@ -182,7 +184,7 @@ function generate(A,T,log=()=>{}){
     // il bosco resta dove il suolo e' piu' fresco (fondovalle, versanti); la landa sulla meta' piu' asciutta e piana
     for(let i=0;i<N;i++)if(land[i]&&!op[i]&&!wet[i]&&moist[i]<med&&slope[i]<6)cls[i]=4}
   if(T.f=="crisi"&&T.p>T.d){const n0=Math.floor(quota(T.p)*nland);for(let i=0;i<N;i++)if(land[i]&&!op[i]&&rank[i]<n0&&!wet[i])cls[i]=4}
-  for(let i=0;i<N;i++){if(wet[i]&&!op[i]&&land[i])cls[i]=6;if(slope[i]>35&&!op[i])cls[i]=8;if(!land[i]||(rivers[i]&&!op[i]))cls[i]=7}
+  for(let i=0;i<N;i++){if(wet[i]&&!op[i]&&land[i])cls[i]=6;if(slope[i]>35&&!op[i])cls[i]=8;if(!land[i])cls[i]=7}
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)cls[y*W+x]=0}}
   Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
@@ -191,3 +193,6 @@ function generate(A,T,log=()=>{}){
   S.frac=cnt.map(x=>x/tot*100);S.km2=tot*ckm;return S;
 }
 if(typeof module!="undefined")module.exports={generate,hydroCore,archRow,ARCH,Heap};
+return {OPEN_CURVE,REGIME,PAL,NAMES,T5,PAL5,N5,ARCH,interp,archRow,quota,Heap,KNOBS,generate,hydroCore};
+}
+if(typeof window!=="undefined")Object.assign(window,HM_ENGINE());

@@ -12,7 +12,13 @@ Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. N
 
 ## Scegliere la zona
 
-Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.
+La griglia è nascosta: passando col mouse, sotto il puntatore compare la casella del livello in vista centrata lì (contorno pieno) e, tratteggiato, il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero. Rotella: zoom della mappa. Ctrl + rotella: livello delle caselle, uno alla volta. Il pulsante ⬡ mostra la griglia intera.
+
+**Doppio clic** su un punto: ricostruisce subito quella casella. È come un clic singolo seguito da «Centra e ricostruisci».
+
+Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Generando… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.
+
+In cima al pannello, a mappa pronta: opacità (vale per tutto, anche fiumi e strade), «Rigenera» (si evidenzia se cambi modalità o parametri: le opzioni non cambiano la mappa finché non rigeneri) e «Scarta la mappa» (toglie anche il contorno della zona).
 
 ## Input
 
@@ -102,8 +108,10 @@ Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luog
 ## Stili della mappa a esagoni (prova A/B)
 
 - **A · Colori**: il colore della casella è la copertura (campi, bosco, palude, acque...).
-- **B · Quota e icone**: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua resta azzurra, perché la quota da sola non distingue un prato da un terreno allagato; l'umido parziale (palude oltre il 25%) ha un segno piccolo in aggiunta.
-- In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom. Niente fiumi né frecce sulle caselle di mare.
+- **B · Quota e icone**: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua è un tratteggio blu sopra il colore della quota (il mare, che quota non ha, su fondo grigio azzurro chiaro). La palude non è acqua: è terra impregnata, con vegetazione, allagata solo a tratti; ha la sua icona (ciuffi sopra due linee d'acqua) e un segno piccolo in aggiunta dove supera il 25% della casella.
+- **Acque interne** = acqua aperta tutto l'anno: laghi, stagni, fiumi più larghi di una cella del rilievo. Un fiume stretto resta una linea, non colora la casella (fino alla build 6 ogni fiume rendeva acqua le celle che attraversava: troppe caselle azzurre alle scale grandi).
+- **Abitati**: case. Casa grande rossa = città (con il nome), casa piccola = villaggio (visibile da L5 in giù).
+- In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom, e si assottigliano solo quando le caselle sono più piccole di pochi pixel (lì restano anche solo i fiumi visibili a quella scala). Sotto gli 8 pixel per casella i bordi delle caselle spariscono e la mappa si legge come un mosaico. Niente fiumi né frecce sulle caselle di mare.
 
 ## Manopole (Avanzato)
 

@@ -6,10 +6,10 @@ Si apre `index.html` nel browser (anche in locale, con doppio clic) o da GitHub 
 
 ## Come si usa
 
-1. **Zona.** Clic su un punto della mappa e *Centra e ricostruisci*: il punto diventa il centro della griglia e la casella attorno, al livello in vista (da L2 a L9), viene trasformata subito in modalità Base, con 3 livelli sotto. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
-2. **Epoca.** Tre livelli di input; se li cambi dopo aver generato compare *Rigenera*. *Base*: basta la zona, anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione). *Regione ed epoca*: scegli archetipo e anno. *Avanzato*: correggi densità, quota urbana, regime e fase, e le manopole del motore. *Dettaglio fino a* sceglie il livello più fine (fino a 3 sotto la zona: più fine = più lento). *Usa le località OSM* prende paesi di oggi e segni di storia (castelli, mura, abbazie, cattedrali) come indizio dei siti di allora (genius loci).
+1. **Zona.** Doppio clic su un punto (oppure clic e *Centra e ricostruisci*): il punto diventa il centro della griglia e la casella attorno, al livello in vista (da L2 a L9), viene trasformata subito in modalità Base, con 3 livelli sotto. Griglia nascosta: sotto il mouse si vede la casella che verrebbe ricostruita, con il contorno dei suoi 25 figli; Ctrl + rotella cambia il livello. Il calcolo gira in un Web Worker: avanzamento nel pulsante, che serve anche ad annullare. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
+2. **Epoca.** Tre livelli di input; se li cambi dopo aver generato si evidenzia *Rigenera* (in cima al pannello, con opacità e *Scarta la mappa*). *Base*: basta la zona, anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione). *Regione ed epoca*: scegli archetipo e anno. *Avanzato*: correggi densità, quota urbana, regime e fase, e le manopole del motore. *Dettaglio fino a* sceglie il livello più fine (fino a 3 sotto la zona: più fine = più lento). *Usa le località OSM* prende paesi di oggi e segni di storia (castelli, mura, abbazie, cattedrali) come indizio dei siti di allora (genius loci).
 3. **Trasforma.** L'app scarica il rilievo, applica le regole e mostra i passaggi sul posto: partenza, acque, insediamenti, dove si apre la terra, copertura, strade, mappa cartografica e infine la mappa a esagoni.
-4. **Esagoni.** Zoomando si passa da un livello all'altro: le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
+4. **Esagoni.** A mappa pronta la camera non si muove e si passa al livello più fine generato; Ctrl + rotella (o la barra Esagoni) cambia livello, *A* torna al livello automatico che segue lo zoom. Le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
 5. **Dettaglio L1-L3.** Automatico: zoomando fino a L3 o sotto, le caselle L4 in vista vengono ridisegnate con le forme fini di OpenStreetMap (edifici antichi, chiese, mura, boschi, campi, siepi, acque), filtrate per plausibilità storica. Niente regole generiche: il dettaglio viene da dati reali.
 6. **Viaggio.** Come un navigatore: cerca un luogo o clicca sulla mappa, poi *Indicazioni da qui*. La ricerca diventa una lista di tappe: aggiungi le altre cercandole o cliccando sulla mappa, riordinale, toglile. Sulla mappa storica il percorso evita gli ostacoli; fuori, è una linea di caselle a passo Normale. Km, ore di marcia e giorni da 8 ore.
 7. **Esporta** in GeoJSON (tutte le caselle con id, padre e attributi), SVG (mappa a esagoni vettoriale) o PNG (il passaggio in vista).
@@ -61,7 +61,7 @@ Marcia per casella (ipotesi): Normale 5 km/h su strada o terreno aperto; Lenta 2
 
 - `index.html`: interfaccia.
 - `js/grid.js`: griglia (proiezione, livelli, arrotondamento, padri e figli, id).
-- `js/engine.js`: motore delle regole storiche.
+- `js/engine.js`: motore delle regole storiche, tutto dentro `HM_ENGINE()` perché giri anche in un Web Worker (in `app.js`, `runEngine`; se il worker non parte si calcola nella pagina).
 - `js/data.js`: dati (rilievo Terrarium su AWS, località OpenStreetMap via Overpass).
 - `js/app.js`: mappa, scelta della zona, passaggi, mappa cartografica, caselle, dettaglio fine, viaggio, esportazione.
 - `COME-FUNZIONA.md`: regole e soglie (la stessa guida è dentro `index.html`).

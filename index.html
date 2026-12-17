@@ -50,7 +50,11 @@ body.nopanel #top{left:12px}
 .box{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:5px 7px;display:flex;gap:6px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #searchwrap{position:relative;width:280px}#search{width:100%}
 #tripbox{width:330px;max-height:70vh;overflow:auto}body.trip #search{display:none}body.trip #searchwrap{width:330px}#tripbox .trow{justify-content:space-between;align-items:center}#tadd{flex:1;min-width:0;font-size:13px;padding:5px 7px}#tres{border:1px solid var(--line);border-radius:8px;margin:4px 0;overflow:hidden}#tripbox .tp{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}#tripbox .tp b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:11px;flex:none}#tpts .tp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tpts button,#tripbox .trow button{min-height:26px;padding:2px 7px;font-size:12px}#tripbox .trow{display:flex;gap:6px;margin:6px 0}#routeinfo{margin:4px 0}
-#regen,#go{width:100%;margin:10px 0;background:var(--acc2);color:#111;border:0}
+#go{width:100%;margin:10px 0;color:#111;border:0;min-height:40px;font-weight:600}
+#go.running{background:linear-gradient(90deg,var(--acc2) var(--p,0%),rgba(128,128,128,.25) var(--p,0%));cursor:pointer}
+#resbar{margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(128,128,128,.3);border-radius:8px}
+#resbar .g2{margin-top:6px}#resbar button{width:100%}#regen.dirty{background:var(--acc2);color:#111;border-color:var(--acc2)}
+#routeinfo .rtot{display:flex;gap:14px;font-size:22px;line-height:1.2;margin-top:4px}#routeinfo .rsub{font-size:12px;opacity:.75}#routeinfo .rlegs{font-size:11px;opacity:.6;margin-top:6px}
 .more{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.more summary{cursor:pointer;color:var(--mut);font-size:13px}
 body.busy,body.busy *{cursor:progress!important}
 #selinfo{font-size:15px;margin:6px 0 10px}#selinfo:empty{display:none}
@@ -95,9 +99,13 @@ body.nopanel #paneltab{left:0}
 
 <aside id="panel">
   <h1>HexMaps</h1>
-  <p class="sub" id="hint">Clic su un punto della mappa, poi «Centra e ricostruisci». La zona è la casella del livello in vista.</p>
+  <p class="sub" id="hint">Doppio clic su un punto: ricostruisce la versione storica della casella tratteggiata sotto il mouse. Rotella: zoom. Ctrl + rotella: livello delle caselle.</p>
   <div id="selinfo"></div>
-  <button id="go" hidden>Ricostruisci</button>
+  <button id="go" hidden>Generando…</button>
+  <div id="resbar" hidden>
+    <label for="opacity"><span class="row"><span>Opacità della mappa</span></span></label><input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85">
+    <div class="g2"><button id="regen" title="Rifà la mappa della stessa zona con le opzioni attuali">Rigenera</button><button id="discard" title="Toglie la mappa e il contorno della zona">Scarta la mappa</button></div>
+  </div>
 
   <div class="seg" id="inmode"><button data-m="base">Base</button><button data-m="reg">Regione ed epoca</button><button data-m="adv">Avanzato</button></div>
   <p class="note" id="m_base">Anno 1300, regione dedotta dall'area.</p>
@@ -118,7 +126,6 @@ body.nopanel #paneltab{left:0}
     <div id="knobs" class="g2k"></div>
     <button id="kreset" style="margin-top:8px">Ripristina i valori</button>
   </div>
-  <button id="regen" hidden>Rigenera</button>
 
   <div id="result" hidden>
     <div id="steps"></div>
@@ -136,11 +143,9 @@ body.nopanel #paneltab{left:0}
     <div class="bars" id="bars"></div>
     <p class="note" id="info"></p>
     <div class="g3"><button id="export" title="Tutte le caselle di tutti i livelli, con i loro dati">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
-    <button id="discard" style="width:100%;margin-top:8px">Scarta la mappa</button>
   </div>
 
   <details class="more"><summary>Altro</summary>
-    <label for="opacity">Opacità</label><input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85">
     <label for="coord">Centro della griglia</label>
     <div class="row" style="gap:6px"><input id="coord" type="text" placeholder="43.3188, 11.3308" style="flex:1"><button id="center" title="La casella 0:0 di ogni livello avrà il centro qui">Centra</button><button id="world" title="Torna alla griglia mondiale">Mondiale</button></div>
     <p class="note" id="gridinfo"></p>
@@ -160,7 +165,10 @@ body.nopanel #paneltab{left:0}
 <p><strong>Genius loci</strong> è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.</p>
 <p>Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. <strong>Tutte le soglie sono ipotesi</strong> (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.</p>
 <h2>Scegliere la zona</h2>
-<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Se cambi modalità o parametri compare «Rigenera»: le opzioni non cambiano la mappa finché non rigeneri.</p>
+<p>La griglia è nascosta: passando col mouse, sotto il puntatore compare la casella del livello in vista centrata lì (contorno pieno) e, tratteggiato, il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero. Rotella: zoom della mappa. Ctrl + rotella: livello delle caselle, uno alla volta. Il pulsante ⬡ mostra la griglia intera.</p>
+<p><strong>Doppio clic</strong> su un punto: ricostruisce subito quella casella. È come un clic singolo seguito da «Centra e ricostruisci».</p>
+<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Generando… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.</p>
+<p>In cima al pannello, a mappa pronta: opacità (vale per tutto, anche fiumi e strade), «Rigenera» (si evidenzia se cambi modalità o parametri: le opzioni non cambiano la mappa finché non rigeneri) e «Scarta la mappa» (toglie anche il contorno della zona).</p>
 <h2>Input</h2>
 <ul>
 <li><strong>Base</strong>: solo la zona. Anno 1300, archetipo dedotto dall'area.</li>
@@ -442,8 +450,10 @@ body.nopanel #paneltab{left:0}
 <h2>Stili della mappa a esagoni (prova A/B)</h2>
 <ul>
 <li><strong>A · Colori</strong>: il colore della casella è la copertura (campi, bosco, palude, acque...).</li>
-<li><strong>B · Quota e icone</strong>: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua resta azzurra, perché la quota da sola non distingue un prato da un terreno allagato; l'umido parziale (palude oltre il 25%) ha un segno piccolo in aggiunta.</li>
-<li>In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom. Niente fiumi né frecce sulle caselle di mare.</li>
+<li><strong>B · Quota e icone</strong>: il colore è la quota media, su scala assoluta (verde in pianura, ocra in collina, bruno in montagna, grigio chiaro in alta quota); un'icona dice la copertura (casetta, spighe, grappolo, erba, landa, albero, palude, roccia). L'acqua è un tratteggio blu sopra il colore della quota (il mare, che quota non ha, su fondo grigio azzurro chiaro). La palude non è acqua: è terra impregnata, con vegetazione, allagata solo a tratti; ha la sua icona (ciuffi sopra due linee d'acqua) e un segno piccolo in aggiunta dove supera il 25% della casella.</li>
+<li><strong>Acque interne</strong> = acqua aperta tutto l'anno: laghi, stagni, fiumi più larghi di una cella del rilievo. Un fiume stretto resta una linea, non colora la casella (fino alla build 6 ogni fiume rendeva acqua le celle che attraversava: troppe caselle azzurre alle scale grandi).</li>
+<li><strong>Abitati</strong>: case. Casa grande rossa = città (con il nome), casa piccola = villaggio (visibile da L5 in giù).</li>
+<li>In entrambi: fiumi azzurri, continui se navigabili e tratteggiati se minori; strade maestre bianche, strade beige continue, sentieri beige tratteggiati. Le linee hanno lo stesso spessore sullo schermo a ogni zoom, e si assottigliano solo quando le caselle sono più piccole di pochi pixel (lì restano anche solo i fiumi visibili a quella scala). Sotto gli 8 pixel per casella i bordi delle caselle spariscono e la mappa si legge come un mosaico. Niente fiumi né frecce sulle caselle di mare.</li>
 </ul>
 <h2>Manopole (Avanzato)</h2>
 <table>
