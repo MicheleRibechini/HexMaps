@@ -165,7 +165,7 @@
     x.clearRect(0, 0, s.x, s.y); frame();
     const L = curLevel(), ink = baseKey == "sat" && !(st.res && st.step == 7) ? "rgba(245,245,245," : "rgba(15,15,15,";
     [...$("levels").children].forEach(b => b.classList.toggle("on", +b.dataset.l == st.lockLevel || (!st.lockLevel && +b.dataset.l == 0)));
-    [...$("levels").children].forEach(b => b.classList.toggle("cur", +b.dataset.l == L));
+    [...$("levels").children].forEach(b => { const l = +b.dataset.l; b.classList.toggle("cur", l == L); b.classList.toggle("has", !!st.res && l >= Math.max(1, st.res.Lsel - 3) && l <= st.res.Lsel); b.classList.toggle("zone", !!st.res && l == st.res.Lsel); });
     { const t = `L${L}, ${H.lv(L).area}: ${H.lv(L).example.toLowerCase()}`; if ($("lvinfo").textContent != t) { $("lvinfo").textContent = t; if (lastLvShown && lastLvShown != L) { $("lvinfo").classList.add("flash"); clearTimeout(lvFlash); lvFlash = setTimeout(() => $("lvinfo").classList.remove("flash"), 1400); } lastLvShown = L; } }
     // 1. risultato storico a esagoni
     if (st.res && st.step == 7) { const oc = offCanvas(x), ox = oc.getContext("2d"); ox.setTransform(1, 0, 0, 1, 0, 0); ox.clearRect(0, 0, oc.width, oc.height); ox.setTransform(x.getTransform());
@@ -201,7 +201,8 @@
 
   // ---------------------------------------------------------------- disegno del risultato
   // mai la zona come casella unica: al massimo il livello sotto (25 caselle), cosi' il risultato non sembra un blocco solo
-  function resLevel() { const L = curLevel(), R = st.res; return Math.min(Math.max(R.Lmin, R.Lsel - 1), Math.max(R.Lmin, L)); }
+  // al livello della zona si vede una casella sola (la media di tutta la zona): e' coerente con la scala
+  function resLevel() { const L = curLevel(), R = st.res; return Math.min(R.Lsel, Math.max(R.Lmin, L)); }
   // ---- stile B (prova A/B): il colore dice la quota (scala assoluta), le icone dicono cosa c'e' sopra; l'acqua resta azzurra
   const HYPSO_SETS = {
     attuale: [[0, [120, 170, 110]], [100, [160, 195, 120]], [250, [205, 215, 140]], [500, [225, 205, 150]], [800, [205, 170, 125]], [1200, [175, 135, 105]], [1800, [200, 190, 185]], [2500, [245, 245, 245]]],
@@ -335,7 +336,7 @@
   }
   // ---------------------------------------------------------------- clic: scelta zona, percorso, informazioni
   // griglia nascosta: la casella del livello in vista con centro sotto il mouse (come se la griglia fosse ricostruita li'), e il contorno dei suoi 25 figli
-  function tplAt(lat, lng) { const L = curLevel(), o = H.origin(); H.setOrigin(lat, lng); const hex = H.corners(L, 0, 0), segs = [];
+  function tplAt(lat, lng) { const L = zoneLevel(), o = H.origin(); H.setOrigin(lat, lng); const hex = H.corners(L, 0, 0), segs = [];
     if (L > 1) for (const [q, r] of H.children(0, 0)) { const cs = H.corners(L - 1, q, r); for (let e = 0; e < 6; e++) { const [dq, dr] = H.EDGE_NB[e], [pq, pr] = H.parent(q + dq, r + dr); if (pq || pr) segs.push([cs[e], cs[(e + 1) % 6]]); } }
     H.setOrigin(o[0], o[1]); return { L, hex, segs }; }
   function drawTpl(x) { const T = st.tpl; x.save(); x.lineJoin = "round";
@@ -392,7 +393,8 @@
   function newZone() { st.res = null; st.route = null; $("regen").classList.remove("dirty"); setTimeout(selInfo, 0); if (overlay) { map.removeLayer(overlay); overlay = null; } $("result").hidden = $("resbar").hidden = true; $("routeinfo").textContent = ""; if (st.mode == "route") setMode(""); legend(); redraw(); }
   $("discard").onclick = () => { cancelGen(); newZone(); st.sel = null; st.lockLevel = 0; selInfo(); updHash(); redraw(); log("Mappa scartata."); };
   // ---------------------------------------------------------------- Centra e ricostruisci: la taglia della zona segue lo zoom
-  const zoneLevel = () => Math.max(2, Math.min(9, curLevel()));
+  // la zona ha sempre 3 livelli sotto: da L1-L3 si genera la casella L4 centrata sul punto (si naviga nei dintorni)
+  const zoneLevel = () => Math.max(4, Math.min(9, curLevel()));
   function setSelLevel(Lz) { st.selLevel = Lz; [...$("sellv").children].forEach(c => c.classList.toggle("on", +c.dataset.l == Lz)); fillDetail(); }
   function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; setTimeout(() => map.invalidateSize(), 250); }
   function rebuild(lat, lng) {
@@ -596,11 +598,12 @@
     ["6 Strade", "Strade tra città, strade e ponti (rosso). Sulla mappa finale diventano tutte «strada»."],
     ["7 Mappa", "La mappa storica disegnata come una carta."],
     ["8 Esagoni", "La mappa storica a esagoni. Clic su una casella per i dettagli."]];
-  $("steps").innerHTML = STEPS.map((s, i) => `<button data-i="${i}">${s[0]}</button>`).join("");
+  $("steps").innerHTML = STEPS.map((s, i) => `<button data-i="${i}" title="${s[0].slice(2)}" aria-label="Passo ${s[0]}"><span>${i + 1}</span></button>`).join("");
   [...$("steps").children].forEach(b => b.onclick = () => setStep(+b.dataset.i));
   let overlay = null;
   function setStep(k) {
-    st.step = k; [...$("steps").children].forEach((b, i) => b.classList.toggle("on", i == k)); $("cap").innerHTML = STEPS[k][1];
+    st.step = k; [...$("steps").children].forEach((b, i) => { b.classList.toggle("on", i == k); b.classList.toggle("done", i < k); }); $("steps").style.setProperty("--k", k / (STEPS.length - 1));
+    $("cap").innerHTML = `<b>${STEPS[k][0].slice(2)}</b>. ${STEPS[k][1]}`;
     if (overlay) { map.removeLayer(overlay); overlay = null; }
     if (st.res && k < 7) { const R = st.res, g = R.A.grid;
       if (!R.rasters[k]) R.rasters[k] = k == 6 ? mapRender() : rasterStep(k);

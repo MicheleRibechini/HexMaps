@@ -20,7 +20,8 @@ body.nopanel #map{left:0}body.nopanel #panel{transform:translateX(-100%)}
 #panel{position:absolute;top:0;bottom:0;left:0;width:368px;background:var(--pan);border-right:1px solid var(--line);overflow-y:auto;padding:18px 20px 48px;z-index:1000;transition:transform .28s cubic-bezier(.2,.7,.2,1);scrollbar-width:thin}
 h1{font:italic 500 34px/1 var(--serif);margin:0;letter-spacing:-.01em}
 .sub{color:var(--mut);font-size:14.5px;line-height:1.35;margin:8px 0 12px;max-width:34ch}
-h2{font:italic 500 22px/1.1 var(--serif);margin:18px 0 8px;display:flex;gap:8px;align-items:baseline}
+h2{font:italic 500 19px/1.1 var(--serif);margin:22px 0 8px;display:flex;gap:8px;align-items:baseline;color:var(--ink)}
+h2::after{content:"";flex:1;height:1px;background:var(--line);align-self:center}
 h2 small{font:13px var(--ui);color:var(--mut)}
 label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
 select,input[type=number],input[type=text]{width:100%;font:16px var(--ui);padding:7px 10px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--bg);color:var(--ink);transition:border-color .15s}
@@ -58,7 +59,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #howto th,#howto td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}#howto th{color:var(--mut);font-weight:600}
 #howclose{position:sticky;top:10px;float:right;margin:10px 10px 0 0;width:36px;min-height:36px;padding:0;z-index:2}
 #log{font:13px/1.4 var(--ui);color:var(--mut);white-space:pre-wrap;margin:10px 0 0;max-height:12em;overflow:auto;padding-left:10px;border-left:2px solid var(--line)}
-#steps{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#steps button{padding:4px 9px;font-weight:500;font-size:14px;min-height:30px;border-radius:999px}
+/* passi della generazione: una linea con 8 tappe, la parte percorsa in ottone */
+#steps{position:relative;display:flex;justify-content:space-between;margin:10px 4px 2px;--k:1}
+#steps::before,#steps::after{content:"";position:absolute;left:13px;right:13px;top:50%;height:2px;margin-top:-1px;background:var(--line)}
+#steps::after{right:auto;width:calc((100% - 26px) * var(--k));background:var(--acc);transition:width .35s cubic-bezier(.2,.7,.2,1)}
+#steps button{position:relative;z-index:1;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;font-size:13px;font-weight:600;background:var(--pan);border:2px solid var(--line);color:var(--mut)}
+#steps button.done{border-color:var(--acc);color:var(--ink)}
+#steps button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);transform:scale(1.18)}
 #cap{font-size:15px;margin:10px 0;color:var(--mut)}#cap b{color:var(--ink)}
 #viewopts{margin-top:8px}#viewopts select{margin-top:6px}
 .bars{display:grid;gap:4px;margin-top:12px}
@@ -83,6 +90,9 @@ body.busy,body.busy *{cursor:progress!important}
 #levels{display:flex;flex-direction:column-reverse;align-items:center;gap:3px}
 #levels .lv{--s:calc(16px + var(--k,0) * 3.4px);width:var(--s);height:calc(var(--s) * 1.1547);min-height:0;padding:0;border:0;border-radius:0;font-size:12px;font-weight:600;background:var(--pan2);color:var(--mut);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:background .15s,color .15s,transform .15s}
 #levels .lv:hover{background:var(--line);color:var(--ink);transform:scale(1.08)}
+/* i quattro livelli generati (la zona e i tre sotto): tinta d'ottone; la zona piu' piena; il livello in vista pieno */
+#levels .lv.has{background:color-mix(in srgb,var(--acc) 32%,var(--pan2));color:var(--ink)}
+#levels .lv.zone{background:color-mix(in srgb,var(--acc) 58%,var(--pan2))}
 #levels .lv.cur{background:var(--acc);color:var(--acc-ink)}
 #levels .lv.on:not(.cur){background:var(--ink);color:var(--pan)}
 #levels .lv[data-l="0"]{--k:0;clip-path:none;border-radius:999px;width:30px;height:22px;margin-top:4px;font-size:12px}
@@ -152,7 +162,8 @@ body.nopanel #paneltab{left:0}
     <div class="g2"><button id="regen" title="Rifà la mappa della stessa zona con le opzioni attuali">Rigenera</button><button id="discard" title="Toglie la mappa e il contorno della zona">Scarta la mappa</button></div>
   </div>
 
-  <div class="seg" id="inmode"><button data-m="base">Base</button><button data-m="reg">Regione ed epoca</button><button data-m="adv">Avanzato</button></div>
+  <h2>Regole di generazione</h2>
+  <div class="seg" id="inmode"><button data-m="base">Base</button><button data-m="reg">Semplice</button><button data-m="adv">Avanzato</button></div>
   <p class="note" id="m_base">Anno 1300, regione dedotta dall'area.</p>
   <div id="m_reg">
     <label for="arch">Regione</label><select id="arch"></select>
@@ -173,9 +184,11 @@ body.nopanel #paneltab{left:0}
   </div>
 
   <div id="result" hidden>
+    <h2>Passi della generazione</h2>
     <div id="steps"></div>
     <p id="cap"></p>
     <div id="viewopts">
+      <h2>Visualizzazione</h2>
       <div class="seg" id="style" title="Prova A/B dello stile"><button data-s="A" class="on">A · Colori</button><button data-s="B">B · Quota e icone</button></div>
       <select id="pal" title="Colori della quota (stile B)"><option value="attuale">Quota: verde e ocra</option><option value="classica">Quota: classica (azzurro, verde, marrone)</option><option value="seppia">Quota: seppia</option></select>
       <select id="viewsel"><option value="cov">Copertura</option><option value="ter">Terreno</option><option value="pace">Marcia</option><option value="elev">Quota</option></select>
@@ -214,12 +227,12 @@ body.nopanel #paneltab{left:0}
 <h2>Scegliere la zona</h2>
 <p>La griglia è nascosta: passando col mouse, sotto il puntatore compare la casella del livello in vista centrata lì: a tratto pieno il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero e che verrà generata; tratteggiato l'esagono di riferimento. A L1 c'è solo l'esagono. Lo sfondo (OpenStreetMap, satellite, rilievo...) ha la sua opacità, accanto al menu: abbassandola sfuma verso il bianco o il nero del tema; a zero resta solo la mappa storica. Rotella: zoom della mappa. Ctrl + rotella: livello delle caselle, uno alla volta. Il pulsante ⬡ mostra la griglia intera.</p>
 <p><strong>Doppio clic</strong> su un punto: ricostruisce subito quella casella. È come un clic singolo seguito da «Centra e ricostruisci».</p>
-<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L2 a L9), più 3 livelli sotto. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Generando… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.</p>
+<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L4 a L9), più 3 livelli sotto. Se sei più vicino (L1-L3) la zona è la casella L4 centrata sul punto, così hai sempre 3 livelli sotto e puoi muoverti nei dintorni. La sagoma che segue il mouse mostra proprio la casella che verrà generata. Al livello della zona vedi una sola casella, la media di tutta la zona; nella scala a destra i quattro livelli generati sono tinti d'ottone. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Generando… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.</p>
 <p>In cima al pannello, a mappa pronta: opacità (vale per tutto, anche fiumi e strade), «Rigenera» (si evidenzia se cambi modalità o parametri: le opzioni non cambiano la mappa finché non rigeneri) e «Scarta la mappa» (toglie anche il contorno della zona).</p>
 <h2>Input</h2>
 <ul>
 <li><strong>Base</strong>: solo la zona. Anno 1300, archetipo dedotto dall'area.</li>
-<li><strong>Regione ed epoca</strong>: archetipo (o automatico) e anno.</li>
+<li><strong>Semplice</strong> (regione ed epoca): archetipo (o automatico) e anno.</li>
 <li><strong>Avanzato</strong>: densità, quota urbana, regime, fase e le manopole delle regole.</li>
 </ul>
 <p><strong>Archetipo dedotto dall'area</strong> (ipotesi): montano se la quota media supera 700 m o la pendenza media il 25%; mediterraneo sotto 44,6°N nel bacino mediterraneo; atlantico sulla facciata atlantica (ovest di 1,5°W sopra 42°N, o ovest di 2,5°W sopra 51°N); Europa centrale a est di 9°E sopra 46,5°N; altrimenti pianura nord-occidentale.</p>
