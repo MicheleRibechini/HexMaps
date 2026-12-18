@@ -6,7 +6,7 @@ Si apre `index.html` nel browser (anche in locale, con doppio clic) o da GitHub 
 
 ## Come si usa
 
-1. **Zona.** Doppio clic su un punto (oppure clic e *Ricostruisci*; con una mappa pronta la scarta e procede): il punto diventa il centro della griglia e la casella attorno, al livello in vista (da L4 a L9; da L1-L3 la L4 centrata sul punto), viene trasformata subito in modalità Base, con 3 livelli sotto. Griglia nascosta: sotto il mouse si vede la casella che verrebbe ricostruita, con il contorno dei suoi 25 figli; Shift + rotella cambia il livello, Ctrl + rotella fa zoom a scatti (un livello per scatto). Il calcolo gira in un Web Worker: avanzamento nel pulsante, che serve anche ad annullare. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
+1. **Zona.** Doppio clic su un punto (oppure clic e *Ricostruisci*; con una mappa pronta la scarta e procede): il punto diventa il centro della griglia e la casella attorno, al livello in vista (da L4 a L10; da L1-L3 la L4 centrata sul punto), viene trasformata subito in modalità Base, con 3 livelli sotto. Griglia nascosta: sotto il mouse si vede la casella che verrebbe ricostruita, con il contorno dei suoi 25 figli; Shift + rotella cambia il livello, Ctrl + rotella fa zoom a scatti (un livello per scatto). Il calcolo gira in un Web Worker: avanzamento nel pulsante, che serve anche ad annullare. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
 2. **Epoca.** Tre livelli di input; se li cambi dopo aver generato si evidenzia *Ricostruisci di nuovo* (in cima al pannello, con *Scarta la mappa*). *Base*: basta la zona, anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione). *Semplice* (regione ed epoca): scegli archetipo e anno. *Avanzato*: correggi densità, quota urbana, regime e fase, e le manopole del motore. *Dettaglio fino a* sceglie il livello più fine (fino a 3 sotto la zona: più fine = più lento). *Usa le località OSM* prende paesi di oggi e segni di storia (castelli, mura, abbazie, cattedrali) come indizio dei siti di allora (genius loci).
 3. **Trasforma.** L'app scarica il rilievo, applica le regole e mostra i passaggi sul posto: partenza, acque, insediamenti, dove si apre la terra, copertura, strade, mappa cartografica e infine la mappa a esagoni.
 4. **Esagoni.** A mappa pronta la camera non si muove e si passa al livello più fine generato; Shift + rotella (o la scala dei livelli) cambia livello, *A* torna al livello automatico che segue lo zoom. Le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
@@ -22,12 +22,22 @@ La taglia della zona segue lo zoom. Sotto L6 le regole usano i dintorni (la case
 
 Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `vX.Y`.
 
+- **v0.16** (18 dic 2026): la zona può essere anche L10 (si ricostruisce in circa 20 s con rilievo a zoom 4, ma a quella scala dice poco); fiume non navigabile = «Fiumiciattolo» (nome provvisorio).
 - **v0.15** (18 dic 2026): doppio clic senza conferma; clic = sagoma ferma e scheda, altro clic la chiude; Shift + rotella e scala dei livelli inquadrano una casella intera al 90%; «Vai alla mappa»; ricaricare non rigenera più (il link a una zona si copia dal clic destro); Annulla toglie la sagoma; seppia di nuovo nella tavolozza; via i ponti, strada sopra il fiume e affiancata dove seguono lo stesso tratto; Fiume e Torrente; pendenze Intralcio e Ostacolo (stesso colore, forme diverse, niente in mare né sui bordi); legenda per categorie.
 - **v0.14** (18 dic 2026): riordino dei flussi. Clic sinistro = flusso base (scheda, Ricostruisci, Indicazioni), clic destro = funzioni tecniche; doppio clic con mappa pronta chiede conferma (dentro la zona scende di un livello); Visualizzazione ridotta a «cosa dice il colore» (Quota, Coperture, viste tecniche Pendenza e Marcia) e chip delle linee; Seppia come interruttore in alto con le due opacità; «Altro» diventa il Diario della ricostruzione (passi, risultati, registro); via la selezione senza ricentrare e il campo coordinate (le coordinate si scrivono nella ricerca); siepi e mura spente nel dettaglio fine.
 - **v0.13.1** (18 dic 2026): la sagoma sotto il mouse mostra solo la forma reale della casella, tratteggiata (via l'esagono di riferimento).
 - **v0.13** (18 dic 2026): verbo unico «Ricostruisci»; Shift + rotella = livello, Ctrl + rotella = zoom a scatti; caselle mai sotto i 3 px (niente blocchi sui livelli bassi), dettaglio fine a pezzi con avanzamento; griglia a Y; strade e sentieri bianchi senza bordo; seppia monocromatica per tutta la carta; un link con la zona ricostruisce la mappa; scheda della casella sempre con gli stessi campi; visualizzazioni «Coperture» e «Quota».
 - **v0.12** (17 dic 2026): una casella sola al livello della zona; zona minima L4; scala dei livelli con i quattro livelli generati; pannello con sezioni.
 - Fino a v0.11: vedi la storia dei commit.
+
+## Da fare (aperto al 18 dic 2026)
+
+- Nome del fiume non navigabile: «Fiumiciattolo» è provvisorio, da cambiare.
+- Altre mappe oltre alla Terra: ArPlagenn (la Terra con modifiche), Pangea, mondi fantasy. Idea: una pipeline che produca un rilievo in stile aperto (stesso formato del DEM Terrarium, più fiumi e costa) da caricare al posto della Terra. Lì la L10 avrebbe senso. Se la L10 resta inutile sulla Terra, si può discutere un sistema a 9 livelli.
+- Diario della ricostruzione: dettagliare decisioni del motore, statistiche e scoperte della mappa attuale.
+- Denti di pendenza: studio oltre il primo passo (oggi Intralcio senza denti, Ostacolo con denti).
+- Esportazione PNG: con la tavolozza seppia esce ancora a colori.
+- Taratura sulle aree di riferimento (Bretagna, Fiandre e Borgogna restano aree di test congelate).
 
 ## Livelli
 

@@ -421,7 +421,7 @@
   // ---------------------------------------------------------------- Centra e ricostruisci: la taglia della zona segue lo zoom
   // la zona ha sempre 3 livelli sotto: da L1-L3 si genera la casella L4 centrata sul punto (si naviga nei dintorni)
   // la zona va da L4 a L9: L10 (circa 10 milioni di km2) e' solo vista, il rilievo a quella scala non dice piu' nulla
-  const zoneLevel = () => Math.max(4, Math.min(9, curLevel()));
+  const zoneLevel = () => Math.max(4, Math.min(10, curLevel())); // L10 si può ricostruire (scelta di Michele), ma a quella scala il rilievo dice poco
   function setSelLevel(Lz) { st.selLevel = Lz; fillDetail(); }
   function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; setTimeout(() => map.invalidateSize(), 250); }
   function rebuild(lat, lng, Lz) {
@@ -709,7 +709,7 @@
       else { title = "Il colore dice la copertura"; const present = new Set(); for (const h of st.res.lv[resLevel()].hexes) present.add(h.cov); if (present.has(9)) present.add(7); present.delete(9); base = COV.map((c, i) => present.has(i) ? sw(c[1], c[0]) : "").filter(Boolean); }
       // elementi per categoria, con un titoletto: Acque, Vie, Pendenza, Insediamenti (nessun nome ripetuto tra titolo e voce)
       const grp = (t, items) => items.length ? `<span class="lgc"><em>${t}</em>${items.join("")}</span>` : "";
-      const el = [st.show.rivers ? grp("Acque", [ic("nav", "Fiume"), ic("river", "Torrente"), ic("cur", "Corrente")]) : "",
+      const el = [st.show.rivers ? grp("Acque", [ic("nav", "Fiume"), ic("river", "Fiumiciattolo"), ic("cur", "Corrente")]) : "",
         st.show.roads ? grp("Vie", (st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("main", "Strada")])) : "",
         st.show.slope && st.view == "cov" ? grp("Pendenza", [ic("acc", "Intralcio"), ic("cliff", "Ostacolo")]) : "",
         st.show.towns ? grp("Insediamenti", [ic("town", "Città"), ic("vil", "Villaggio")]) : ""].filter(Boolean);
@@ -1025,11 +1025,11 @@
   };
 
   // stato iniziale
-  const VERSION = "0.15"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
+  const VERSION = "0.16"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
   // link diretto: #centro=lat,lng&zona=L7:q:r
   { const h = location.hash, c = h.match(/centro=(-?[\d.]+),(-?[\d.]+)/), m = h.match(/zona=L(\d+):(-?\d+):(-?\d+)/);
     if (c) H.setOrigin(+c[1], +c[2]);
-    if (m && +m[1] >= 2 && +m[1] <= 9) { st.selLevel = +m[1]; fillDetail(); st.sel = { L: +m[1], q: +m[2], r: +m[3] };
+    if (m && +m[1] >= 2 && +m[1] <= 10) { st.selLevel = +m[1]; fillDetail(); st.sel = { L: +m[1], q: +m[2], r: +m[3] };
       const cc = H.center(st.sel.L, st.sel.q, st.sel.r); map.setView(cc, st.sel.L == 6 ? 12 : st.sel.L == 7 ? 10 : 8); } }
   gridInfo(); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹";
   hexLayer = new HexCanvas().addTo(map);

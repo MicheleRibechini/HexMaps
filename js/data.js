@@ -56,17 +56,17 @@
   // b: {W,E,S,N} in gradi. opt: {maxPx, osm}. Restituisce l'input del motore + la geometria della griglia.
   async function loadArea(b, opt, log) {
     const mx = (b.E - b.W) * 0.08, my = (b.N - b.S) * 0.08, W = b.W - mx, E = b.E + mx, S = b.S - my, N = b.N + my, maxPx = opt.maxPx || 760;
-    let z = 13; while (z > 6 && ((lon2px(E, z) - lon2px(W, z)) > maxPx || (lat2py(S, z) - lat2py(N, z)) > maxPx)) z--;
+    let z = 13; while (z > 3 && ((lon2px(E, z) - lon2px(W, z)) > maxPx || (lat2py(S, z) - lat2py(N, z)) > maxPx)) z--;
     // dettaglio minimo scelto: non serve una cella piu' fine di cmWant, ma il motore vuole almeno ~220 celle sul lato
-    if (opt.cmWant) { const cl = Math.cos((S + N) / 2 * Math.PI / 180); while (z > 6 && 156543.034 * cl / 2 ** (z - 1) <= opt.cmWant && (lon2px(E, z - 1) - lon2px(W, z - 1)) >= 220) z--; }
+    if (opt.cmWant) { const cl = Math.cos((S + N) / 2 * Math.PI / 180); while (z > 3 && 156543.034 * cl / 2 ** (z - 1) <= opt.cmWant && (lon2px(E, z - 1) - lon2px(W, z - 1)) >= 220) z--; }
     log(`Scarico il rilievo (zoom ${z})…`); const Gd = await demGrid(z, W, S, E, N);
     const lat = (S + N) / 2, cm = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z;
     const A = { w: Gd.w, h: Gd.h, cm, dem: Gd.dem, inflow: [], places: [], crop: [0, Gd.h, 0, Gd.w], grid: { z, px0: Gd.px0, py0: Gd.py0 } };
     log(`Griglia ${Gd.w}×${Gd.h} celle da ${cm.toFixed(0)} m.`);
     // contesto largo e grossolano, per i fiumi che entrano da fuori
-    let zc = Math.max(5, z - 3); const pad = 4;
+    const zc0 = Math.min(5, z - 1); let zc = Math.max(zc0, z - 3); const pad = 4; // L10 (zoom 4): contesto a zoom 3
     const cnt = zz => Math.ceil((lon2px(E + pad, zz) - lon2px(W - pad, zz)) / 256 + 1) * Math.ceil((lat2py(S - pad, zz) - lat2py(N + pad, zz)) / 256 + 1);
-    while (zc > 5 && cnt(zc) > 36) zc--;
+    while (zc > zc0 && cnt(zc) > 36) zc--;
     log(`Scarico il rilievo largo per i fiumi da monte (zoom ${zc})…`);
     try {
       const C = await demGrid(zc, W - pad, Math.max(-80, S - pad), E + pad, Math.min(80, N + pad)), cmc = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** zc, hc = G.hydroCore(C.dem, C.w, C.h);
