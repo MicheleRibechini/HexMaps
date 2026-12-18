@@ -22,6 +22,7 @@ La taglia della zona segue lo zoom. Sotto L6 le regole usano i dintorni (la case
 
 Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `vX.Y`.
 
+- **v0.13.1** (18 dic 2026): la sagoma sotto il mouse mostra solo la forma reale della casella, tratteggiata (via l'esagono di riferimento).
 - **v0.13** (18 dic 2026): verbo unico «Ricostruisci»; Shift + rotella = livello, Ctrl + rotella = zoom a scatti; caselle mai sotto i 3 px (niente blocchi sui livelli bassi), dettaglio fine a pezzi con avanzamento; griglia a Y; strade e sentieri bianchi senza bordo; seppia monocromatica per tutta la carta; un link con la zona ricostruisce la mappa; scheda della casella sempre con gli stessi campi; visualizzazioni «Coperture» e «Quota».
 - **v0.12** (17 dic 2026): una casella sola al livello della zona; zona minima L4; scala dei livelli con i quattro livelli generati; pannello con sezioni.
 - Fino a v0.11: vedi la storia dei commit.

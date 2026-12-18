@@ -347,12 +347,9 @@
     if (L > 1) for (const [q, r] of H.children(0, 0)) { const cs = H.corners(L - 1, q, r); for (let e = 0; e < 6; e++) { const [dq, dr] = H.EDGE_NB[e], [pq, pr] = H.parent(q + dq, r + dr); if (pq || pr) segs.push([cs[e], cs[(e + 1) % 6]]); } }
     H.setOrigin(o[0], o[1]); return { L, hex, segs }; }
   function drawTpl(x) { const T = st.tpl; x.save(); x.lineJoin = "round";
-    // pieno: l'area vera (contorno dei 25 figli; a L1 l'esagono stesso). Tratteggiato: l'esagono di riferimento
-    const solid = path => { path(); x.setLineDash([]); x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.lineWidth = 1.6; x.strokeStyle = "#111"; x.stroke(); };
-    const hexPath = () => { x.beginPath(); T.hex.forEach((c, i) => { const p = P(c); i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y); }); x.closePath(); };
-    if (T.segs.length) { solid(() => { x.beginPath(); for (const [a, b] of T.segs) { const pa = P(a), pb = P(b); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); } });
-      hexPath(); x.lineWidth = 2.6; x.strokeStyle = "rgba(255,255,255,.55)"; x.stroke(); x.setLineDash([5, 4]); x.lineWidth = 1.2; x.strokeStyle = "#111"; x.stroke(); x.setLineDash([]); }
-    else solid(hexPath);
+    // solo la forma reale (il contorno frastagliato dei 25 figli; a L1 l'esagono stesso), tratteggiata con alone chiaro: l'esagono di riferimento confondeva
+    x.beginPath(); if (T.segs.length) for (const [a, b] of T.segs) { const pa = P(a), pb = P(b); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); } else { T.hex.forEach((c, i) => { const p = P(c); i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y); }); x.closePath(); }
+    x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.7)"; x.stroke(); x.setLineDash([6, 4]); x.lineWidth = 1.6; x.strokeStyle = "#111"; x.stroke();
     x.restore(); }
   let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; redraw(); }); };
   const updTpl = () => { st.tpl = !st.gridOn && st.mouse && st.mode != "select" ? tplAt(st.mouse.lat, st.mouse.lng) : null; };
@@ -994,7 +991,7 @@
   };
 
   // stato iniziale
-  const VERSION = "0.13"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
+  const VERSION = "0.13.1"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
   // link diretto: #centro=lat,lng&zona=L7:q:r
   { const h = location.hash, c = h.match(/centro=(-?[\d.]+),(-?[\d.]+)/), m = h.match(/zona=L(\d+):(-?\d+):(-?\d+)/);
     if (c) { H.setOrigin(+c[1], +c[2]); $("coord").value = `${c[1]}, ${c[2]}`; }
