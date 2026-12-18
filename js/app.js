@@ -82,7 +82,8 @@
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(l =>
     `<button class="lv" data-l="${l.L}" style="--k:${l.L}" title="L${l.L}: ${l.example}\nArea ${l.area}, lato a lato ${distTxt(l.dist)}">${l.L}</button>`).join("");
   function distTxt(m) { return m < 1000 ? fmt(m, m < 10 ? 1 : 0) + " m" : fmt(m / 1000, m < 1e4 ? 1 : 0) + " km"; }
-  [...$("levels").children].forEach(b => b.onclick = () => { st.lockLevel = +b.dataset.l; levelChanged(); });
+  // scala dei livelli: come Shift + rotella, sceglie il livello e inquadra la casella al centro dello schermo ("A" torna al livello dello zoom)
+  [...$("levels").children].forEach(b => b.onclick = () => { const l = +b.dataset.l; st.lockLevel = l; if (!l) { levelChanged(); return; } const c = map.getCenter(); fitCell(l, c.lat, c.lng); });
   $("gridtoggle").onclick = () => { st.gridOn = !st.gridOn; $("gridtoggle").classList.toggle("off", !st.gridOn); st.tpl = null; redraw(); };
   $("gridtoggle").classList.toggle("off", !st.gridOn);
   $("how").onclick = () => $("howto").showModal(); $("howclose").onclick = () => $("howto").close();
@@ -257,23 +258,25 @@
       const k = h.cov; if (k == 0 && st.show.towns && !detail) continue; const f = GLYPH[k]; if (f) f(x, p.x, p.y, s); }
   }
   // ---- pendenza tra caselle vicine (ipotesi): salto di quota media / distanza tra i centri.
-  // Soglie dal testo HexMaps (SlopeStep): accidentato dal 20% (Tobler: a piedi gia' ~2,5 km/h, marcia Lenta), tratteggio arancio;
-  // da scalare dal 40% (servono mani o un sentiero), tratto rosso continuo.
+  // Soglie dal testo HexMaps (SlopeStep): Intralcio dal 20% (Tobler: a piedi gia' ~2,5 km/h, marcia Lenta), Ostacolo dal 40% (servono mani o un sentiero).
+  // Un colore solo, due forme: Intralcio = tratteggio sottile senza denti, Ostacolo = linea piena con denti.
   // I denti stanno dalla parte alta e puntano verso il basso, come le scarpate delle carte. A livelli grandi la media appiattisce: e' coerente con la scala.
-  const SLOPE = [[0.40, "#c62828", []], [0.20, "#e8811f", [5, 3]]];
+  const SLOPE_COL = "#9b2d1f", SLOPE = [[0.40, SLOPE_COL, []], [0.20, SLOPE_COL, [3, 3]]];
   function slopeClass(a, b, d) { const s = Math.abs(a - b) / d; for (let k = 0; k < SLOPE.length; k++) if (s >= SLOPE[k][0]) return k; return -1; }
   function drawSlopes(x, lvd, L, M, px) {
     if (px < 10) return; const d = H.lv(L).dist, segs = [[], []];
-    for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue;
+    // niente pendenze con l'acqua (mare e laghi non hanno una quota di terra) ne' con caselle parziali al bordo della zona (media falsata)
+    const ns = lvd.hexes.map(h => h.n || 0).sort((a, b) => a - b), full = ns[Math.floor(ns.length * 0.75)] || 0, wet = h => { const t = h.n || 1; return (h.cnt[7] + h.cnt[9]) / t >= 0.3; };
+    for (const h of lvd.hexes) { const g = geo(L, h.q, h.r); if (!onScreen(g, M) || wet(h) || h.n < 0.6 * full) continue;
       for (let k = 0; k < 6; k++) { const [dq, dr] = H.EDGE_NB[k], j = lvd.idx.get(H.key(h.q + dq, h.r + dr)); if (j === undefined) continue; const o = lvd.hexes[j];
-        if (o.elev >= h.elev) continue; const c = slopeClass(h.elev, o.elev, d); if (c < 0) continue; segs[c].push([g, k, o]); } } // un lato una volta: dalla casella alta
+        if (o.elev >= h.elev || wet(o) || o.n < 0.6 * full) continue; const c = slopeClass(h.elev, o.elev, d); if (c < 0) continue; segs[c].push([g, k, o]); } } // un lato una volta: dalla casella alta
     x.save(); x.lineCap = "butt";
     for (let c = 1; c >= 0; c--) { if (!segs[c].length) continue; const [, col, dash] = SLOPE[c];
-      x.strokeStyle = col; x.fillStyle = col; x.lineWidth = c == 0 ? 2 : 1.6; x.setLineDash(dash); x.beginPath(); const teeth = [];
+      x.strokeStyle = col; x.fillStyle = col; x.lineWidth = c == 0 ? 2.2 : 1.4; x.setLineDash(dash); x.beginPath(); const teeth = [];
       for (const [g, k, o] of segs[c]) { const a = P(g.v[k]), b = P(g.v[(k + 1) % 6]), pc = PC(geo(L, o.q, o.r)); const ax = a.x + (b.x - a.x) * .1, ay = a.y + (b.y - a.y) * .1, bx = a.x + (b.x - a.x) * .9, by = a.y + (b.y - a.y) * .9;
         x.moveTo(ax, ay); x.lineTo(bx, by); const len = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.floor(len / (c == 0 ? 7 : 11))), mx = (ax + bx) / 2, my = (ay + by) / 2;
         let nx = pc.x - mx, ny = pc.y - my; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; const ux = (bx - ax) / len, uy = (by - ay) / len, t = c == 0 ? 4.5 : 3.5;
-        for (let i = 0; i < n; i++) { const f = (i + .5) / n, cx = ax + (bx - ax) * f, cy = ay + (by - ay) * f; teeth.push([cx - ux * t * .55, cy - uy * t * .55, cx + ux * t * .55, cy + uy * t * .55, cx + nx * t, cy + ny * t]); } }
+        if (c == 0) for (let i = 0; i < n; i++) { const f = (i + .5) / n, cx = ax + (bx - ax) * f, cy = ay + (by - ay) * f; teeth.push([cx - ux * t * .55, cy - uy * t * .55, cx + ux * t * .55, cy + uy * t * .55, cx + nx * t, cy + ny * t]); } }
       x.stroke(); x.setLineDash([]); x.beginPath(); for (const [a1, a2, b1, b2, c1, c2] of teeth) { x.moveTo(a1, a2); x.lineTo(b1, b2); x.lineTo(c1, c2); x.closePath(); } x.fill(); }
     x.restore();
   }
@@ -304,19 +307,13 @@
     if (st.show.slope && st.view == "cov") drawSlopes(x, lvd, L, M, px);
     // con caselle piccolissime sullo schermo le linee si assottigliano e restano solo i fiumi che si vedrebbero a quella scala
     const LW = Math.max(1, Math.min(2.2, px * 0.45)); let Lvis = 1; while (Lvis < 10 && H.lv(Lvis).dist / mpp() < 10) Lvis++;
-    // due sole classi sulla mappa: strada (continua) e sentiero (tratteggiato). Alle scale grandi restano solo le strade piu' importanti.
-    if (st.show.roads) for (const cl of [1, 2]) {
-      if (cl == 1 && (!st.show.paths || L >= 6)) continue;
-      // un colore solo, niente bordo: strada bianca continua, sentiero bianco tratteggiato
-      x.strokeStyle = "#ffffff"; x.lineWidth = cl == 2 ? LW : Math.max(1, LW * 0.8); x.setLineDash(cl == 1 ? [4, 4] : []);
-      x.beginPath(); for (const [a, b, c] of lvd.roads) { if (cl == 1 ? c != 1 : (c < 2 || (c == 2 && L >= 7))) continue; const pa = PC(geo(L, lvd.hexes[a].q, lvd.hexes[a].r)), pb = PC(geo(L, lvd.hexes[b].q, lvd.hexes[b].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
-      x.stroke(); x.setLineDash([]);
-    }
+    // prima i fiumi, poi le strade sopra (niente ponti come segno: dove una strada passa un fiume si vedono le due linee incrociate)
+    const rivE = new Set(), ekey = (a, b) => a < b ? a + "," + b : b + "," + a;
     // fiumi: stesso azzurro e stesso spessore; i non navigabili tratteggiati. Mai nel mare.
     if (st.show.rivers) {
       const thr = 25 * Math.pow(6, Math.max(L, Lvis) - 5); x.lineCap = "round"; x.strokeStyle = "#3d8fd6"; x.lineWidth = LW;
       for (const nav of [0, 1]) { x.setLineDash(nav ? [] : [5, 3]); x.beginPath();
-        for (const h of lvd.hexes) { if (h.riv < thr || !h.down || h.cov == 9 || !!h.nav != !!nav) continue; const pa = PC(geo(L, h.q, h.r)), pb = h.down.ll ? P(h.down.ll) : PC(geo(L, lvd.hexes[h.down.i].q, lvd.hexes[h.down.i].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); }
+        for (const h of lvd.hexes) { if (h.riv < thr || !h.down || h.cov == 9 || !!h.nav != !!nav) continue; const pa = PC(geo(L, h.q, h.r)), pb = h.down.ll ? P(h.down.ll) : PC(geo(L, lvd.hexes[h.down.i].q, lvd.hexes[h.down.i].r)); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); if (!h.down.ll) rivE.add(ekey(lvd.idx.get(H.key(h.q, h.r)), h.down.i)); }
         x.stroke(); }
       x.setLineDash([]); x.lineCap = "butt";
       // verso della corrente: un ">" vicino a ogni lato da cui l'acqua esce (uno per corso d'acqua), mai nel mare
@@ -327,9 +324,17 @@
             x.beginPath(); x.moveTo(cx - z * Math.cos(ang - 0.7), cy - z * Math.sin(ang - 0.7)); x.lineTo(cx, cy); x.lineTo(cx - z * Math.cos(ang + 0.7), cy - z * Math.sin(ang + 0.7));
             x.lineWidth = 1.6; x.strokeStyle = "#1f5fae"; x.stroke(); } } }
     }
-    // ponti sulle strade
-    if (st.show.roads && px > 12) { for (const h of lvd.hexes) { if (!h.bridge || h.road < 2) continue; const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const p = P(g.c), w = Math.max(5, Math.min(10, px * 0.18));
-      x.fillStyle = "#1c1c1c"; x.strokeStyle = "#fff"; x.lineWidth = 1.2; x.beginPath(); x.rect(p.x - w, p.y - w * 0.35, 2 * w, w * 0.7); x.fill(); x.stroke(); } }
+    // due sole classi sulla mappa: strada (continua) e sentiero (tratteggiato). Alle scale grandi restano solo le strade piu' importanti.
+    if (st.show.roads) for (const cl of [1, 2]) {
+      if (cl == 1 && (!st.show.paths || L >= 6)) continue;
+      // un colore solo, niente bordo: strada bianca continua, sentiero bianco tratteggiato
+      x.strokeStyle = "#ffffff"; x.lineWidth = cl == 2 ? LW : Math.max(1, LW * 0.8); x.setLineDash(cl == 1 ? [4, 4] : []);
+      x.beginPath(); for (const [a, b, c] of lvd.roads) { if (cl == 1 ? c != 1 : (c < 2 || (c == 2 && L >= 7))) continue; const pa = PC(geo(L, lvd.hexes[a].q, lvd.hexes[a].r)), pb = PC(geo(L, lvd.hexes[b].q, lvd.hexes[b].r));
+        // strada che segue il fiume sullo stesso tratto: spostata di lato, cosi' si vedono tutte e due
+        let ox = 0, oy = 0; if (rivE.has(ekey(a, b))) { const dx = pb.x - pa.x, dy = pb.y - pa.y, l = Math.hypot(dx, dy) || 1, o = LW * 1.5 + 2; ox = -dy / l * o; oy = dx / l * o; }
+        x.moveTo(pa.x + ox, pa.y + oy); x.lineTo(pb.x + ox, pb.y + oy); }
+      x.stroke(); x.setLineDash([]);
+    }
     // abitati
     if (st.show.towns) {
       x.font = "600 12px Inter, system-ui, sans-serif"; x.textBaseline = "middle";
@@ -352,9 +357,9 @@
     x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.7)"; x.stroke(); x.setLineDash([6, 4]); x.lineWidth = 1.6; x.strokeStyle = "#111"; x.stroke();
     x.restore(); }
   let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; redraw(); }); };
-  const updTpl = () => { st.tpl = !st.gridOn && st.mouse && st.mode != "select" ? tplAt(st.mouse.lat, st.mouse.lng) : null; };
+  const updTpl = () => { const at = st.pin || st.mouse; st.tpl = !st.gridOn && at && st.mode != "select" ? tplAt(at.lat, at.lng) : null; };
   map.on("mousemove", e => { st.mouse = e.latlng; if (st.mode != "select") { if (!st.gridOn) { updTpl(); reqRedraw(); } return; } const [q, r] = H.fromLatLng(st.selLevel, e.latlng.lat, e.latlng.lng); if (!st.hover || st.hover.q != q || st.hover.r != r) { st.hover = { L: st.selLevel, q, r }; redraw(); } });
-  map.getContainer().addEventListener("mouseleave", () => { st.mouse = null; if (st.tpl) { st.tpl = null; reqRedraw(); } });
+  map.getContainer().addEventListener("mouseleave", () => { st.mouse = null; if (st.tpl && !st.pin) { st.tpl = null; reqRedraw(); } });
   // Shift + rotella: cambia il livello delle caselle senza muovere la camera (se il livello sarebbe illeggibile, la camera si avvicina)
   // Ctrl + rotella: salto di zoom, ogni scatto porta allo zoom del livello successivo. La rotella da sola: zoom libero
   let lastLv = 0;
@@ -362,8 +367,14 @@
   map.getContainer().addEventListener("wheel", e => { if (!e.ctrlKey && !e.shiftKey) return; e.preventDefault(); e.stopImmediatePropagation(); const now = performance.now(); if (now - lastLv < 160) return; lastLv = now;
     const d = (e.deltaY || e.deltaX) > 0 ? 1 : -1, at = map.mouseEventToLatLng(e);
     if (e.ctrlKey) { const Lt = Math.max(1, Math.min(10, autoLevel() + d)); st.lockLevel = 0; map.setZoomAround(at, Math.min(map.getMaxZoom(), zoomForLevel(Lt, 40))); return; }
-    const Lt = Math.max(1, Math.min(10, curLevel() + d)); st.lockLevel = Lt;
-    if (H.lv(Lt).dist / mpp() < 3) map.setZoomAround(at, Math.min(map.getMaxZoom(), zoomForLevel(Lt, 8))); else levelChanged(); }, { capture: true, passive: false });
+    const Lt = Math.max(1, Math.min(10, curLevel() + d)); st.lockLevel = Lt; fitCell(Lt, at.lat, at.lng); }, { capture: true, passive: false });
+  // inquadra una casella intera: riempie lo schermo al 90% (5% di margine per lato), avvicinandosi o allontanandosi.
+  // Cosi' cambiare livello mostra subito quanto e' grande una casella di quel livello
+  function cellBounds(Lt, lat, lng) { const [q, r] = H.fromLatLng(Lt, lat, lng), la = [], lo = [], Ld = Math.max(1, Lt - 2);
+    for (const [a, b] of (Lt > 1 ? H.descendants(Lt, q, r, Ld) : [[q, r]])) for (const [p1, p2] of H.corners(Lt > 1 ? Ld : Lt, a, b)) { la.push(p1); lo.push(p2); }
+    return L.latLngBounds([Math.min(...la), Math.min(...lo)], [Math.max(...la), Math.max(...lo)]); }
+  function fitCell(Lt, lat, lng) { const s = map.getSize(), b = cellBounds(Lt, lat, lng);
+    map.once("moveend", levelChanged); map.fitBounds(b, { padding: [s.x * 0.05, s.y * 0.05], maxZoom: map.getMaxZoom() }); }
   // doppio clic = clic + «Centra e ricostruisci»
   map.doubleClickZoom.disable();
   map.on("dblclick", e => { if (st.mode == "select") return; map.closePopup(); askRebuild(e.latlng.lat, e.latlng.lng); });
@@ -371,18 +382,19 @@
   function targetLevel(lat, lng) { const R = st.res; if (!R) return zoneLevel();
     const [q0, r0] = H.fromLatLng(R.Lmin, lat, lng), [q, r] = H.ancestor(R.Lmin, q0, r0, R.Lsel), inside = q == R.sel.q && r == R.sel.r;
     return inside ? Math.max(4, R.Lsel - 1) : R.Lsel; }
-  // ogni ricostruzione che butta una mappa pronta chiede conferma (barra in alto, non un dialogo del browser)
   function askRebuild(lat, lng) { const Lz = targetLevel(lat, lng);
-    if (!st.res) { rebuild(lat, lng, Lz); return; }
-    const c = $("confirm"); $("cftext").textContent = `Ricostruire qui una zona L${Lz} (${H.lv(Lz).area})? La mappa attuale verrà scartata.`;
-    c.hidden = false; $("cfok").onclick = () => { c.hidden = true; rebuild(lat, lng, Lz); }; $("cfno").onclick = () => { c.hidden = true; }; $("cfok").focus(); }
+    rebuild(lat, lng, Lz); } // niente conferma (scelta di Michele): la mappa attuale si scarta e si procede
   map.on("click", e => {
     const { lat, lng } = e.latlng;
     if (st.mode == "select") { const [q, r] = H.fromLatLng(st.selLevel, lat, lng); st.sel = { L: st.selLevel, q, r }; setMode(""); selInfo(); redraw();
       updHash(); return; }
     if (st.trip.pts.length) { tripClick(lat, lng); return; }
+    // clic fuori con la scheda aperta: si chiude e basta (click away)
+    if (st.pin || performance.now() - (st.pinClosed || 0) < 250) { map.closePopup(); return; }
     info(lat, lng);
   });
+  // la sagoma si ferma sul punto cliccato finche' la scheda e' aperta: si vede su cosa si sta lavorando
+  map.on("popupclose", () => { st.pin = null; st.pinClosed = performance.now(); updTpl(); reqRedraw(); });
   function setMode(m) { if (m == "select") st.selLevel = zoneLevel(); st.mode = m; st.hover = null; map.getContainer().style.cursor = m ? "crosshair" : "";   redraw(); }
 
   // ---------------------------------------------------------------- griglia di gioco: centro scelto
@@ -392,8 +404,9 @@
     st.sel = select ? { L: st.selLevel, q: 0, r: 0 } : null; selInfo(); gridInfo(); updHash(); redraw();
   }
   function gridInfo() { } // il centro della griglia segue sempre l'ultima ricostruzione: niente controlli manuali
-  function updHash() { const parts = []; if (!H.isWorld()) parts.push("centro=" + H.origin().map(v => v.toFixed(5)).join(",")); if (st.sel) parts.push("zona=" + H.id(st.sel.L, st.sel.q, st.sel.r));
-    history.replaceState(null, "", parts.length ? "#" + parts.join("&") : location.pathname + location.search); }
+  // l'indirizzo non ricorda la zona (ricaricare la pagina riparte pulito); il link a una zona si copia dal clic destro
+  const zoneLink = () => st.sel ? location.origin + location.pathname + location.search + "#centro=" + H.origin().map(v => v.toFixed(5)).join(",") + "&zona=" + H.id(st.sel.L, st.sel.q, st.sel.r) : "";
+  function updHash() { if (location.hash) history.replaceState(null, "", location.pathname + location.search); }
   function parseCoord(t) { const m = String(t).trim().match(/^(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)$/); if (!m) return null; const a = +m[1].replace(",", "."), b = +m[2].replace(",", "."); return Math.abs(a) <= 85 && Math.abs(b) <= 180 ? [a, b] : null; }
   // menu del clic destro
   let ctxLL = null;
@@ -401,11 +414,13 @@
   document.addEventListener("click", e => { if (!$("ctx").contains(e.target)) $("ctx").hidden = true; });
   map.on("movestart", () => { $("ctx").hidden = true; });
   $("ctx").onclick = e => { const a = e.target.closest("[data-a]"); if (!a || !ctxLL) return; $("ctx").hidden = true;
+    if (a.dataset.a == "link") { const t = zoneLink(); if (t && navigator.clipboard) navigator.clipboard.writeText(t); log(t ? "Link alla zona copiato." : "Nessuna zona da copiare."); }
     if (a.dataset.a == "copy") { navigator.clipboard && navigator.clipboard.writeText(`${ctxLL.lat.toFixed(6)}, ${ctxLL.lng.toFixed(6)}`); } };
   function newZone() { st.res = null; st.route = null; $("regen").classList.remove("dirty"); setTimeout(selInfo, 0); if (overlay) { map.removeLayer(overlay); overlay = null; } $("result").hidden = $("resbar").hidden = $("diary").hidden = true; $("routeinfo").textContent = ""; if (st.mode == "route") setMode(""); legend(); redraw(); }
   $("discard").onclick = () => { cancelGen(); newZone(); st.sel = null; st.lockLevel = 0; selInfo(); updHash(); redraw(); log("Mappa scartata."); };
   // ---------------------------------------------------------------- Centra e ricostruisci: la taglia della zona segue lo zoom
   // la zona ha sempre 3 livelli sotto: da L1-L3 si genera la casella L4 centrata sul punto (si naviga nei dintorni)
+  // la zona va da L4 a L9: L10 (circa 10 milioni di km2) e' solo vista, il rilievo a quella scala non dice piu' nulla
   const zoneLevel = () => Math.max(4, Math.min(9, curLevel()));
   function setSelLevel(Lz) { st.selLevel = Lz; fillDetail(); }
   function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; setTimeout(() => map.invalidateSize(), 250); }
@@ -429,7 +444,7 @@
         html = `<b>${H.id(L, h.q, h.r)}</b> · ${H.lv(L).area}<br>` +
           `<span class="muted">Terreno</span> <b>${TER[h.ter][0]}</b>, quota media ${fmt(h.elev)} m, pendenza media ${fmt(h.slope)}%<br><span class="muted">Copertura</span><br>` +
           top.map(([f, k]) => `<i class="sw" style="background:${COV[k][1]}"></i>${COV[k][0]} ${fmt(f * 100)}% <span class="muted">(${USE[k]})</span>`).join("<br>") +
-          `<br><span class="muted">Elementi</span> ` + ([h.road ? ROADN[h.road] : "", h.bridge ? "ponte" : ""].filter(Boolean).join(", ") || "nessuno") +
+          `<br><span class="muted">Elementi</span> ` + (h.road ? ROADN[h.road] : "nessuno") +
           `<br>Marcia: <b>${PACE[h.pace][0]}</b>` +
           `<br>Fiume: ${h.riv >= 10 ? `bacino ${fmt(h.riv)} km²${h.nav ? ", navigabile" : ""}` : "nessuno"}` +
           `<br>Abitanti nei centri: ${h.pop ? `~${fmt(h.pop)}${h.name ? " · " + esc(h.name) : ""}${h.town ? " (città)" : ""}` : "nessun centro (case sparse non contate)"}` +
@@ -443,6 +458,7 @@
       `<button data-trip="${lat},${lng}" data-name="${esc(name || "")}">${st.trip.pts.length ? "Aggiungi all'itinerario" : "Indicazioni da qui"}</button>`;
     if (name) html = `<b>${esc(name)}</b><br>` + html;
     L.popup({ maxWidth: 280 }).setLatLng([lat, lng]).setContent(html).openOn(map);
+    st.pin = { lat, lng }; updTpl(); reqRedraw();
   }
 
   // ---------------------------------------------------------------- parametri d'epoca: tre livelli di input
@@ -477,6 +493,8 @@
 
   // ---------------------------------------------------------------- generazione e passaggio agli esagoni
   $("regen").onclick = () => { cancelGen(); startGen(); };
+  // Vai alla mappa: la camera inquadra tutta la zona ricostruita (utile se ci si e' allontanati e la mappa era piccolissima)
+  $("goto").onclick = () => { const R = st.res; if (!R) return; const c = H.center(R.Lsel, R.sel.q, R.sel.r); st.lockLevel = 0; fitCell(R.Lsel, c[0], c[1]); };
   const markDirty = e => { if (st.res && e.target.closest("#inmode,#m_base,#m_reg,#m_adv,#knobs,#detail,#osm,#arch,#year,#kreset")) $("regen").classList.add("dirty"); };
   $("panel").addEventListener("input", markDirty); $("panel").addEventListener("change", markDirty); $("panel").addEventListener("click", e => { if (e.target.closest("#inmode button,#kreset")) markDirty(e); });
   // ---- generazione: il motore gira in un Web Worker (la pagina resta viva), con avanzamento nel pulsante e Annulla
@@ -500,7 +518,7 @@
   function setProg(p) { const b = $("go"); b.hidden = false; b.classList.add("running"); b.style.setProperty("--p", p + "%"); b.disabled = false; b.textContent = `Ricostruendo… ${Math.round(p)}%  ·  Annulla`; }
   function endProg() { const b = $("go"); b.classList.remove("running"); setTimeout(selInfo, 0); }
   function cancelGen() { const t = st.gen; if (!t) return; t.dead = true; if (t.kill) t.kill(); st.gen = null; endProg(); busy(false); log("Ricostruzione annullata."); }
-  $("go").onclick = () => st.gen ? cancelGen() : startGen();
+  $("go").onclick = () => { if (!st.gen) { startGen(); return; } cancelGen(); st.sel = null; selInfo(); redraw(); }; // Annulla toglie anche la sagoma della zona
   async function startGen() {
     if (!st.sel || st.gen) return; const tok = st.gen = { dead: false }; $("log").textContent = ""; st.route = null; busy(true); setProg(1);
     const chk = () => { if (tok.dead) throw new Error("annullato"); };
@@ -663,8 +681,8 @@
     river: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3d8fd6" stroke-width="2.2" stroke-dasharray="5 3"/></svg>',
     nav: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#3d8fd6" stroke-width="2.2"/></svg>',
     cur: '<svg width="14" height="12"><polyline points="4,2 10,6 4,10" fill="none" stroke="#1f5fae" stroke-width="1.6"/></svg>',
-    acc: '<svg width="22" height="12"><line x1="1" y1="4" x2="21" y2="4" stroke="#e8811f" stroke-width="1.6" stroke-dasharray="5 3"/><path d="M4 4h4l-2 4zM14 4h4l-2 4z" fill="#e8811f"/></svg>',
-    cliff: '<svg width="22" height="12"><line x1="1" y1="4" x2="21" y2="4" stroke="#c62828" stroke-width="2"/><path d="M2 4h5l-2.5 5zM9 4h5l-2.5 5zM16 4h5l-2.5 5z" fill="#c62828"/></svg>',
+    acc: '<svg width="22" height="12"><line x1="1" y1="6" x2="21" y2="6" stroke="#9b2d1f" stroke-width="1.4" stroke-dasharray="3 3"/></svg>',
+    cliff: '<svg width="22" height="12"><line x1="1" y1="4" x2="21" y2="4" stroke="#9b2d1f" stroke-width="2.2"/><path d="M2 4h5l-2.5 5zM9 4h5l-2.5 5zM16 4h5l-2.5 5z" fill="#9b2d1f"/></svg>',
     main: '<svg width="22" height="10"><rect width="22" height="10" rx="2" fill="#b9ad8f"/><line x1="1" y1="5" x2="21" y2="5" stroke="#fff" stroke-width="2.2"/></svg>',
     road: '<svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="#d9c39a" stroke-width="2.2"/></svg>',
     path: '<svg width="22" height="10"><rect width="22" height="10" rx="2" fill="#b9ad8f"/><line x1="1" y1="5" x2="21" y2="5" stroke="#fff" stroke-width="1.8" stroke-dasharray="4 4"/></svg>',
@@ -689,8 +707,13 @@
       else if (st.view == "ter") { title = "Il colore dice la pendenza media"; base = TER.map((t, i) => sw(t[1], `${t[0]}${i < 3 ? " &lt; " + t[2] + "%" : ""}`)); }
       else if (st.style == "B") { title = "Il colore dice la quota, pallino o icona la copertura"; base = [0, 250, 500, 800, 1200, 1800].map(e => sw(rgb(hypso(e)), e ? fmt(e) + " m" : "0 m")).concat([sw(HATCH_CSS + "," + rgb(hypso(100)), "Acqua")]).concat([0, 1, 2, 3, 4, 5, 6, 8, 10, 11].map(k => `<span>${st.iconMode == "dot" ? `<i style="background:${COV[k][1]};border-radius:50%" title="pallino quando le caselle sono piccole"></i>` : ""}<img src="${glyphURL(k)}" width="14" height="14" alt=""> ${COV[k][0]}</span>`)); }
       else { title = "Il colore dice la copertura"; const present = new Set(); for (const h of st.res.lv[resLevel()].hexes) present.add(h.cov); if (present.has(9)) present.add(7); present.delete(9); base = COV.map((c, i) => present.has(i) ? sw(c[1], c[0]) : "").filter(Boolean); }
-      const el = [ic("nav", "Fiume navigabile"), ic("river", "Fiume minore"), ic("cur", "Corrente")].concat(st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("main", "Strada")]).concat(st.show.slope ? [ic("acc", "Accidentato"), ic("cliff", "Da scalare")] : []).concat([ic("bridge", "Ponte"), ic("town", "Città"), ic("vil", "Abitato")]);
-      html = `<div class="lg"><b>${title}</b>${base.join("")}</div><div class="lg"><b>Elementi</b>${el.join("")}</div>`;
+      // elementi per categoria, con un titoletto: Acque, Vie, Pendenza, Insediamenti (nessun nome ripetuto tra titolo e voce)
+      const grp = (t, items) => items.length ? `<span class="lgc"><em>${t}</em>${items.join("")}</span>` : "";
+      const el = [st.show.rivers ? grp("Acque", [ic("nav", "Fiume"), ic("river", "Torrente"), ic("cur", "Corrente")]) : "",
+        st.show.roads ? grp("Vie", (st.show.paths ? [ic("path", "Sentiero")] : []).concat([ic("main", "Strada")])) : "",
+        st.show.slope && st.view == "cov" ? grp("Pendenza", [ic("acc", "Intralcio"), ic("cliff", "Ostacolo")]) : "",
+        st.show.towns ? grp("Insediamenti", [ic("town", "Città"), ic("vil", "Villaggio")]) : ""].filter(Boolean);
+      html = `<div class="lg"><b>${title}</b>${base.join("")}</div>${el.length ? `<div class="lg"><b>Elementi</b>${el.join("")}</div>` : ""}`;
     }
     $("legend").hidden = false; if ($("legend").dataset.h !== html) { $("legend").innerHTML = html; $("legend").dataset.h = html; }
   }
@@ -700,7 +723,8 @@
     const pix = R.lv[R.Lmin].pix, inside = n => pix[n.r * S.W + n.c] >= 0, nodes = S.nodes.filter(inside), t = nodes.filter(n => n.cls == "town"), des = S.deserted.filter(inside);
     $("info").textContent = `${H.lv(R.Lsel).area}, circa ${R.T.d * km2 >= 1 ? fmt(R.T.d * km2) : "meno di 1"} abitanti, terra aperta obiettivo ${fmt(S.qa * 100)}%. Nella zona: ${t.length} città${t.some(n => n.name) ? " (" + t.filter(n => n.name).slice(0, 8).map(n => n.name).join(", ") + (t.filter(n => n.name).length > 8 ? "…" : "") + ")" : ""}, ${nodes.length - t.length} villaggi e frazioni${des.length ? `, ${des.length} abbandonati` : ""}. Strade: ${S.roadStats.roads} collegamenti su ${S.roadStats.edges}, ${S.roadStats.giri} giri del ciclo. Esagoni da L${R.Lmin} a L${R.Lsel}.`;
   }
-  $("pal").onchange = e => { if (!st.sepia) HYPSO = HYPSO_SETS[e.target.value]; $("legend").dataset.h = ""; redraw(); };
+  // tavolozza: Naturale, Classica, Seppia. La seppia vale per tutta la carta (sfondo, caselle, linee): stile di stampa
+  $("pal").onchange = e => { const v = e.target.value; st.sepia = v == "seppia"; HYPSO = HYPSO_SETS[v]; document.body.classList.toggle("mono", st.sepia); $("legend").dataset.h = ""; redraw(); };
   $("yarm").oninput = e => { st.yArm = +e.target.value; if (!st.gridOn) { st.gridOn = true; $("gridtoggle").classList.remove("off"); } redraw(); };
   $("legend").onclick = () => $("legend").classList.toggle("open"); // sul telefono la legenda si apre e si chiude
   $("opacity").oninput = e => { st.opacity = +e.target.value; if (overlay) overlay.setOpacity(st.opacity); redraw(); };
@@ -708,14 +732,12 @@
   // viste tecniche Pendenza e Marcia. Internamente: style A/B e view restano quelli del disegno
   const COLORS = { elev: ["B", "cov"], cov: ["A", "cov"], slope: ["A", "ter"], pace: ["A", "pace"] };
   function setColor(k) { st.color = k; [st.style, st.view] = COLORS[k];
-    document.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("on", b.dataset.c == k)); $("pal").hidden = k != "elev"; $("legend").dataset.h = ""; legend(); redraw(); }
+    document.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("on", b.dataset.c == k)); $("legend").dataset.h = ""; legend(); redraw(); }
   document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => setColor(b.dataset.c));
   // linee e segni: chip accesi o spenti
   [...$("lines").children].forEach(b => { b.classList.toggle("on", !!st.show[b.dataset.k]); b.onclick = () => { const k = b.dataset.k; st.show[k] = !st.show[k]; b.classList.toggle("on", st.show[k]);
     if (st.res) { delete st.res.rasters[6]; if (k == "paths") delete st.res.rasters[5]; if (st.step == 5 || st.step == 6) setStep(st.step); } $("legend").dataset.h = ""; redraw(); }; });
-  // carta seppia: stile di stampa per tutta la carta, vale per ogni vista
-  $("sepia").onclick = () => { st.sepia = !st.sepia; document.body.classList.toggle("mono", st.sepia); $("sepia").classList.toggle("on", st.sepia); $("sepia").setAttribute("aria-pressed", st.sepia);
-    HYPSO = HYPSO_SETS[st.sepia ? "seppia" : $("pal").value]; $("legend").dataset.h = ""; redraw(); };
+
 
   // ---------------------------------------------------------------- passaggio "Mappa": resa cartografica (stile carta, non pixel)
   const MPAL = ["#e2cfc8", "#f4efd3", "#e3d6ea", "#d6ebb5", "#e8dcbd", "#b3d19c", "#c3dfd5", "#aad3df", "#e9e4dc", "#aad3df", "#f3f8fa", "#f1e6c2"].map(hx);
@@ -1003,7 +1025,7 @@
   };
 
   // stato iniziale
-  const VERSION = "0.14"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
+  const VERSION = "0.15"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
   // link diretto: #centro=lat,lng&zona=L7:q:r
   { const h = location.hash, c = h.match(/centro=(-?[\d.]+),(-?[\d.]+)/), m = h.match(/zona=L(\d+):(-?\d+):(-?\d+)/);
     if (c) H.setOrigin(+c[1], +c[2]);
@@ -1012,6 +1034,6 @@
   gridInfo(); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹";
   hexLayer = new HexCanvas().addTo(map);
   setColor("elev"); selInfo(); legend(); redraw();
-  if (st.sel) setTimeout(startGen, 300); // un link con la zona ricostruisce la mappa (stesso link, stessa mappa); niente contorni orfani
+  if (st.sel) { setTimeout(startGen, 300); updHash(); } // un link con la zona la ricostruisce una volta; poi l'indirizzo torna pulito
   window.__hexmaps = { st, map, setStep, redraw, H, svgText, computeDetail, autoDetail, trip, mapRender, rebuild };
 })();
