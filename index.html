@@ -121,6 +121,20 @@ body.nopanel #paneltab{left:0}
 .pixelated{image-rendering:pixelated}
 .hexcanvas{position:absolute;pointer-events:none}
 [hidden]{display:none!important}
+/* v0.14: domande in chiaro sopra i controlli, viste tecniche compresse, chip per le linee, cursori d'opacita' vicini in alto */
+.q{margin:10px 0 6px;color:var(--mut);font-size:14px}
+.tech{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--mut)}.tech span{margin-right:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:30px;padding:3px 11px;border-radius:999px;font-size:14px;font-weight:500;background:transparent;border:1px solid var(--line);color:var(--mut)}
+.chip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.seg button.on,.tech .chip.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+#pal{margin-top:6px}
+label.op{display:inline-flex;align-items:center;gap:5px;margin:0 4px;font-size:12px;color:var(--mut)}label.op input{width:64px}
+#sepia{font-weight:600;font-size:13px}#sepia.on{background:#8a6a43;color:#f6ecd8;border-color:#8a6a43}
+details.more h3{font:italic 500 16px/1.2 var(--serif);margin:14px 0 6px}
+#confirm{position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:1200;display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 24px));padding:10px 12px;background:var(--pan);color:var(--ink);border:1px solid var(--acc);border-radius:10px;box-shadow:var(--shadow);font-size:14px}
+@media (max-width:800px){label.op span{display:none}label.op{margin:0 2px}label.op input{width:46px}#how{font-size:0;padding:8px 11px}#how::before{content:"?";font-size:15px}#sepia{padding:6px 7px;font-size:12px}#basemap{max-width:110px}}
+#confirm span{flex:1}#confirm .primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 #ver{font:500 13px/1 var(--sans,inherit);color:var(--mut);font-style:normal;vertical-align:middle;margin-left:4px}
 #go:disabled{opacity:1;border-style:dashed;border-color:var(--line);color:var(--mut);font-weight:500;font-size:14px;cursor:default}
 /* seppia monocromatica: tutta la carta (sfondo, caselle, linee) in toni d'inchiostro caldo, niente blu; buona anche per la stampa */
@@ -154,7 +168,7 @@ body.mono #map{background:#efe4cc!important}
       <div id="tripbox" hidden><div class="trow"><b>Itinerario</b><button id="tclose" title="Chiudi l'itinerario">✕</button></div><div id="tpts"></div>
         <div class="tp tadd"><b style="background:#888">+</b><input id="tadd" type="text" placeholder="Aggiungi una tappa: cerca, scrivi lat, lng o clicca sulla mappa" autocomplete="off" spellcheck="false"></div><div id="tres" hidden></div>
         <div id="routeinfo" class="small"></div><div class="small muted">Marcia (ipotesi): Normale 5 km/h, Lenta 2,5 km/h (bosco, palude, pendenza oltre 20%); Ostacolo su acqua e roccia. Fuori dalla mappa storica: linea a passo Normale.</div></div></div></div>
-  <div class="box"><select id="basemap" title="Sfondo"></select><input id="bgop" type="range" min="0" max="1" step="0.05" value="1" title="Opacità dello sfondo: a zero resta il fondo bianco o nero del tema" style="width:84px;margin:0 6px"><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button><button id="how" title="Come funziona">? Come funziona</button></div>
+  <div class="box"><select id="basemap" title="Sfondo"></select><label class="op" title="Opacità dello sfondo: a zero resta il fondo bianco o nero del tema"><span>Sfondo</span><input id="bgop" type="range" min="0" max="1" step="0.05" value="1"></label><label class="op" title="Opacità della mappa ricostruita"><span>Mappa</span><input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85"></label><button class="icon" id="gridtoggle" title="Mostra o nascondi la griglia">⬡</button><button class="icon" id="theme" title="Tema chiaro o scuro">☾</button><button class="icon" id="sepia" aria-pressed="false" title="Carta seppia: tutta la carta in toni d'inchiostro caldo, senza blu (anche per la stampa)">Seppia</button><button id="how" title="Come funziona">? Come funziona</button></div>
 </div>
 
 <aside id="panel">
@@ -163,7 +177,6 @@ body.mono #map{background:#efe4cc!important}
   <div id="selinfo"></div>
   <button id="go" disabled>Doppio clic sulla mappa per scegliere la zona</button>
   <div id="resbar" hidden>
-    <label for="opacity"><span class="row"><span>Opacità della mappa</span></span></label><input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85">
     <div class="g2"><button id="regen" title="Rifà la mappa della stessa zona con le opzioni attuali">Ricostruisci di nuovo</button><button id="discard" title="Toglie la mappa e il contorno della zona">Scarta la mappa</button></div>
   </div>
 
@@ -189,41 +202,38 @@ body.mono #map{background:#efe4cc!important}
   </div>
 
   <div id="result" hidden>
-    <h2>Passi della ricostruzione</h2>
-    <div id="steps"></div>
-    <p id="cap"></p>
     <div id="viewopts">
       <h2>Visualizzazione</h2>
-      <div class="seg" id="style" title="Cosa dice il colore delle caselle"><button data-s="A" class="on" title="Il colore dice la copertura (bosco, campo...)">Coperture</button><button data-s="B" title="Il colore dice la quota; pallini e icone dicono la copertura">Quota</button></div>
-      <select id="pal" title="Colori della quota (stile B)"><option value="attuale">Quota: verde e ocra</option><option value="classica">Quota: classica (azzurro, verde, marrone)</option><option value="seppia">Seppia monocromatica (anche per la stampa)</option></select>
-      <select id="viewsel"><option value="cov">Copertura</option><option value="ter">Terreno</option><option value="pace">Marcia</option><option value="elev">Quota</option></select>
-      <div class="g2" style="margin-top:6px">
-        <label class="chk"><input type="checkbox" id="sh_rivers" checked> Fiumi</label>
-        <label class="chk"><input type="checkbox" id="sh_roads" checked> Strade</label>
-        <label class="chk"><input type="checkbox" id="sh_paths"> Sentieri</label>
-        <label class="chk"><input type="checkbox" id="sh_towns" checked> Abitati</label>
-        <label class="chk"><input type="checkbox" id="sh_slope" checked> Pendenze</label>
-      </div>
+      <p class="q">Cosa dice il colore delle caselle?</p>
+      <div class="seg"><button data-c="elev" title="Colore = quota; pallino o icona = copertura">Quota</button><button data-c="cov" title="Colore = copertura (bosco, campo...)">Coperture</button></div>
+      <select id="pal" title="Colori della quota"><option value="attuale">Tavolozza naturale (verde e ocra)</option><option value="classica">Tavolozza classica (azzurro, verde, marrone)</option></select>
+      <div class="tech"><span>Viste tecniche</span><button class="chip" data-c="slope" title="Colore = pendenza media (Piano, Colle, Monte, Dirupo)">Pendenza</button><button class="chip" data-c="pace" title="Colore = velocità di marcia a piedi">Marcia</button></div>
+      <p class="q">Linee e segni</p>
+      <div class="chips" id="lines"><button class="chip" data-k="rivers">Fiumi</button><button class="chip" data-k="paths">Sentieri</button><button class="chip" data-k="roads">Strade</button><button class="chip" data-k="slope">Pendenze</button><button class="chip" data-k="towns">Abitati e nomi</button><button class="chip" data-k="hedges" title="Nel dettaglio fine sotto L4, da OpenStreetMap">Siepi e mura</button></div>
     </div>
-    <div class="bars" id="bars"></div>
-    <p class="note" id="info"></p>
     <div class="g3"><button id="export" title="Tutte le caselle di tutti i livelli, con i loro dati">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
   </div>
 
-  <details class="more"><summary>Altro</summary>
-    <label for="coord">Centro della griglia</label>
-    <div class="row" style="gap:6px"><input id="coord" type="text" placeholder="43.3188, 11.3308" style="flex:1"><button id="center" title="La casella 0:0 di ogni livello avrà il centro qui">Centra</button><button id="world" title="Torna alla griglia mondiale">Mondiale</button></div>
-    <p class="note" id="gridinfo"></p>
-    <button id="pick" style="width:100%">Scegli una casella senza ricentrare</button>
-    <div id="sellv" hidden></div>
+  <details class="more"><summary>Diario della ricostruzione</summary>
+    <div id="diary" hidden>
+      <h3>Passi</h3>
+      <div id="steps"></div>
+      <p id="cap"></p>
+      <h3>Cosa è venuto fuori</h3>
+      <div class="bars" id="bars"></div>
+      <p class="note" id="info"></p>
+      <h3>Registro</h3>
+    </div>
+    <div id="log"></div>
+    <h3>Impostazioni</h3>
     <p class="note" id="detailinfo">Il dettaglio fine (L1-L3) è automatico: zoomando fino a L3 si scaricano le forme di OpenStreetMap della vista.</p>
     <label for="yarm">Griglia: lunghezza dei bracci della Y</label><input id="yarm" type="range" min="0.1" max="0.5" step="0.02" value="0.22">
-    <div id="log"></div>
   </details>
 </aside>
 
 <button id="paneltab" title="Chiudi o apri il pannello">‹</button>
 <div id="legend" hidden></div>
+<div id="confirm" role="alertdialog" aria-labelledby="cftext" hidden><span id="cftext"></span><button id="cfok" class="primary">Ricostruisci</button><button id="cfno">Annulla</button></div>
 <dialog id="howto"><button id="howclose" title="Chiudi">✕</button><div class="doc"><!--DOC--><h1>Come funziona</h1>
 <h2>Che cosa fa, e che cosa non fa</h2>
 <p>HexMaps <strong>non ricostruisce la mappa di un'epoca passata</strong>: non ha archivi storici e non sa com'era davvero un luogo. <strong>Crea una mappa plausibile</strong>: come sarebbe usato il territorio di oggi da una società pre-industriale, con le sue logiche economiche e sociali (quanta gente c'è, dove conviene abitare, quanta terra serve per mangiare, dove conviene fare strade).</p>
@@ -231,10 +241,11 @@ body.mono #map{background:#efe4cc!important}
 <p><strong>Genius loci</strong> è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.</p>
 <p>Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. <strong>Tutte le soglie sono ipotesi</strong> (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.</p>
 <h2>Scegliere la zona</h2>
-<p>La griglia è nascosta (il pulsante ⬡ la mostra: solo le Y agli incroci di tre caselle, lunghezza dei bracci in «Altro»). Passando col mouse, prima di ricostruire, sotto il puntatore compare la casella che il doppio clic ricostruirebbe; a mappa pronta, la casella del livello in vista: tratteggiato, solo il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero e che verrà ricostruita (a L1 l'esagono stesso). Lo sfondo (OpenStreetMap, satellite, rilievo...) ha la sua opacità, accanto al menu: abbassandola sfuma verso il bianco o il nero del tema; a zero resta solo la mappa storica. Rotella: zoom della mappa. Shift + rotella: livello delle caselle, uno alla volta (se da quella distanza le caselle sarebbero illeggibili, la camera si avvicina). Ctrl + rotella: zoom a scatti, ogni scatto porta allo zoom del livello successivo. Le caselle non scendono mai sotto i 3 pixel: da lontano si disegna il primo livello leggibile. Il pulsante ⬡ mostra la griglia intera.</p>
-<p><strong>Doppio clic</strong> su un punto: ricostruisce subito quella casella. È come un clic singolo seguito da «Centra e ricostruisci».</p>
-<p>Clic su una casella: oltre alle informazioni c'è «Centra e ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L4 a L9), più 3 livelli sotto. Se sei più vicino (L1-L3) la zona è la casella L4 centrata sul punto, così hai sempre 3 livelli sotto e puoi muoverti nei dintorni. La sagoma che segue il mouse mostra proprio la casella che verrà generata. Al livello della zona vedi una sola casella, la media di tutta la zona; nella scala a destra i quattro livelli generati sono tinti d'ottone. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Ricostruendo… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.</p>
-<p>In cima al pannello, a mappa pronta: opacità (vale per tutto, anche fiumi e strade), «Ricostruisci di nuovo» (si evidenzia se cambi modalità o parametri: le opzioni non cambiano la mappa finché non rigeneri) e «Scarta la mappa» (toglie anche il contorno della zona).</p>
+<p>La griglia è nascosta (il pulsante ⬡ la mostra: solo le Y agli incroci di tre caselle, lunghezza dei bracci nel Diario, sotto Impostazioni). Passando col mouse, prima di ricostruire, sotto il puntatore compare la casella che il doppio clic ricostruirebbe; a mappa pronta, la casella del livello in vista: tratteggiato, solo il contorno frastagliato dei suoi 25 figli, cioè l'area che la casella rappresenta davvero e che verrà ricostruita (a L1 l'esagono stesso). Lo sfondo (OpenStreetMap, satellite, rilievo...) ha la sua opacità, accanto al menu: abbassandola sfuma verso il bianco o il nero del tema; a zero resta solo la mappa storica. Rotella: zoom della mappa. Shift + rotella: livello delle caselle, uno alla volta (se da quella distanza le caselle sarebbero illeggibili, la camera si avvicina). Ctrl + rotella: zoom a scatti, ogni scatto porta allo zoom del livello successivo. Le caselle non scendono mai sotto i 3 pixel: da lontano si disegna il primo livello leggibile. Il pulsante ⬡ mostra la griglia intera.</p>
+<p><strong>Doppio clic</strong> su un punto: ricostruisce subito quella casella. È come un clic singolo seguito da «Ricostruisci». Con una mappa già pronta chiede conferma, perché la mappa attuale viene scartata: fuori dalla zona crea una zona nuova allo stesso livello, dentro una zona nuova un livello sotto (minimo L4), centrata sul punto.</p>
+<p><strong>Clic sinistro e clic destro</strong> (principio di progetto, deciso da Michele): il clic sinistro tiene il flusso base, per chiunque: scheda della casella, «Ricostruisci» (ricentra la griglia da solo) e «Indicazioni». Il clic destro raccoglie le funzioni tecniche e non immediate: oggi «Copia le coordinate», in futuro ricalcoli, download e ricerche della singola casella. Una funzione nuova va nel destro se serve a chi smanetta, nel sinistro se serve a tutti.</p>
+<p>Clic su una casella: oltre alle informazioni c'è «Ricostruisci». Il punto cliccato diventa il centro della griglia (la casella 0:0 di ogni livello, regolare e centrata lì) e la casella attorno diventa la zona, con la taglia del livello in vista (da L4 a L9), più 3 livelli sotto. Se sei più vicino (L1-L3) la zona è la casella L4 centrata sul punto, così hai sempre 3 livelli sotto e puoi muoverti nei dintorni. La sagoma che segue il mouse mostra proprio la casella che verrà generata. Al livello della zona vedi una sola casella, la media di tutta la zona; nella scala a destra i quattro livelli generati sono tinti d'ottone. Sotto L6 le regole girano comunque sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni; per le zone fino a L5 il dettaglio fine da OSM parte subito su tutta la zona. La generazione parte subito in modalità Base e si apre il pannello. Il calcolo gira in background: il pulsante in cima mostra l'avanzamento («Ricostruendo… 44% · Annulla») e cliccandolo si ferma. A mappa pronta la camera resta dov'era e le caselle passano al livello più fine generato.</p>
+<p>Le due opacità, dello sfondo e della mappa ricostruita (vale per tutto, anche fiumi e strade), stanno vicine nella barra in alto, con il tema e l'interruttore «Seppia». In cima al pannello, a mappa pronta: «Ricostruisci di nuovo» (si evidenzia se cambi modalità o parametri: le opzioni non cambiano la mappa finché non rigeneri) e «Scarta la mappa» (toglie anche il contorno della zona).</p>
 <h2>Input</h2>
 <ul>
 <li><strong>Base</strong>: solo la zona. Anno 1300, archetipo dedotto dall'area.</li>
@@ -480,7 +491,7 @@ body.mono #map{background:#efe4cc!important}
 </table>
 <p>Dove OSM non ha forme resta la classe del motore, interpolata tra le quattro celle vicine: i bordi diventano curve morbide invece di quadrati da 15-60 m, ma non contengono informazione nuova. Per questo L1 (1,7 m) è preciso solo dove OSM ha forme: edifici, campi, boschi e acque sono mappati al metro; altrove L1 ripete la cella del motore. L3 e L2 sono la somma esatta dei loro 25 figli.</p>
 <h2>Viaggio</h2>
-<p>Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luogo e ne apre le informazioni. Da lì (o dal clic su una casella, o dal clic destro) «Indicazioni da qui» apre l'itinerario: una lista di tappe al posto della ricerca. Le tappe si aggiungono cercandole nel campo «Aggiungi una tappa», scrivendo lat, lng o cliccando sulla mappa; si riordinano con le frecce e si tolgono con la croce; la ✕ in alto chiude l'itinerario. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.</p>
+<p>Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luogo e ne apre le informazioni. Da lì (o dal clic su una casella, «Indicazioni da qui» apre l'itinerario: una lista di tappe al posto della ricerca. Le tappe si aggiungono cercandole nel campo «Aggiungi una tappa», scrivendo lat, lng o cliccando sulla mappa; si riordinano con le frecce e si tolgono con la croce; la ✕ in alto chiude l'itinerario. Sulla mappa storica il percorso cerca il tempo minimo tra le caselle (A*), evitando gli ostacoli. Fuori dalla zona generata, o senza mappa, è una linea di caselle a passo Normale (5 km/h). Il riepilogo dà km, ore di marcia e giorni da 8 ore, tappa per tappa.</p>
 <h2>Da dove vengono i dati</h2>
 <table>
 <thead>
@@ -529,6 +540,12 @@ body.mono #map{background:#efe4cc!important}
 <li><strong>Sabbia</strong>: spiaggia = terra entro 150 m dal mare, sotto 6 m e quasi piana; duna = entro 400 m dal mare, sotto 12 m, non coltivata e non umida. Nel dettaglio fine contano spiagge, sabbie e dune di OSM.</li>
 <li><strong>Affidabilità</strong>: il ghiaccio è discreto, la sabbia debole. Le coste si sono mosse molto (dune che camminavano nelle Landes, delta che avanzano, Ravenna era sul mare), e un lago costiero a quota zero viene preso per mare, quindi le sue rive diventano spiaggia.</li>
 <li><strong>Da fare (modi migliori)</strong>: limite delle nevi da dati climatici (temperatura e precipitazioni, per esempio CHELSA o WorldClim con le anomalie della piccola era glaciale) invece della sola latitudine; ghiacciai storici da cartografia (massima estensione del 1850, Randolph Glacier Inventory e ricostruzioni LIA); sabbia da carte geologiche dei depositi (sabbie eoliche e di spiaggia) e da carte storiche della costa; greti larghi dei fiumi alpini (valle piatta con fiume dal bacino grande), oggi non generati; separare i laghi costieri dal mare.</li>
+</ul>
+<h2>Pannello: Visualizzazione e Diario</h2>
+<ul>
+<li><strong>Visualizzazione</strong> fa una domanda sola: cosa dice il colore delle caselle? <em>Quota</em> (colore = quota, pallino o icona = copertura; tavolozza naturale o classica) o <em>Coperture</em> (colore = copertura, niente icone perché ripeterebbero la stessa cosa). Le <em>viste tecniche</em>, <em>Pendenza</em> e <em>Marcia</em>, stanno in una riga compressa. Sotto, le linee e i segni come chip: Fiumi, Sentieri, Strade, Pendenze, Abitati e nomi, Siepi e mura (spente: nel dettaglio fine facevano rumore). La legenda ripete la scelta nel titolo («Il colore dice la quota…»).</li>
+<li><strong>Carta seppia</strong> è un interruttore in alto, non una tavolozza: vale per ogni vista ed è lo stile di stampa.</li>
+<li><strong>Diario della ricostruzione</strong> (dove prima c'era «Altro»): i passi 1-8 della mappa attuale, cosa è venuto fuori (coperture, abitanti, città, strade), il registro del motore e le impostazioni tecniche. Direzione: diventerà il retroscena completo della ricostruzione, con le decisioni prese e le cose notevoli scoperte.</li>
 </ul>
 <h2>Visualizzazioni della mappa a esagoni</h2>
 <ul>
@@ -592,8 +609,6 @@ body.mono #map{background:#efe4cc!important}
 </table><!--/DOC--></div></dialog>
 <div id="ctx" hidden>
   <div class="muted small" id="ctxll"></div>
-  <div class="it" data-a="rebuild">Centra e ricostruisci qui</div>
-  <div class="it" data-a="trip">Indicazioni da qui / aggiungi all'itinerario</div>
   <div class="it" data-a="copy">Copia le coordinate</div>
 </div>
 
