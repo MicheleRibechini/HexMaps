@@ -8,6 +8,8 @@ La risorsa principale è il **rilievo** di oggi: da quote e pendenze vengono fiu
 
 **Genius loci** è la tecnica con cui il sistema tiene conto di alcuni elementi moderni e li fa pesare sulla generazione. Dove oggi c'è un paese, probabilmente un insediamento c'era già; dove ci sono mura, una cattedrale, un castello o un'abbazia, quel luogo contava. Questi elementi non vengono copiati: aumentano il punteggio dei siti vicini.
 
+**Motore semplificato (v0.19).** Per ora si ricostruisce solo con **Base**; Semplice e Avanzato restano visibili ma bloccati (lavori in corso). Spento tutto ciò che non si può dimostrare: genius loci (peso 0), crisi, landa atlantica, ghiaccio e sabbia. Non c'è più la classe Palude: il suolo allagato si genera come acqua. L'umidità del suolo ha quattro classi: arido (il 30% più asciutto della zona, dall'indice TWI), medio, umido (falda vicina, dall'indice HAND), allagato (acqua). La roccia dipende da pendenza e umidità: oltre 40° ovunque, oltre 30° se il suolo è arido. Sopra il limite del bosco (circa 2.100 m nelle Alpi, più basso verso nord) il bosco diventa prato alpino. La versione completa resta nel ramo `motore-completo` (v0.18).
+
 Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. **Tutte le soglie sono ipotesi** (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.
 
 ## Scegliere la zona
@@ -118,7 +120,7 @@ Come un navigatore. La ricerca in alto serve a muoversi: porta la mappa sul luog
 
 Terreno (pendenza media della casella): Piano, Colle, Monte, Dirupo.
 
-### Ghiaccio e Sabbia (ipotesi, da migliorare)
+### Ghiaccio e Sabbia (spenti dalla v0.19; regole del motore completo)
 
 - **Ghiaccio**: sopra il limite delle nevi perenni, che scende con la latitudine (Alpi a 46°N circa 2.900 m oggi, Norvegia a 61°N circa 1.500 m: circa 93 m in meno per grado) e si abbassa di circa 150 m nella piccola era glaciale (1300-1880). Le pareti oltre 45° restano roccia. Nel dettaglio fine conta anche il dato OSM dei ghiacciai, che però è il minimo di oggi.
 - **Sabbia**: spiaggia = terra entro 150 m dal mare, sotto 6 m e quasi piana; duna = entro 400 m dal mare, sotto 12 m, non coltivata e non umida. Nel dettaglio fine contano spiagge, sabbie e dune di OSM.

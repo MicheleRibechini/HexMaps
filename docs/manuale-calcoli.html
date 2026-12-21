@@ -24,7 +24,7 @@ table{border-collapse:collapse;width:100%;margin:5pt 0;font-size:9.5pt;break-ins
 </head>
 <body>
 <h1>HexMaps: manuale operativo della generazione</h1>
-<p class="sub">Versione 0.18, 22 dicembre 2026. Ogni calcolo del motore, nell'ordine in cui avviene, con le formule e i numeri usati dal codice (<code>js/engine.js</code>, <code>js/data.js</code>, <code>js/grid.js</code>, <code>js/app.js</code>), perché si possano rifare a mano.</p>
+<p class="sub">Versione 0.19, 22 dicembre 2026. Ogni calcolo del motore, nell'ordine in cui avviene, con le formule e i numeri usati dal codice (<code>js/engine.js</code>, <code>js/data.js</code>, <code>js/grid.js</code>, <code>js/app.js</code>), perché si possano rifare a mano.</p>
 
 <h2>Come leggere le etichette</h2>
 <table class="legend">
@@ -40,12 +40,12 @@ table{border-collapse:collapse;width:100%;margin:5pt 0;font-size:9.5pt;break-ins
 <li>La zona e i dati: riquadro, risoluzione, rilievo, fiumi in entrata, località OSM</li>
 <li>Parametri d'epoca: archetipi, densità, crisi</li>
 <li>Pendenza ed esposizione</li>
-<li>Acque: riempimento, direzioni di deflusso, bacini, fiumi, mare, laghi, umido e palude</li>
+<li>Acque: riempimento, direzioni di deflusso, bacini, fiumi, mare, laghi, umido e allagato</li>
 <li>Fertilità</li>
 <li>Insediamenti: punteggio di sito, genius loci, villaggi, città, popolazione</li>
 <li>Apertura della terra e fatica</li>
 <li>Strade e ciclo apertura-strade</li>
-<li>Copertura, ghiaccio, sabbia, abitati</li>
+<li>Copertura, roccia, limite del bosco, abitati</li>
 <li>Dalle celle agli esagoni: statistiche per casella, marcia, fiumi, strade</li>
 <li>Disegno: pendenze tra caselle, colori, seppia</li>
 <li>Dettaglio fine L1-L3 da OpenStreetMap</li>
@@ -109,7 +109,7 @@ cm = 156 543,034 · cos(lat) / 2^z    (metri per pixel Web Mercator allo zoom z)
 <p>Ogni archetipo ha una tabella anno → densità (ab/km²) e anno → % in città; tra due anni si interpola in linea retta, fuori tabella si prende l'estremo. I valori sono ordini di grandezza dalla storia demografica europea (crescita fino al 1300, peste del 1348, recupero), da verificare.</p>
 <span class="f">valore(x) = y0 + (y1 − y0)·(x − a)/(b − a)   tra i due anni a ≤ x ≤ b</span>
 <div class="ex">Mediterraneo, anno 1320: tra 1300 (45) e 1348 (48) → 45 + 3·20/48 = 46,25 → 46 ab/km². Quota urbana tra 1300 (20%) e 1500 (18%) → 20 − 2·20/200 = 19,8 → 20%.</div></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Fase di crisi</b>
+<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Fase di crisi (calcolata ma spenta dalla v0.19)</b>
 <p>Picco = densità massima della tabella negli anni ≤ anno scelto. Crisi se densità &lt; 0,92·picco. In crisi: −15% dei villaggi (i peggiori) e la terra aperta al picco ma non più ora diventa landa (capitolo 10).</p></div>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Archetipo dedotto dall'area (modalità Base)</b>
 <p>Media su una cella ogni 3 (solo terra): montano se quota media &gt; 700 m o pendenza media &gt; 25%; mediterraneo se lat &lt; 44,6° e −9,5° &lt; lon &lt; 36°; atlantico se (lon &lt; −1,5° e lat ≥ 42°) o (lat &gt; 51° e lon &lt; −2,5°); Europa centrale se lon ≥ 9° e lat ≥ 46,5°; altrimenti pianura nord-occidentale. Anno 1300.</p></div>
@@ -142,23 +142,26 @@ navigabile se bacino ≥ 3 000 km² e pendenza media &lt; 0,001 (0,1%)</span>
 <p>Celle con quota ≤ 0,3 m collegate al bordo del riquadro (riempimento a 8 vicini). Limite: le coste si sono mosse.</p></div>
 <div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Laghi</b>
 <p>Cella «piatta» se le 8 vicine differiscono meno di 0,05 m. Una regione piatta connessa (stessa quota ± 0,05 m) è lago se ha almeno max(20 celle, 0,3 km²) e al massimo il 10% delle celle di riva sta più di 1,5 m sotto (l'emissario). I rilievi radar rendono piatte le superfici d'acqua: l'idea è nota, le soglie sono ipotesi.</p></div>
-<div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Altezza sul fiume (HAND), umido e palude</b>
+<div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Altezza sul fiume (HAND), umido e allagato</b>
 <span class="f">HAND = quota − quota della prima cella di corso d'acqua che si incontra scendendo
 profondità di conca = f − quota (dopo il riempimento)
 umido   = (HAND &lt; 3 m e pendenza &lt; 2°) oppure (conca &gt; 0,5 m e pendenza &lt; 1,5°)   (3 m: manopola «hand»)
-palude  = (conca &gt; 0,8 m e pendenza &lt; 1°) oppure (HAND &lt; 0,8 m e pendenza &lt; 0,8° e non fiume)</span>
-<p>HAND (Height Above Nearest Drainage) è un indice pubblicato (Rennó et al., 2008; Nobre et al., 2011). Poi apertura morfologica (erosione e dilatazione 3×3) per togliere le macchie isolate; niente umido in mare; la palude solo dentro l'umido. Le soglie sono ipotesi.</p></div>
+allagato = (conca &gt; 0,8 m e pendenza &lt; 1°) oppure (HAND &lt; 0,8 m e pendenza &lt; 0,8° e non fiume)  →  diventa ACQUA (v0.19)</span>
+<p>HAND (Height Above Nearest Drainage) è un indice pubblicato (Rennó et al., 2008; Nobre et al., 2011). Poi apertura morfologica (erosione e dilatazione 3×3) per togliere le macchie isolate; niente umido in mare; l'allagato solo dentro l'umido. Dalla v0.19 non c'è più la classe Palude: l'allagato si genera come acqua, l'umido non aperto resta bosco. HAND è usato proprio per dividere i suoli tra «saturo», «falda bassa» e «drenato» (Nobre et al., 2011); le soglie in metri sono ipotesi.</p></div>
 
 <h2>6. Fertilità</h2>
 <div class="calc"><span class="tag S">SCIENTIFICO</span><b class="t">Indice topografico di umidità (TWI)</b>
 <span class="f">TWI = ln( bacino_in_celle · cm / (tan(pendenza) + 0,001) )</span>
 <p>Indice di Beven e Kirkby (1979). Si calcola il percentile p di ogni cella sul campione di una cella ogni 5.</p></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Campana sull'umidità e idoneità</b>
-<span class="f">umidità = 0,5 se umido, altrimenti 0,7 + 0,3·exp(−((p − 0,7)/0,25)²)
+<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Umidità in quattro classi e idoneità (v0.19)</b>
+<span class="f">classe: allagato (già acqua) · umido = falda vicina (sopra) · arido = TWI sotto il 30° percentile · medio = il resto
+fertilità per classe: arido 0,75 · medio 1 · umido 0,6</span>
+<p>Arido è relativo alla zona: il clima non è tra i dati, quindi «arido» vuol dire «il 30% più asciutto di questa zona» (creste, versanti ripidi con poco bacino). I valori di fertilità sono scelte di progetto.</p>
+<span class="f">
 umidità liscia = gaussiana con σ = max(1, 400/cm) celle   (3 passate di media mobile: approssimazione nota della gaussiana)
 idoneità = exp(−(pendenza°/8)²) · umidità liscia · (1 se terra, 0 se acqua)</span>
-<p>Né troppo secco né troppo bagnato: il picco al 70° percentile e la scala di 8° sono scelte di progetto.</p>
-<div class="ex">Pendenza 4°, p = 0,7, asciutto: exp(−0,25) = 0,779; umidità 1,0 → idoneità 0,78. Pendenza 12°: exp(−2,25) = 0,105.</div></div>
+<p>La scala di 8° è una scelta di progetto.</p>
+<div class="ex">Pendenza 4°, classe media: exp(−0,25) = 0,779; umidità 1,0 → idoneità 0,78. Pendenza 12°: exp(−2,25) = 0,105.</div></div>
 
 <h2>7. Insediamenti</h2>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Punteggio di sito</b>
@@ -169,10 +172,10 @@ difendibile = clamp((quota − quota media locale)/15, 0, 1)
 acqua      = exp(−d_fiume/500)    d_fiume: distanza (m) da un corso d'acqua con bacino ≥ 10 km²
 bonus = (1 + 0,6·exp(−d_confluenza/1000)) · (1 + 0,5·exp(−d_navigabile/800)) · (1 + 0,4·exp(−d_mare/1000))
 sito = (0,4 + 0,6·costruibile)·(0,7 + 0,3·difendibile)·campi·(0,5 + 0,5·acqua)·bonus·(0,6 se umido)
-sito = 0 in acqua e in palude</span>
+sito = 0 in acqua (anche allagato)</span>
 <p>Confluenza: cella con almeno 2 affluenti di bacino ≥ 50 km² e bacino ≥ 100 km². Le distanze sono «a smusso» 3-4 (1 per i lati, 1,414 per le diagonali, in celle × cm). I fattori ricalcano i criteri classici di localizzazione (terra, acqua, difesa, nodi di traffico), ma pesi e forme sono di progetto.</p>
 <div class="ex">Cella piana (costruibile 1), 10 m sopra la media (difendibile 0,667), campi 0,6, fiume a 250 m (acqua 0,607), confluenza a 1 km (bonus 1+0,6·0,368 = 1,221), niente mare né navigabile (bonus ≈ 1): sito = 1·0,9·0,6·0,803·1,221 = 0,530.</div></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Genius loci</b>
+<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Genius loci (SPENTO dalla v0.19: peso 0)</b>
 <span class="f">la località si sposta sulla cella col sito migliore entro 300 m
 punteggio = sito · (1 + peso·(tipo + 0,3·min(4, segni storici)))
 tipo: city 1, town 0,6, village 0,3, hamlet 0,1;  peso = 1 (manopola «gl»)</span>
@@ -187,7 +190,7 @@ n città = il massimo n (fino a 59) per cui l'ultima, Pu/(Hn·n), è ≥ 2 000  
 scelta: candidati per punteggio decrescente; si prende chi dista ≥ 10 km da tutte le città già prese (manopola «town»)</span>
 <p>La regola rango-dimensione (Zipf, Auerbach) è empirica e ben documentata; applicarla a una zona piccola con una soglia minima è un'approssimazione.</p>
 <div class="ex">Zona di 625 km², 45 ab/km², 20%: Pu = 5 625. n = 1: 5 625 ≥ 2 000 sì. n = 2: H2 = 1,5, ultima = 5 625/1,5/2 = 1 875 &lt; 2 000 no → una città da 5 625.</div></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Abitanti dei villaggi e crisi</b>
+<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Abitanti dei villaggi (la crisi è spenta dalla v0.19)</b>
 <span class="f">peso = punteggio (× 0,3 se hamlet);  abitanti = Pr · peso / somma dei pesi
 crisi: si tolgono i villaggi e le frazioni nel 15% col punteggio più basso (restano come «abbandonati»)</span></div>
 
@@ -205,8 +208,8 @@ costo di un passo = d·(costo_i + costo_j)/2,  d = 1 o 1,414</span></div>
 <span class="f">gente vicina = gauss(popolazione, σ 1 500 m) + 0,15·gauss(popolazione, σ 6 000 m)
 de = distanza in celle dal villaggio più vicino;  dc = distanza a costo (Dijkstra) dallo stesso insieme
 potenziale = gente vicina · exp(−max(0, dc − de)·cm / 2 000)    (2 000 m: manopola «fatica»)
-punteggio = exp(−(pendenza°/8)²) · √(potenziale / p99) · (0 palude | 0,9 umido | umidità liscia)
-si aprono le celle di terra col punteggio più alto, fino al numero voluto (mai la palude)</span>
+punteggio = exp(−(pendenza°/8)²) · √(potenziale / p99) · (0,9 umido | umidità liscia)
+si aprono le celle di terra col punteggio più alto, fino al numero voluto (mai l'acqua)</span>
 <p>Il decadimento con la distanza e la fatica viene dalla teoria di von Thünen e dai modelli di costo di cammino (Dijkstra è esatto); i pesi sono di progetto. p99 = 99° percentile del potenziale sulla terra (una cella ogni 7).</p></div>
 
 <h2>9. Strade</h2>
@@ -239,17 +242,13 @@ seminativo: le migliori tra le aperte non umide e non permanenti
 landa: le peggiori tra i prati non umidi
 il resto della terra non aperta è bosco</span>
 <p>Percentuali come ordini di grandezza dei sistemi agrari; viti e ulivi sui versanti al sole è un criterio agronomico noto.</p></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Landa atlantica, crisi, palude, roccia</b>
-<span class="f">atlantico: tra la terra non aperta e non umida, sotto la mediana di umidità e con pendenza &lt; 6° → landa
-crisi: celle non aperte ora ma tra le prime quota(picco)·terra del ranking, non umide → landa
-umido non aperto → palude;  pendenza &gt; 35° e non aperto → roccia;  acqua → acqua</span></div>
-<div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Ghiaccio (limite delle nevi)</b>
-<span class="f">limite = max(200, 2 900 − 93·(|lat| − 46) − 150 se 1300 ≤ anno ≤ 1880)
-ghiaccio se quota &gt; limite e pendenza ≤ 45°</span>
-<div class="ex">Lat 46°, anno 1600: 2 900 − 0 − 150 = 2 750 m. Lat 61°: 2 900 − 1 395 − 150 = 1 355 m.</div>
-<p>Ordini di grandezza di oggi (Alpi ~2 900 m, Norvegia ~1 500 m) e della piccola era glaciale.</p></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Sabbia</b>
-<p>Spiaggia: terra entro 150 m dal mare, sotto 6 m, pendenza &lt; 10°, non abitato. Duna: entro 400 m, sotto 12 m, non aperta, non umida, pendenza &lt; 15°, da landa, bosco o prato. È la regola meno affidabile.</p></div>
+<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Roccia (v0.19)</b>
+<span class="f">roccia se non aperta e (pendenza &gt; 40°  oppure  arido e pendenza &gt; 30°)</span>
+<p>Gli studi di versante trovano che il suolo e la vegetazione spariscono oltre una pendenza critica, più bassa dove è più secco (per esempio ~29° per la roccia affiorante nel bacino del Lhasa; nei versanti semiaridi spagnoli la soglia della copertura vegetale scende sui versanti a sud). I due valori, 40° e 30°, sono approssimazioni dentro quegli intervalli. Dalla v0.19 la landa atlantica e la crisi sono spente.</p></div>
+<div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Limite del bosco (v0.19)</b>
+<span class="f">limite = 2 100 − 90·(|lat| − 46) m;   bosco sopra il limite → prato alpino</span>
+<p>Il limite del bosco segue una temperatura della stagione vegetativa di circa 6,4 °C (Körner e Paulsen, 2004): nelle Alpi è intorno ai 2.000-2.200 m. Il calo con la latitudine è un'approssimazione.</p>
+<div class="ex">Lat 46°: 2 100 m. Lat 50°: 2 100 − 360 = 1 740 m.</div></div>
 <div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Superficie degli abitati</b>
 <span class="f">raggio (m) = 104 · √(abitanti / 600)    →  circa 56,6 m² per abitante (≈ 17 700 ab/km², 177 ab/ha)</span>
 <p>Densità urbana medievale dell'ordine di 100-200 ab/ha. Con celle grandi (cm &gt; 150 m) le frazioni sotto una cella non si disegnano.</p>
@@ -266,8 +265,8 @@ se area(Lmin)/cm² &lt; 4 il livello più fine è la zona stessa</span></div>
 terreno (pendenza media %): Piano &lt; 5, Colle &lt; 15, Monte &lt; 35, Dirupo oltre</span></div>
 <div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Marcia (funzione di Tobler)</b>
 <span class="f">Tobler (1993): v = 6·exp(−3,5·|pendenza + 0,05|) km/h   → circa 5 km/h in piano, ~2,5 km/h al 20% in salita
-Ostacolo: acqua o ghiaccio ≥ 50%; altrimenti Normale se strada; Ostacolo se pendenza ≥ 45% o roccia ≥ 50%;
-Lenta (2,5 km/h) se pendenza ≥ 20% o bosco + palude ≥ 50%; altrimenti Normale (5 km/h)</span>
+Ostacolo: acqua ≥ 50%; altrimenti Normale se strada; Ostacolo se pendenza ≥ 45% o roccia ≥ 50%;
+Lenta (2,5 km/h) se pendenza ≥ 20% o bosco ≥ 50%; altrimenti Normale (5 km/h)</span>
 <p>La funzione di Tobler è pubblicata; il motore la usa solo per fissare due velocità a scaglioni.</p></div>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Fiumi e strade sulle caselle</b>
 <p>Fiume: dal punto col bacino massimo si segue la discesa D8 fino a uscire dalla casella; la linea va dal centro al centro della casella in cui l'acqua entra. Si disegna se bacino ≥ 25·6^(L−5) km² (L3: 0,69; L4: 4,2; L5: 25; L6: 150; L7: 900 km²). Strade: le sequenze di caselle attraversate dai percorsi del motore, centro-centro; la casella prende la classe più alta che la tocca.</p></div>
@@ -285,7 +284,7 @@ tema scuro: ogni componente × 0,8</span>
 
 <h2>13. Dettaglio fine L1-L3</h2>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Forme OSM filtrate dal motore</b>
-<p>Per ogni casella L4: si scaricano le forme OSM, si disegnano su una tela a 0,75 m per pixel in ordine di priorità (aperti, bosco, palude/roccia/ghiaccio/sabbia, abitato, acqua, edifici storici), e ogni casella L1 prende la forma sotto il suo centro. Edifici moderni: abitato solo entro 200 m da un abitato del motore. Case rurali: abitato solo su terra aperta del motore. Campi e prati di oggi: solo dove il motore non dice bosco o palude. Dove non c'è forma: la classe del motore interpolata tra le 4 celle vicine (pesi bilineari). L2-L4 sono somme esatte.</p></div>
+<p>Per ogni casella L4: si scaricano le forme OSM, si disegnano su una tela a 0,75 m per pixel in ordine di priorità (aperti, bosco, zone umide come acqua, roccia, abitato, acqua, edifici storici), e ogni casella L1 prende la forma sotto il suo centro. Edifici moderni: abitato solo entro 200 m da un abitato del motore. Case rurali: abitato solo su terra aperta del motore. Campi e prati di oggi: solo dove il motore non dice bosco o palude. Dove non c'è forma: la classe del motore interpolata tra le 4 celle vicine (pesi bilineari). L2-L4 sono somme esatte.</p></div>
 
 <h2>14. Viaggio</h2>
 <div class="calc"><span class="tag S">SCIENTIFICO</span><b class="t">Percorso a tempo minimo (A*)</b>
@@ -312,8 +311,8 @@ giorni = ore / 8</span>
 <table>
 <tr><th>Scientifico</th><th>Approssimazione</th><th>Scelta creativa</th></tr>
 <tr><td>Proiezione LAEA; geometria esagonale e arrotondamento cubico; decodifica Terrarium e cella Web Mercator; pendenza ed esposizione; riempimento priority flood; D8 e bacini; TWI; somma esatta celle → caselle; Dijkstra e A*</td>
-<td>Zoom del rilievo; fiumi in entrata; pesi OSM; tabelle demografiche; nascita e larghezza dei fiumi; mare; laghi; HAND, umido e palude; villaggi da 180 ab; rango-dimensione; curva d'apertura; decadimento con la fatica; grafo di Gabriel; modello gravitazionale; regimi agrari; ghiaccio; superficie degli abitati; marcia (Tobler); pendenze tra caselle</td>
-<td>Livelli ×25 e annidamento; taglia della zona; crisi al 92%; archetipo dedotto; navigabilità; campana d'umidità; punteggio di sito; genius loci; abitanti dei villaggi; costo di cammino; ciclo apertura-strade; maestre e ponti; landa atlantica; sabbia; livello più fine; classi e terreno; soglie dei fiumi disegnati; colori e seppia; filtro del dettaglio fine</td></tr>
+<td>Zoom del rilievo; fiumi in entrata; pesi OSM; tabelle demografiche; nascita e larghezza dei fiumi; mare; laghi; HAND, umido e allagato; roccia; limite del bosco; villaggi da 180 ab; rango-dimensione; curva d'apertura; decadimento con la fatica; grafo di Gabriel; modello gravitazionale; regimi agrari; ghiaccio; superficie degli abitati; marcia (Tobler); pendenze tra caselle</td>
+<td>Livelli ×25 e annidamento; taglia della zona; crisi al 92% (spenta); archetipo dedotto; navigabilità; classi d'umidità; punteggio di sito; genius loci (spento); abitanti dei villaggi; costo di cammino; ciclo apertura-strade; maestre e ponti; landa atlantica; sabbia; livello più fine; classi e terreno; soglie dei fiumi disegnati; colori e seppia; filtro del dettaglio fine</td></tr>
 </table>
 </body>
 </html>

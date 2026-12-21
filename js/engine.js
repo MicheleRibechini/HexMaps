@@ -1,4 +1,4 @@
-// Motore del generatore di mappe storiche v0.5 (HexMaps). Solo regole (MAPPE-STORICHE-REGOLE), nessuna IA, nessun caso.
+// Motore del generatore di mappe storiche v0.6 (HexMaps), semplificato in v0.19: niente genius loci, crisi, sabbia, ghiaccio, palude (allagato = acqua). Solo regole (MAPPE-STORICHE-REGOLE), nessuna IA, nessun caso.
 // Tutti i numeri marcati "ipotesi" vanno tarati (fase 4).
 // Tutto il motore sta in una funzione: cosi' gira sia nella pagina sia in un Web Worker (calcolo in background, annullabile).
 function HM_ENGINE(){
@@ -42,7 +42,7 @@ function hydroCore(dem,W,H,noSeed){const N=W*H,f=new Float32Array(dem),done=new 
   const order=new Uint32Array(N);for(let i=0;i<N;i++)order[i]=i;order.sort((a,b)=>f[b]-f[a]||a-b);return{f,recv,order}}
 // ---------- il generatore. A: {w,h,cm,dem,crop:[r0,r1,c0,c1],inflow:[[i,km2]],places:[{x,y,cls,name}]}. T: parametri.
 // Manopole (pannello Avanzato). Valori predefiniti = regole come scritte; tutte ipotesi da tarare.
-const KNOBS={gl:1,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1};
+const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1};
 function generate(A,T,log=()=>{}){
   const K=Object.assign({},KNOBS,T.k||{});
   const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,S={A,T},ckm=cm*cm/1e6;
@@ -80,12 +80,17 @@ function generate(A,T,log=()=>{}){
      for(let q=0;q<comp.length;q++){const i=comp[q],r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;
        if(Math.abs(dem[j]-z0)<=0.05){if(!seen[j]){seen[j]=1;comp.push(j)}}else{bd++;if(dem[j]<z0-1.5)lo++}}}
      if(comp.length>=minC&&lo<=0.1*bd)for(const i of comp)openW[i]=1}}
-  for(let i=0;i<N;i++){if(sea[i])openW[i]=1;land[i]=openW[i]?0:1}
-  // ===== fertilita' a campana sull'umidita' del suolo (TWI), lisciata a scala di campo
+  // ALLAGATO = ACQUA (v0.19): la palude persistente (conche e fondovalle quasi al livello del fiume) si genera come acqua, non come classe a se'
+  for(let i=0;i<N;i++){if(sea[i]||core[i])openW[i]=1;land[i]=openW[i]?0:1}
+  // ===== UMIDITA' DEL SUOLO in 4 classi (v0.19). Indici pubblicati: TWI (Beven e Kirkby 1979) per l'umidita' relativa, HAND (Renno' 2008, Nobre 2011)
+  // per la falda vicina alla superficie. 0 arido = TWI sotto il 30° percentile della zona (asciutto RELATIVO: il clima non e' nei dati);
+  // 1 medio = il resto; 2 umido = falda vicina (HAND < 3 m e quasi piano, o conca); 3 allagato = gia' trasformato in acqua sopra
   const twi=new Float32Array(N);for(let i=0;i<N;i++)twi[i]=Math.log(acc[i]*cm/(Math.tan(slope[i]*Math.PI/180)+0.001));
   const ts=[];for(let i=0;i<N;i+=5)ts.push(twi[i]);ts.sort((a,b)=>a-b);
   const pct=v=>{let lo=0,hi=ts.length;while(lo<hi){const m=(lo+hi)>>1;if(ts[m]<v)lo=m+1;else hi=m}return lo/ts.length};
-  let moist=new Float32Array(N);for(let i=0;i<N;i++)moist[i]=wet[i]?0.5:0.7+0.3*Math.exp(-(((pct(twi[i])-0.7)/0.25)**2));
+  const hum=new Uint8Array(N);for(let i=0;i<N;i++)hum[i]=!land[i]?(core[i]?3:1):wet[i]?2:pct(twi[i])<0.3?0:1;
+  // fertilita' per classe (ipotesi): arido 0,75, medio 1, umido 0,6 (suoli pesanti, ristagno); lisciata a scala di campo
+  const HF=[0.75,1,0.6,0];let moist=new Float32Array(N);for(let i=0;i<N;i++)moist[i]=HF[hum[i]];
   moist=gauss(moist,W,H,Math.max(1,400/cm));
   const suit=new Float32Array(N);for(let i=0;i<N;i++)suit[i]=Math.exp(-((slope[i]/8)**2))*moist[i]*land[i];
   // ===== 2. INSEDIAMENTI: punteggio di sito + genius loci
@@ -122,7 +127,7 @@ function generate(A,T,log=()=>{}){
   if(!towns.length)Object.assign(S,{noTowns:true});
   let nodes=cand.map(c=>({x:c.c,y:c.r,r:c.r,c:c.c,cls:c.town?"town":(c.loci=="hamlet"?"hamlet":"village"),pop:c.pop,sc:c.sc,name:c.name,cs:farm[c.i]}));
   let deserted=[];
-  if(T.f=="crisi"){const ham=nodes.filter(n=>n.cls!="town").sort((a,b)=>a.sc-b.sc);const dead=new Set(ham.slice(0,Math.floor(0.15*ham.length)));deserted=[...dead];nodes=nodes.filter(n=>!dead.has(n))}
+  if(false&&T.f=="crisi"){const ham=nodes.filter(n=>n.cls!="town").sort((a,b)=>a.sc-b.sc);const dead=new Set(ham.slice(0,Math.floor(0.15*ham.length)));deserted=[...dead];nodes=nodes.filter(n=>!dead.has(n))}
   // ===== 3-4. APERTURA (a fatica) e STRADE, in ciclo: apri, traccia le strade, riapri con le strade
   const baseCost=new Float32Array(N);for(let i=0;i<N;i++)baseCost[i]=1+((Math.tan(slope[i]*Math.PI/180)*100/8)**2)*0.5+(wet[i]?2:0)+(acc[i]*ckm>=130?6:0)+(land[i]?0:80);
   const popr=new Float32Array(N);for(const n of nodes)popr[n.r*W+n.c]+=n.pop;
@@ -187,23 +192,15 @@ function generate(A,T,log=()=>{}){
   for(const i of topK(score,pm,Math.floor(per*nop)))cls[i]=2;
   const am=new Uint8Array(N);for(let i=0;i<N;i++)am[i]=op[i]&&!wet[i]&&cls[i]!=2?1:0;for(const i of topK(score,am,Math.floor(sem*nop)))cls[i]=1;
   if(lan>0){const lm=new Uint8Array(N);for(let i=0;i<N;i++)lm[i]=op[i]&&cls[i]==3&&!wet[i]?1:0;for(const i of topK(score,lm,Math.floor(lan*nop),true))cls[i]=4}
-  // C5 rivista: nel regime atlantico il resto povero e asciutto e' landa (pascolata, bruciata), non bosco (ipotesi: meta' piu' povera)
-  if(T.r=="atlantico"){const rest=[];for(let i=0;i<N;i++)if(land[i]&&!op[i]&&!wet[i])rest.push(moist[i]);rest.sort((a,b)=>a-b);const med=rest[Math.floor(rest.length*0.5)]||0;
-    // il bosco resta dove il suolo e' piu' fresco (fondovalle, versanti); la landa sulla meta' piu' asciutta e piana
-    for(let i=0;i<N;i++)if(land[i]&&!op[i]&&!wet[i]&&moist[i]<med&&slope[i]<6)cls[i]=4}
-  if(T.f=="crisi"&&T.p>T.d){const n0=Math.floor(quota(T.p)*nland);for(let i=0;i<N;i++)if(land[i]&&!op[i]&&rank[i]<n0&&!wet[i])cls[i]=4}
-  for(let i=0;i<N;i++){if(wet[i]&&!op[i]&&land[i])cls[i]=6;if(slope[i]>35&&!op[i])cls[i]=8;if(!land[i])cls[i]=7}
-  // GHIACCIO (ipotesi): sopra il limite delle nevi perenni, che scende con la latitudine (Alpi 46°N ~2.900 m oggi, Norvegia 61°N ~1.500 m:
-  // circa -93 m per grado) e si abbassa di ~150 m nella piccola era glaciale (1300-1880). Le pareti oltre 45° restano roccia.
-  // SABBIA (ipotesi, la meno affidabile): spiaggia = terra entro 150 m dal mare e sotto 6 m; duna = entro 400 m, sotto 12 m, non coltivata, non umida.
-  // Le coste si sono mosse molto (dune mobili, delta che avanzano): da rivedere con carte storiche.
-  {const lat=Math.abs(T.lat||46),yr=T.y||1300,snow=Math.max(200,2900-93*(lat-46)-(yr>=1300&&yr<=1880?150:0));
-   for(let i=0;i<N;i++){if(!land[i])continue;if(dem[i]>snow&&slope[i]<=45){cls[i]=9;continue}
-     const ds=dSea[i]*cm;if(ds<=150&&dem[i]<6&&slope[i]<10&&cls[i]!=0)cls[i]=10;else if(ds<=400&&dem[i]<12&&!op[i]&&!wet[i]&&slope[i]<15&&(cls[i]==4||cls[i]==5||cls[i]==3))cls[i]=10}
-   S.snowline=snow}
+  // ROCCIA (v0.19, ipotesi da studi di versante): dove la pendenza non trattiene il suolo. Oltre 40° ovunque; oltre 30° se il suolo e' arido
+  // (la soglia di copertura vegetale scende nei versanti piu' secchi). L'umido non aperto resta bosco (bosco umido): niente piu' palude
+  // LIMITE DEL BOSCO (v0.19, approssimazione di un fatto misurato: Koerner e Paulsen 2004, isoterma ~6,4 °C della stagione vegetativa):
+  // ~2.100 m nelle Alpi a 46°N, ~90 m in meno per grado di latitudine. Sopra, il bosco lascia il posto al prato alpino
+  const tree=Math.max(0,2100-90*(Math.abs(T.lat||46)-46));S.treeline=tree;
+  for(let i=0;i<N;i++){if(cls[i]==5&&dem[i]>tree)cls[i]=3;if(land[i]&&!op[i]&&(slope[i]>40||(hum[i]==0&&slope[i]>30)))cls[i]=8;if(!land[i])cls[i]=7}
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)cls[y*W+x]=0}}
-  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
+  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,hum,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
   const[r0,r1,c0,c1]=A.crop,cnt=new Array(11).fill(0);let tot=0;
   for(let r=Math.max(0,r0);r<Math.min(H,r1);r++)for(let c=Math.max(0,c0);c<Math.min(W,c1);c++){cnt[cls[r*W+c]]++;tot++}
   S.frac=cnt.map(x=>x/tot*100);S.km2=tot*ckm;return S;
