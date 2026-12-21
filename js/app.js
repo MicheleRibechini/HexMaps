@@ -4,7 +4,7 @@
   const H = window.HexGrid, D = window.HexData, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
-    lockLevel: 0, zoneL: 6, yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7, style: "B",
+    lockLevel: 0, yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, selLevel: 7, mode: "", hover: null, sel: null, res: null, step: 7, style: "B",
     view: "cov", iconMode: "dot", show: { rivers: true, roads: true, paths: false, towns: true, slope: true, hedges: false }, color: "elev", sepia: false, route: null, trip: { pts: [] }, opacity: 0.85
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; const s_ = document.getElementById("status"); if (s_) s_.textContent = t.trim(); };
@@ -83,7 +83,9 @@
     `<button class="lv" data-l="${l.L}" style="--k:${l.L}" title="L${l.L}: ${l.example}\nArea ${l.area}, lato a lato ${distTxt(l.dist)}">${l.L}</button>`).join("");
   function distTxt(m) { return m < 1000 ? fmt(m, m < 10 ? 1 : 0) + " m" : fmt(m / 1000, m < 1e4 ? 1 : 0) + " km"; }
   // scala dei livelli: come Shift + rotella, sceglie il livello e inquadra la casella al centro dello schermo ("A" torna al livello dello zoom)
-  [...$("levels").children].forEach(b => b.onclick = () => { const l = +b.dataset.l; st.lockLevel = l; if (!l) { levelChanged(); return; } const c = map.getCenter(); fitCell(l, c.lat, c.lng); });
+  // UN SOLO LIVELLO L, scelto sulla scala a destra (o Shift + rotella): e' la taglia della zona da ricostruire e il livello delle caselle.
+  // Non muove mai la camera. «A» = L segue lo zoom. Cambia solo per una scelta dell'utente, mai da solo.
+  [...$("levels").children].forEach(b => b.onclick = () => setL(+b.dataset.l));
   $("gridtoggle").onclick = () => { st.gridOn = !st.gridOn; $("gridtoggle").classList.toggle("off", !st.gridOn); st.tpl = null; redraw(); };
   $("gridtoggle").classList.toggle("off", !st.gridOn);
   $("how").onclick = () => $("howto").showModal(); $("howclose").onclick = () => $("howto").close();
@@ -97,7 +99,10 @@
   function autoLevel() { const m = mpp(); for (const l of H.LEVELS) if (l.dist / m >= 18) return l.L; return 10; }
   // livello scelto (Shift + rotella o scala) o quello dello zoom; mai caselle sotto i 3 px: da lontano L1 non si vede, si disegna il primo livello leggibile
   const minVisLevel = () => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < 3) l++; return l; };
-  const curLevel = () => Math.max(st.lockLevel || autoLevel(), minVisLevel());
+  const selLevel = () => st.lockLevel || autoLevel(); // il livello L scelto (scala o Shift + rotella; «A» = dallo zoom)
+  // livello di DISEGNO delle caselle: L, ma mai caselle sotto i 3 px (si disegna il primo livello leggibile). Non cambia L ne' la zona
+  const curLevel = () => Math.max(selLevel(), minVisLevel());
+  function setL(l) { st.lockLevel = Math.max(0, Math.min(10, l)); if (!st.sel) setSelLevel(zoneLevel()); levelChanged(); }
 
   // ---------------------------------------------------------------- livello di disegno su canvas
   const geoCache = new Map();
@@ -172,8 +177,8 @@
     x.clearRect(0, 0, s.x, s.y); frame();
     const L = curLevel(), ink = baseKey == "sat" && !(st.res && st.step == 7) ? "rgba(245,245,245," : "rgba(15,15,15,";
     [...$("levels").children].forEach(b => b.classList.toggle("on", +b.dataset.l == st.lockLevel || (!st.lockLevel && +b.dataset.l == 0)));
-    [...$("levels").children].forEach(b => { const l = +b.dataset.l; b.classList.toggle("cur", l == L); b.classList.toggle("has", !!st.res && l >= Math.max(1, st.res.Lsel - 3) && l <= st.res.Lsel); b.classList.toggle("zone", !!st.res && l == st.res.Lsel); });
-    { const t = `L${L}, ${H.lv(L).area}: ${H.lv(L).example.toLowerCase()}`; if ($("lvinfo").textContent != t) { $("lvinfo").textContent = t; if (lastLvShown && lastLvShown != L) { $("lvinfo").classList.add("flash"); clearTimeout(lvFlash); lvFlash = setTimeout(() => $("lvinfo").classList.remove("flash"), 1400); } lastLvShown = L; } }
+    const Ls = selLevel(); [...$("levels").children].forEach(b => { const l = +b.dataset.l; b.classList.toggle("cur", l == Ls); b.classList.toggle("has", !!st.res && l >= Math.max(1, st.res.Lsel - 3) && l <= st.res.Lsel); b.classList.toggle("zone", !!st.res && l == st.res.Lsel); });
+    { const t = `L${Ls}, ${H.lv(Ls).area}: ${H.lv(Ls).example.toLowerCase()}` + (L != Ls ? ` (a questo zoom le caselle si vedono da L${L})` : ""); if ($("lvinfo").textContent != t) { $("lvinfo").textContent = t; if (lastLvShown && lastLvShown != L) { $("lvinfo").classList.add("flash"); clearTimeout(lvFlash); lvFlash = setTimeout(() => $("lvinfo").classList.remove("flash"), 1400); } lastLvShown = L; } }
     // 1. risultato storico a esagoni
     if (st.res && st.step == 7) { const oc = offCanvas(x), ox = oc.getContext("2d"); ox.setTransform(1, 0, 0, 1, 0, 0); ox.clearRect(0, 0, oc.width, oc.height); ox.setTransform(x.getTransform());
       drawResult(ox, s); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = st.opacity; x.drawImage(oc, 0, 0); x.restore(); legend(); }
@@ -210,29 +215,18 @@
   // ---------------------------------------------------------------- disegno del risultato
   // mai la zona come casella unica: al massimo il livello sotto (25 caselle), cosi' il risultato non sembra un blocco solo
   // al livello della zona si vede una casella sola (la media di tutta la zona): e' coerente con la scala
-  function resLevel() { const L = curLevel(), R = st.res; return Math.min(R.Lsel, Math.max(R.Lmin, L)); }
+  function resLevel() { const L = curLevel(), R = st.res; return Math.min(R.Lsel > R.Lmin ? R.Lsel - 1 : R.Lsel, Math.max(R.Lmin, L)); }
   // ---- stile B (prova A/B): il colore dice la quota (scala assoluta), le icone dicono cosa c'e' sopra; l'acqua resta azzurra
   const HYPSO_SETS = {
     attuale: [[0, [120, 170, 110]], [100, [160, 195, 120]], [250, [205, 215, 140]], [500, [225, 205, 150]], [800, [205, 170, 125]], [1200, [175, 135, 105]], [1800, [200, 190, 185]], [2500, [245, 245, 245]]],
     classica: [[0, [176, 216, 224]], [50, [150, 200, 160]], [200, [120, 180, 110]], [400, [195, 210, 120]], [700, [230, 200, 120]], [1100, [195, 145, 85]], [1700, [140, 95, 60]], [2500, [235, 232, 228]]],
-    // seppia: grigi (la tinta la mette il filtro inchiostro, che legge solo la luminosita'); scala piu' lunga e piu' scura di prima
-    seppia: [[0, [224, 224, 224]], [100, [204, 204, 204]], [250, [180, 180, 180]], [450, [153, 153, 153]], [700, [127, 127, 127]], [1100, [102, 102, 102]], [1700, [76, 76, 76]], [2500, [51, 51, 51]]]
+    // seppia: stessa regola delle altre tavolozze (colore = quota). Dal giallo carta (0 m, il minimo: non bianco) al marrone inchiostro desaturato (2500 m).
+    // Rosso e verde scendono insieme a ogni passo: si legge anche con il filtro luce blu all'80-90%, che toglie quasi tutto il blu
+    seppia: [[0, [238, 221, 163]], [100, [218, 198, 141]], [250, [196, 172, 118]], [450, [170, 143, 96]], [700, [141, 113, 75]], [1100, [110, 86, 57]], [1700, [76, 59, 40]], [2500, [44, 34, 25]]]
   };
   let HYPSO = HYPSO_SETS.attuale;
-  // SEPPIA A INCHIOSTRO: luminosita' (0 nero, 1 bianco) -> tinta. Minimo = giallo carta (non bianco, che spariva), massimo = marrone inchiostro desaturato.
-  // Rosso e verde scendono sempre insieme: la scala resta leggibile anche con il filtro luce blu all'80-90% (che toglie quasi tutto il blu).
-  // Stessi valori del filtro SVG #ink in index.html (tabella a 5 punti equidistanti).
-  const SEPIA = [[40, 31, 23], [82, 62, 41], [135, 106, 68], [190, 160, 108], [238, 221, 163]];
-  const SEPIA_LUT = (() => { const o = new Uint8ClampedArray(256 * 3); for (let v = 0; v < 256; v++) { const t = v / 255 * 4, k = Math.min(3, Math.floor(t)), f = t - k;
-    for (let c = 0; c < 3; c++) o[v * 3 + c] = Math.round(SEPIA[k][c] + (SEPIA[k + 1][c] - SEPIA[k][c]) * f); } return o; })();
-  // applica la seppia a una tela (esportazione PNG): stessa formula del filtro dello schermo
-  function inkCanvas(cv) { const x = cv.getContext("2d"), im = x.getImageData(0, 0, cv.width, cv.height), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { const v = Math.max(0, Math.min(255, Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]))) * 3; d[i] = SEPIA_LUT[v]; d[i + 1] = SEPIA_LUT[v + 1]; d[i + 2] = SEPIA_LUT[v + 2]; }
-    x.putImageData(im, 0, 0); return cv; }
-  // tavolozze per tema: col tema scuro le tinte naturale e classica scendono di luminosita' (meno abbaglianti sul fondo nero); la seppia resta uguale
-  function applyPal() { const v = $("pal").value, base = HYPSO_SETS[v]; st.sepia = v == "seppia";
-    HYPSO = st.dark && !st.sepia ? base.map(([e, c]) => [e, c.map(x => Math.round(x * 0.8))]) : base;
-    document.body.classList.toggle("mono", st.sepia); $("legend").dataset.h = ""; legend(); redraw(); }
+  // tavolozze per tema: una regola sola per tutte (anche la seppia): col tema scuro le tinte scendono del 20% di luminosita'
+  function applyPal() { const base = HYPSO_SETS[$("pal").value]; HYPSO = st.dark ? base.map(([e, c]) => [e, c.map(x => Math.round(x * 0.8))]) : base; $("legend").dataset.h = ""; legend(); redraw(); }
   function hypso(e) { if (e <= HYPSO[0][0]) return HYPSO[0][1]; for (let k = 1; k < HYPSO.length; k++) if (e < HYPSO[k][0]) { const [e0, a] = HYPSO[k - 1], [e1, b] = HYPSO[k], t = (e - e0) / (e1 - e0); return a.map((v, i) => Math.round(v + (b[i] - v) * t)); } return HYPSO[HYPSO.length - 1][1]; }
   // acqua: il colore resta quello della quota (il mare, che quota non ha, un grigio azzurro chiaro); sopra va il tratteggio blu
   function hexColorB(h) { const t = h.n || 1; if (h.cnt[9] / t >= 0.5) return "#dde7ee";
@@ -375,7 +369,7 @@
     x.beginPath(); if (T.segs.length) for (const [a, b] of T.segs) { const pa = P(a), pb = P(b); x.moveTo(pa.x, pa.y); x.lineTo(pb.x, pb.y); } else { T.hex.forEach((c, i) => { const p = P(c); i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y); }); x.closePath(); }
     x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.7)"; x.stroke(); x.setLineDash([6, 4]); x.lineWidth = 1.6; x.strokeStyle = "#111"; x.stroke();
     // etichetta: livello e area della zona che il doppio clic ricostruirebbe (la taglia non dipende dallo zoom)
-    const at = st.pin || st.mouse; if (at) { const p = P(at), t = `Zona L${T.L} · ${H.lv(T.L).area}`; x.setLineDash([]); x.font = "600 12px Inter, system-ui, sans-serif"; x.textBaseline = "middle";
+    const at = st.pin || st.mouse; if (at) { const p = P(at), t = `Zona L${T.L} · ${H.lv(T.L).area}${selLevel() < 4 ? " (minimo L4)" : ""}`; x.setLineDash([]); x.font = "600 12px Inter, system-ui, sans-serif"; x.textBaseline = "middle";
       const w = x.measureText(t).width; x.fillStyle = "rgba(15,15,15,.78)"; x.fillRect(p.x + 14, p.y + 10, w + 12, 20); x.fillStyle = "#fff"; x.fillText(t, p.x + 20, p.y + 20); }
     x.restore(); }
   let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; redraw(); }); };
@@ -388,8 +382,8 @@
   const zoomForLevel = (Lt, px) => map.getZoom() - Math.log2(H.lv(Lt).dist / (px * mpp()));
   map.getContainer().addEventListener("wheel", e => { if (!e.ctrlKey && !e.shiftKey) return; e.preventDefault(); e.stopImmediatePropagation(); const now = performance.now(); if (now - lastLv < 160) return; lastLv = now;
     const d = (e.deltaY || e.deltaX) > 0 ? 1 : -1, at = map.mouseEventToLatLng(e);
-    if (e.ctrlKey) { const Lt = Math.max(1, Math.min(10, autoLevel() + d)); st.lockLevel = 0; map.setZoomAround(at, Math.min(map.getMaxZoom(), zoomForLevel(Lt, 40))); return; }
-    const Lt = Math.max(1, Math.min(10, curLevel() + d)); st.lockLevel = Lt; fitCell(Lt, at.lat, at.lng); }, { capture: true, passive: false });
+    if (e.ctrlKey) { const Lt = Math.max(1, Math.min(10, autoLevel() + d)); map.setZoomAround(at, Math.min(map.getMaxZoom(), zoomForLevel(Lt, 40))); return; }
+    setL(Math.max(1, Math.min(10, selLevel() + d))); }, { capture: true, passive: false }); // Shift + rotella: solo L, la camera non si muove
   // inquadra una casella intera: riempie lo schermo al 90% (5% di margine per lato), avvicinandosi o allontanandosi.
   // Cosi' cambiare livello mostra subito quanto e' grande una casella di quel livello
   function cellBounds(Lt, lat, lng) { const [q, r] = H.fromLatLng(Lt, lat, lng), la = [], lo = [], Ld = Math.max(1, Lt - 2);
@@ -433,36 +427,25 @@
   // menu del clic destro
   let ctxLL = null;
   // clic destro: la camera si ricentra sul punto (la mappa storica resta com'e', niente ricostruzione); il menu tecnico si apre li', al centro
-  const openCtx = () => { const m = $("ctx"), r = map.getContainer().getBoundingClientRect(), p = map.latLngToContainerPoint(ctxLL); m.style.left = (r.left + p.x) + "px"; m.style.top = (r.top + p.y) + "px"; m.hidden = false; $("ctxll").textContent = `${fmt(ctxLL.lat, 5)}, ${fmt(ctxLL.lng, 5)}`; };
-  map.on("contextmenu", e => { ctxLL = e.latlng; $("ctx").hidden = true; const c = map.latLngToContainerPoint(e.latlng), s = map.getSize();
-    if (Math.hypot(c.x - s.x / 2, c.y - s.y / 2) < 4) { openCtx(); return; } map.once("moveend", openCtx); map.panTo(e.latlng, { animate: true, duration: 0.35 }); });
+  // clic destro: menu tecnico dove si clicca; prima voce «Centra qui» (sposta solo la camera, la mappa storica resta com'e'). Niente in automatico
+  map.on("contextmenu", e => { ctxLL = e.latlng; const m = $("ctx"); m.style.left = e.originalEvent.clientX + "px"; m.style.top = e.originalEvent.clientY + "px"; m.hidden = false; $("ctxll").textContent = `${fmt(ctxLL.lat, 5)}, ${fmt(ctxLL.lng, 5)}`; });
   document.addEventListener("click", e => { if (!$("ctx").contains(e.target)) $("ctx").hidden = true; });
   map.on("movestart", () => { $("ctx").hidden = true; });
   $("ctx").onclick = e => { const a = e.target.closest("[data-a]"); if (!a || !ctxLL) return; $("ctx").hidden = true;
     if (a.dataset.a == "link") { const t = zoneLink(); if (t && navigator.clipboard) navigator.clipboard.writeText(t); log(t ? "Link alla zona copiato." : "Nessuna zona da copiare."); }
+    if (a.dataset.a == "center") map.panTo(ctxLL);
     if (a.dataset.a == "copy") { navigator.clipboard && navigator.clipboard.writeText(`${ctxLL.lat.toFixed(6)}, ${ctxLL.lng.toFixed(6)}`); } };
   function newZone() { st.res = null; st.route = null; $("regen").classList.remove("dirty"); setTimeout(selInfo, 0); if (overlay) { map.removeLayer(overlay); overlay = null; } $("result").hidden = $("resbar").hidden = $("diary").hidden = true; $("routeinfo").textContent = ""; if (st.mode == "route") setMode(""); legend(); redraw(); }
-  $("discard").onclick = () => { cancelGen(); newZone(); st.sel = null; st.lockLevel = 0; selInfo(); updHash(); redraw(); log("Mappa scartata."); };
-  // ---------------------------------------------------------------- Centra e ricostruisci: la taglia della zona segue lo zoom
-  // la zona ha sempre 3 livelli sotto: da L1-L3 si genera la casella L4 centrata sul punto (si naviga nei dintorni)
-  // la zona va da L4 a L9: L10 (circa 10 milioni di km2) e' solo vista, il rilievo a quella scala non dice piu' nulla
-  const zoneLevel = () => Math.max(4, Math.min(10, st.zoneL)); // L10 si può ricostruire (scelta di Michele), ma a quella scala il rilievo dice poco
-  // area e zoom indipendenti: la taglia della zona si sceglie a parte, cosi' si cambia al volo senza zoomare
-  function setZoneL(Lz) { st.zoneL = Math.max(4, Math.min(10, Lz)); if (!st.sel) setSelLevel(st.zoneL);
-    document.querySelectorAll("#zonel button").forEach(b => b.classList.toggle("on", +b.dataset.z == st.zoneL));
-    if (st.pin) { const pn = st.pin; map.closePopup(); info(pn.lat, pn.lng); } updTpl(); reqRedraw(); }
+  $("discard").onclick = () => { cancelGen(); newZone(); st.sel = null; selInfo(); updHash(); redraw(); log("Mappa scartata."); };
+  // ---------------------------------------------------------------- Ricostruisci: la zona ha la taglia del livello L scelto (minimo L4), centrata sul punto
+  const zoneLevel = () => Math.max(4, Math.min(10, selLevel())); // la zona ha la taglia di L (minimo L4: servono 3 livelli sotto). L10 si può ricostruire
   function setSelLevel(Lz) { st.selLevel = Lz; fillDetail(); }
   function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; setTimeout(() => map.invalidateSize(), 250); }
   function rebuild(lat, lng, Lz) {
-    cancelGen(); setSelLevel(Lz || zoneLevel()); setGridOrigin(lat, lng, true);
+    // con «A» il livello ricostruito resta fermo: inquadrare la zona dopo il calcolo non lo cambia
+    cancelGen(); if (!st.lockLevel) st.lockLevel = Lz || zoneLevel(); setSelLevel(Lz || zoneLevel()); setGridOrigin(lat, lng, true);
     setInMode("base"); openPanel(); startGen();
   }
-  $("zonel").innerHTML = [4, 5, 6, 7, 8, 9, 10].map(l => `<button data-z="${l}" title="Zona L${l}: ${H.lv(l).area} (${H.lv(l).example.toLowerCase()})">L${l}</button>`).join("");
-  $("zonel").onclick = e => { const b = e.target.closest("[data-z]"); if (b) setZoneL(+b.dataset.z); };
-  // Alt + rotella: taglia della zona, un livello per scatto, senza muovere la camera. Tasti 4-9 e 0 (= L10)
-  map.getContainer().addEventListener("wheel", e => { if (!e.altKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); e.stopImmediatePropagation(); const now = performance.now(); if (now - lastLv < 160) return; lastLv = now;
-    setZoneL(st.zoneL + ((e.deltaY || e.deltaX) > 0 ? 1 : -1)); }, { capture: true, passive: false });
-  document.addEventListener("keydown", e => { if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key == "0" ? 10 : +e.key; if (k >= 4 && k <= 10) setZoneL(k); });
   function selInfo() {
     $("hint").hidden = !!st.sel; if (!st.gen) { const b = $("go"); b.hidden = !!st.res; b.disabled = !st.sel; b.textContent = st.sel ? "Ricostruisci la zona" : "Doppio clic sulla mappa per scegliere la zona"; }
     if (!st.sel) { $("selinfo").textContent = ""; return; }
@@ -528,7 +511,7 @@
   // ---------------------------------------------------------------- generazione e passaggio agli esagoni
   $("regen").onclick = () => { cancelGen(); startGen(); };
   // Vai alla mappa: la camera inquadra tutta la zona ricostruita (utile se ci si e' allontanati e la mappa era piccolissima)
-  $("goto").onclick = () => { const R = st.res; if (!R) return; const c = H.center(R.Lsel, R.sel.q, R.sel.r); st.lockLevel = 0; fitCell(R.Lsel, c[0], c[1]); };
+  $("goto").onclick = () => { const R = st.res; if (!R) return; const c = H.center(R.Lsel, R.sel.q, R.sel.r); fitCell(R.Lsel, c[0], c[1]); };
   const markDirty = e => { if (st.res && e.target.closest("#inmode,#m_base,#m_reg,#m_adv,#knobs,#detail,#osm,#arch,#year,#kreset")) $("regen").classList.add("dirty"); };
   $("panel").addEventListener("input", markDirty); $("panel").addEventListener("change", markDirty); $("panel").addEventListener("click", e => { if (e.target.closest("#inmode button,#kreset")) markDirty(e); });
   // ---- generazione: il motore gira in un Web Worker (la pagina resta viva), con avanzamento nel pulsante e Annulla
@@ -583,11 +566,11 @@
       { const top = st.res.lv[st.res.Lsel].hexes[0], mx = Math.max(...top.cnt) / (top.n || 1); if (mx > 0.95) lg(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
       // la camera inquadra la zona se sullo schermo e' piccola o esce dai bordi (prima restava dov'era: la zona poteva essere un francobollo
       // di 20 px con pochi pallini, e sembrava vuota o rotta). Livello: automatico secondo lo zoom (A), cosi' le caselle si leggono subito
-      st.lockLevel = 0; { const zc = H.center(sel.L, sel.q, sel.r), b = cellBounds(sel.L, zc[0], zc[1]), sz = map.getSize(), p1 = map.latLngToContainerPoint(b.getNorthWest()), p2 = map.latLngToContainerPoint(b.getSouthEast());
+      { const zc = H.center(sel.L, sel.q, sel.r), b = cellBounds(sel.L, zc[0], zc[1]), sz = map.getSize(), p1 = map.latLngToContainerPoint(b.getNorthWest()), p2 = map.latLngToContainerPoint(b.getSouthEast());
         const w = Math.abs(p2.x - p1.x), hgt = Math.abs(p2.y - p1.y), inView = map.getBounds().contains(b);
         if (!inView || (w < sz.x * 0.45 && hgt < sz.y * 0.45)) fitCell(sel.L, zc[0], zc[1]); else levelChanged(); }
       updTpl(); redraw();
-      selInfo(); lg(`Fatto. Livello delle caselle automatico (A): rotella per avvicinarsi, Shift + rotella per scegliere il livello; da L3 in giù il dettaglio fine arriva da solo.`);
+      selInfo(); lg(`Fatto. Shift + rotella o la scala a destra cambiano L (caselle e taglia della prossima zona); da L3 in giù il dettaglio fine arriva da solo.`);
       if (sel.L <= 5) setTimeout(() => autoDetail(true), 400); // zona piccola: il dettaglio fine si fa subito su tutta la zona
     } catch (e) { if (tok.dead || e.message == "annullato") return; lg("Errore: " + e.message); console.error(e); }
     finally { if (st.gen === tok) { st.gen = null; endProg(); busy(false); } }
@@ -940,7 +923,7 @@
     b = e.target.closest("[data-trip]"); if (b) { const [la, lo] = b.dataset.trip.split(",").map(Number), nm = b.dataset.name || undefined; map.closePopup(); if (st.trip.pts.length) tripAdd(la, lo, nm); else tripStart(la, lo, nm); } });
 
   // ---------------------------------------------------------------- esportazione SVG e PNG
-  function svgText(noInk) {
+  function svgText() {
     const R = st.res, L = resLevel(), lvd = R.lv[L], dist = H.lv(L).dist, f = v => v.toFixed(1), out = [];
     let mx = 1e18, Mx = -1e18, my = 1e18, My = -1e18;
     for (const h of lvd.hexes) for (const [a, b] of H.cornersXY(L, h.q, h.r)) { mx = Math.min(mx, a); Mx = Math.max(Mx, a); my = Math.min(my, b); My = Math.max(My, b); }
@@ -962,20 +945,15 @@
         if (h.town && h.name) out.push(`<text x="${f(+a + r * 1.6 + dist * 0.05)}" y="${f(+b + fs * .35)}" font-style="italic" fill="#111" stroke="#fff" stroke-width="${f(fs * .18)}" paint-order="stroke">${esc(h.name)}</text>`); }
       out.push("</g>"); }
     const id = H.id(R.sel.L, R.sel.q, R.sel.r);
-    // seppia: tutto il disegno passa per lo stesso filtro inchiostro dello schermo, su un fondo carta
-    const ink = st.sepia && !noInk, tv = c => SEPIA.map(s => (s[c] / 255).toFixed(3)).join(" ");
-    const body = ink ? `<defs><filter id="ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="${tv(0)}"/><feFuncG type="table" tableValues="${tv(1)}"/><feFuncB type="table" tableValues="${tv(2)}"/></feComponentTransfer></filter></defs>\n<rect width="100%" height="100%" fill="rgb(${SEPIA[4].join(",")})"/>\n<g filter="url(#ink)">\n${out.join("\n")}\n</g>` : out.join("\n");
-    return { svg: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(w)} ${f(hh)}" width="${Math.round(1600 * w / Math.max(w, hh))}" height="${Math.round(1600 * hh / Math.max(w, hh))}">\n<title>HexMaps ${id}, anno ${R.year}, caselle L${L}</title>\n<!-- coordinate: metri della griglia HexMaps (LAEA centrata su ${H.origin().map(v => v.toFixed(5)).join(", ")}), y verso sud -->\n${body}\n</svg>`, name: `hexmaps-${id.replace(/:/g, "_")}-${R.year}-L${L}${st.sepia ? "-seppia" : ""}` };
+    const body = out.join("\n");
+    return { svg: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(w)} ${f(hh)}" width="${Math.round(1600 * w / Math.max(w, hh))}" height="${Math.round(1600 * hh / Math.max(w, hh))}">\n<title>HexMaps ${id}, anno ${R.year}, caselle L${L}</title>\n<!-- coordinate: metri della griglia HexMaps (LAEA centrata su ${H.origin().map(v => v.toFixed(5)).join(", ")}), y verso sud -->\n${body}\n</svg>`, name: `hexmaps-${id.replace(/:/g, "_")}-${R.year}-L${L}` };
   }
   const download = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); };
   $("exsvg").onclick = () => { if (!st.res) return; const { svg, name } = svgText(), u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); download(u, name + ".svg"); setTimeout(() => URL.revokeObjectURL(u), 5000); };
   $("expng").onclick = () => { if (!st.res) return; const R = st.res, id = H.id(R.sel.L, R.sel.q, R.sel.r).replace(/:/g, "_");
-    // in seppia il PNG esce in seppia come lo schermo (prima usciva a colori): stessa tabella inchiostro, applicata ai pixel
-    const save = (cv, nm) => { if (st.sepia) inkCanvas(cv); cv.toBlob(b => { const v = URL.createObjectURL(b); download(v, nm + ".png"); setTimeout(() => URL.revokeObjectURL(v), 5000); }); };
-    if (st.step < 7) { if (!R.rasters[st.step]) R.rasters[st.step] = st.step == 6 ? mapRender() : rasterStep(st.step); const nm = `hexmaps-${id}-${R.year}-${STEPS[st.step][0].replace(/^\d+ /, "").toLowerCase()}${st.sepia ? "-seppia" : ""}`;
-      if (!st.sepia) { download(R.rasters[st.step], nm + ".png"); return; }
-      const ri = new Image(); ri.onload = () => { const cv = document.createElement("canvas"); cv.width = ri.width; cv.height = ri.height; const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(ri, 0, 0); save(cv, nm); }; ri.src = R.rasters[st.step]; return; }
-    const { svg, name } = svgText(true), im = new Image(), u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const save = (cv, nm) => { cv.toBlob(b => { const v = URL.createObjectURL(b); download(v, nm + ".png"); setTimeout(() => URL.revokeObjectURL(v), 5000); }); };
+    if (st.step < 7) { if (!R.rasters[st.step]) R.rasters[st.step] = st.step == 6 ? mapRender() : rasterStep(st.step); download(R.rasters[st.step], `hexmaps-${id}-${R.year}-${STEPS[st.step][0].replace(/^\d+ /, "").toLowerCase()}.png`); return; }
+    const { svg, name } = svgText(), im = new Image(), u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     im.onload = () => { const cv = document.createElement("canvas"), k = 2400 / Math.max(im.width, im.height); cv.width = im.width * k; cv.height = im.height * k; const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
       save(cv, name); };
     im.src = u; };
@@ -1070,15 +1048,15 @@
   };
 
   // stato iniziale
-  const VERSION = "0.17"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
+  const VERSION = "0.18"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
   // link diretto: #centro=lat,lng&zona=L7:q:r
   { const h = location.hash, c = h.match(/centro=(-?[\d.]+),(-?[\d.]+)/), m = h.match(/zona=L(\d+):(-?\d+):(-?\d+)/);
     if (c) H.setOrigin(+c[1], +c[2]);
-    if (m && +m[1] >= 2 && +m[1] <= 10) { st.selLevel = +m[1]; st.zoneL = Math.max(4, +m[1]); fillDetail(); st.sel = { L: +m[1], q: +m[2], r: +m[3] };
+    if (m && +m[1] >= 2 && +m[1] <= 10) { st.selLevel = +m[1]; st.lockLevel = Math.max(4, +m[1]); fillDetail(); st.sel = { L: +m[1], q: +m[2], r: +m[3] };
       const cc = H.center(st.sel.L, st.sel.q, st.sel.r); map.setView(cc, st.sel.L == 6 ? 12 : st.sel.L == 7 ? 10 : 8); } }
   gridInfo(); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹";
   hexLayer = new HexCanvas().addTo(map);
-  setColor("elev"); setZoneL(st.zoneL); selInfo(); legend(); redraw();
+  setColor("elev"); if (!st.sel) setSelLevel(zoneLevel()); selInfo(); legend(); redraw();
   if (st.sel) { setTimeout(startGen, 300); updHash(); } // un link con la zona la ricostruisce una volta; poi l'indirizzo torna pulito
-  window.__hexmaps = { st, map, inkCanvas, setZoneL, setStep, redraw, H, svgText, computeDetail, autoDetail, trip, mapRender, rebuild };
+  window.__hexmaps = { st, map, setL, selLevel, zoneLevel, setStep, redraw, H, svgText, computeDetail, autoDetail, trip, mapRender, rebuild };
 })();

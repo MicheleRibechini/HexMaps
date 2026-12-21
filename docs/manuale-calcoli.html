@@ -24,7 +24,7 @@ table{border-collapse:collapse;width:100%;margin:5pt 0;font-size:9.5pt;break-ins
 </head>
 <body>
 <h1>HexMaps: manuale operativo della generazione</h1>
-<p class="sub">Versione 0.17, 21 dicembre 2026. Ogni calcolo del motore, nell'ordine in cui avviene, con le formule e i numeri usati dal codice (<code>js/engine.js</code>, <code>js/data.js</code>, <code>js/grid.js</code>, <code>js/app.js</code>), perché si possano rifare a mano.</p>
+<p class="sub">Versione 0.18, 22 dicembre 2026. Ogni calcolo del motore, nell'ordine in cui avviene, con le formule e i numeri usati dal codice (<code>js/engine.js</code>, <code>js/data.js</code>, <code>js/grid.js</code>, <code>js/app.js</code>), perché si possano rifare a mano.</p>
 
 <h2>Come leggere le etichette</h2>
 <table class="legend">
@@ -87,7 +87,7 @@ a parità vince oq più piccolo, poi or più piccolo</span>
 
 <h2>2. La zona e i dati</h2>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Taglia della zona e livelli sotto</b>
-<p>La zona va da L4 a L10 e si sceglie nel pannello (v0.17: non dipende più dallo zoom). Il punto del doppio clic diventa il centro della griglia e la zona è la casella 0:0 del livello scelto. Si generano fino a 3 livelli sotto (<i>Livelli sotto la zona</i>, predefinito il più fine). Sotto L6 le regole girano sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni.</p></div>
+<p>La zona va da L4 a L10: ha la taglia del livello L scelto sulla scala a destra (v0.18). Il punto del doppio clic diventa il centro della griglia e la zona è la casella 0:0 del livello scelto. Si generano fino a 3 livelli sotto (<i>Livelli sotto la zona</i>, predefinito il più fine). Sotto L6 le regole girano sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni.</p></div>
 
 <div class="calc"><span class="tag S">SCIENTIFICO</span><b class="t">Rilievo Terrarium e dimensione della cella</b>
 <span class="f">quota (m) = R·256 + G + B/256 − 32768      (valori sotto −5 m portati a −5)
@@ -277,10 +277,11 @@ Lenta (2,5 km/h) se pendenza ≥ 20% o bosco + palude ≥ 50%; altrimenti Normal
 <span class="f">salto = |quota media A − quota media B| / distanza centro-centro
 Intralcio ≥ 20% (tratteggio), Ostacolo ≥ 40% (linea con denti verso il basso)</span>
 <p>Escluse le caselle con acqua ≥ 30% e quelle parziali al bordo (meno del 60% delle celle di una casella piena).</p></div>
-<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Colori e seppia a inchiostro (v0.17)</b>
-<span class="f">luminosità Y = 0,2126·R + 0,7152·G + 0,0722·B   (coefficienti Rec. 709)
-Y = 0 → (40,31,23) · 0,25 → (82,62,41) · 0,5 → (135,106,68) · 0,75 → (190,160,108) · 1 → (238,221,163)</span>
-<p>Il minimo è un giallo carta, il massimo un marrone inchiostro desaturato; rosso e verde scendono insieme, così la scala si legge anche con il filtro luce blu all'80-90%. Lo stesso filtro vale sullo schermo, nell'SVG e nel PNG esportato. I coefficienti della luminosità sono standard; la tavolozza è una scelta.</p></div>
+<div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Colori: tavolozze per quota</b>
+<span class="f">colore = interpolazione lineare tra i punti della tavolozza, secondo la quota media della casella
+seppia: 0 m (238,221,163) · 100 (218,198,141) · 250 (196,172,118) · 450 (170,143,96) · 700 (141,113,75) · 1100 (110,86,57) · 1700 (76,59,40) · 2500 (44,34,25)
+tema scuro: ogni componente × 0,8</span>
+<p>Le tre tavolozze (naturale, classica, seppia) seguono la stessa regola. In seppia rosso e verde scendono insieme, così la scala si legge anche con il filtro luce blu all'80-90%.</p></div>
 
 <h2>13. Dettaglio fine L1-L3</h2>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Forme OSM filtrate dal motore</b>
