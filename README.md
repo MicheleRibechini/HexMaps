@@ -6,15 +6,15 @@ Si apre `index.html` nel browser (anche in locale, con doppio clic) o da GitHub 
 
 ## Come si usa
 
-1. **Zona.** Doppio clic su un punto (oppure clic e *Ricostruisci*; con una mappa pronta la scarta e procede): il punto diventa il centro della griglia e la casella attorno, al livello in vista (da L4 a L10; da L1-L3 la L4 centrata sul punto), viene trasformata subito in modalità Base, con 3 livelli sotto. Griglia nascosta: sotto il mouse si vede la casella che verrebbe ricostruita, con il contorno dei suoi 25 figli; Shift + rotella cambia il livello, Ctrl + rotella fa zoom a scatti (un livello per scatto). Il calcolo gira in un Web Worker: avanzamento nel pulsante, che serve anche ad annullare. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
+1. **Zona.** La taglia si sceglie nella riga *Zona L4 … L10* in cima al pannello (o Alt + rotella, tasti 4-9 e 0), indipendente dallo zoom. Doppio clic su un punto (oppure clic e *Ricostruisci*; con una mappa pronta la scarta e procede): il punto diventa il centro della griglia e la zona attorno viene trasformata subito in modalità Base, con 3 livelli sotto. Griglia nascosta: sotto il mouse si vede la zona che verrebbe ricostruita, con il contorno dei suoi 25 figli e un'etichetta; Shift + rotella cambia il livello delle caselle, Ctrl + rotella fa zoom a scatti (un livello per scatto). Clic destro: ricentra la mappa sul punto, senza ricostruire, e apre il menu tecnico. Il calcolo gira in un Web Worker: avanzamento nel pulsante, che serve anche ad annullare. Il link nella barra dell'indirizzo (`#centro=43.31880,11.33080&zona=L7:0:0`) riapre la stessa zona.
 2. **Epoca.** Tre livelli di input; se li cambi dopo aver generato si evidenzia *Ricostruisci di nuovo* (in cima al pannello, con *Scarta la mappa*). *Base*: basta la zona, anno 1300 e archetipo regionale dedotto dall'area (quota, pendenza, posizione). *Semplice* (regione ed epoca): scegli archetipo e anno. *Avanzato*: correggi densità, quota urbana, regime e fase, e le manopole del motore. *Dettaglio fino a* sceglie il livello più fine (fino a 3 sotto la zona: più fine = più lento). *Usa le località OSM* prende paesi di oggi e segni di storia (castelli, mura, abbazie, cattedrali) come indizio dei siti di allora (genius loci).
 3. **Trasforma.** L'app scarica il rilievo, applica le regole e mostra i passaggi sul posto: partenza, acque, insediamenti, dove si apre la terra, copertura, strade, mappa cartografica e infine la mappa a esagoni.
-4. **Esagoni.** A mappa pronta la camera non si muove e si passa al livello più fine generato; Shift + rotella (o la scala dei livelli) cambia livello, *A* torna al livello automatico che segue lo zoom. Le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
+4. **Esagoni.** A mappa pronta la camera inquadra la zona se è piccola o fuori schermo, e il livello delle caselle segue lo zoom; Shift + rotella (o la scala dei livelli) cambia livello, *A* torna al livello automatico che segue lo zoom. Le caselle grandi sono la somma esatta delle 25 piccole (la zona non viene mai mostrata come una casella sola). Clic su una casella per i dettagli. *Scarta la mappa* torna alla vista normale.
 5. **Dettaglio L1-L3.** Automatico: zoomando fino a L3 o sotto, le caselle L4 in vista vengono ridisegnate con le forme fini di OpenStreetMap (edifici antichi, chiese, mura, boschi, campi, siepi, acque), filtrate per plausibilità storica. Niente regole generiche: il dettaglio viene da dati reali.
 6. **Viaggio.** Come un navigatore: cerca un luogo o clicca sulla mappa, poi *Indicazioni da qui*. La ricerca diventa una lista di tappe: aggiungi le altre cercandole o cliccando sulla mappa, riordinale, toglile. Sulla mappa storica il percorso evita gli ostacoli; fuori, è una linea di caselle a passo Normale. Km, ore di marcia e giorni da 8 ore.
 7. **Esporta** in GeoJSON (tutte le caselle con id, padre e attributi), SVG (mappa a esagoni vettoriale) o PNG (il passaggio in vista).
 
-Tutte le regole, le soglie e le fonti dei dati sono in [COME-FUNZIONA.md](COME-FUNZIONA.md), che si apre anche dall'app con *Come funziona*.
+Tutte le regole, le soglie e le fonti dei dati sono in [COME-FUNZIONA.md](COME-FUNZIONA.md), che si apre anche dall'app con *Come funziona*. Il manuale operativo dei calcoli, passo per passo, con l'etichetta scientifico / approssimazione / scelta creativa per ogni calcolo, è in [docs/HexMaps-manuale-calcoli.pdf](docs/HexMaps-manuale-calcoli.pdf) (sorgente: `docs/manuale-calcoli.html`).
 
 La taglia della zona segue lo zoom. Sotto L6 le regole usano i dintorni (la casella L6 che contiene la zona) e il dettaglio fine viene da OpenStreetMap.
 
@@ -22,6 +22,7 @@ La taglia della zona segue lo zoom. Sotto L6 le regole usano i dintorni (la case
 
 Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `vX.Y`.
 
+- **v0.17** (21 dic 2026): usabilità. La taglia della zona si sceglie a parte (riga Zona L4-L10, Alt + rotella, tasti 4-9 e 0) e non dipende più dallo zoom: con una mappa pronta il doppio clic riusava il livello della zona vecchia (L4 chiesto, L6 generato). A fine calcolo la camera inquadra la zona se è piccola o fuori schermo, livello automatico (prima la zona poteva restare un francobollo con pochi pallini, «vuota»). Icone e pallini non spariscono più mentre il dettaglio fine si scarica o se OSM non risponde. Clic destro = ricentra la mappa sul punto senza ricostruire, poi menu tecnico. Seppia a inchiostro: dal giallo carta al marrone scuro desaturato, leggibile col filtro luce blu; PNG e SVG esportati in seppia. Col tema scuro le tavolozze naturale e classica sono più scure. Manuale PDF dei calcoli.
 - **v0.16** (18 dic 2026): la zona può essere anche L10 (si ricostruisce in circa 20 s con rilievo a zoom 4, ma a quella scala dice poco); fiume non navigabile = «Fiumiciattolo» (nome provvisorio).
 - **v0.15** (18 dic 2026): doppio clic senza conferma; clic = sagoma ferma e scheda, altro clic la chiude; Shift + rotella e scala dei livelli inquadrano una casella intera al 90%; «Vai alla mappa»; ricaricare non rigenera più (il link a una zona si copia dal clic destro); Annulla toglie la sagoma; seppia di nuovo nella tavolozza; via i ponti, strada sopra il fiume e affiancata dove seguono lo stesso tratto; Fiume e Torrente; pendenze Intralcio e Ostacolo (stesso colore, forme diverse, niente in mare né sui bordi); legenda per categorie.
 - **v0.14** (18 dic 2026): riordino dei flussi. Clic sinistro = flusso base (scheda, Ricostruisci, Indicazioni), clic destro = funzioni tecniche; doppio clic con mappa pronta chiede conferma (dentro la zona scende di un livello); Visualizzazione ridotta a «cosa dice il colore» (Quota, Coperture, viste tecniche Pendenza e Marcia) e chip delle linee; Seppia come interruttore in alto con le due opacità; «Altro» diventa il Diario della ricostruzione (passi, risultati, registro); via la selezione senza ricentrare e il campo coordinate (le coordinate si scrivono nella ricerca); siepi e mura spente nel dettaglio fine.
@@ -30,13 +31,15 @@ Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `
 - **v0.12** (17 dic 2026): una casella sola al livello della zona; zona minima L4; scala dei livelli con i quattro livelli generati; pannello con sezioni.
 - Fino a v0.11: vedi la storia dei commit.
 
-## Da fare (aperto al 18 dic 2026)
+## Da fare (aperto al 21 dic 2026)
 
+- **Usabilità, da riprovare dopo la v0.17**: le cause trovate (livello della zona, zona minuscola a fine calcolo, icone sparite durante il dettaglio fine) sono corrette; se la zona appare ancora vuota o incoerente, annotare zona, livello e zoom per riprodurlo. Le linee bianche a zig-zag sono i bordi delle caselle (visibili da 8 px in su): valutare se toglierli o attenuarli.
+- Overpass (OpenStreetMap) risponde spesso con errore 502: senza località il motore usa solo il rilievo (per esempio il centro di Siena esce bosco e campi). Valutare un secondo server o un messaggio più evidente.
+- Tavolozze chiaro/scuro per tema: prima versione (tinte più scure col tema scuro); da rivedere a occhio.
 - Nome del fiume non navigabile: «Fiumiciattolo» è provvisorio, da cambiare.
 - Altre mappe oltre alla Terra: ArPlagenn (la Terra con modifiche), Pangea, mondi fantasy. Idea: una pipeline che produca un rilievo in stile aperto (stesso formato del DEM Terrarium, più fiumi e costa) da caricare al posto della Terra. Lì la L10 avrebbe senso. Se la L10 resta inutile sulla Terra, si può discutere un sistema a 9 livelli.
 - Diario della ricostruzione: dettagliare decisioni del motore, statistiche e scoperte della mappa attuale.
 - Denti di pendenza: studio oltre il primo passo (oggi Intralcio senza denti, Ostacolo con denti).
-- Esportazione PNG: con la tavolozza seppia esce ancora a colori.
 - Taratura sulle aree di riferimento (Bretagna, Fiandre e Borgogna restano aree di test congelate).
 
 ## Livelli
@@ -86,5 +89,6 @@ Marcia per casella (ipotesi): Normale 5 km/h su strada o terreno aperto; Lenta 2
 - `js/data.js`: dati (rilievo Terrarium su AWS, località OpenStreetMap via Overpass).
 - `js/app.js`: mappa, scelta della zona, passaggi, mappa cartografica, caselle, dettaglio fine, viaggio, esportazione.
 - `COME-FUNZIONA.md`: regole e soglie (la stessa guida è dentro `index.html`).
+- `docs/`: manuale operativo dei calcoli (HTML e PDF, il PDF si rigenera stampando l'HTML).
 
 Dati: rilievo Terrarium (Mapzen, AWS Open Data), © contributori OpenStreetMap, sfondi OpenStreetMap, OpenTopoMap, Esri.
