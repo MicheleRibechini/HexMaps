@@ -6,6 +6,7 @@
   const lat2py = (lat, z) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 256 * 2 ** z;
   const px2lon = (px, z) => px / (256 * 2 ** z) * 360 - 180;
   const py2lat = (py, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * py / (256 * 2 ** z)))) * 180 / Math.PI;
+  const LATMAX = 85; // le tessere finiscono a 85,05 gradi
   const cache = new Map();
   async function tile(z, x, y) {
     const k = z + "/" + x + "/" + y; if (cache.has(k)) return cache.get(k);
@@ -52,7 +53,8 @@
   }
   // b: {W,E,S,N} in gradi. opt: {maxPx, osm}. Restituisce l'input del motore + la geometria della griglia.
   async function loadArea(b, opt, log, onTile) {
-    const mx = (b.E - b.W) * 0.08, my = (b.N - b.S) * 0.08, W = b.W - mx, E = b.E + mx, S = b.S - my, N = b.N + my, maxPx = opt.maxPx || 760;
+    const mx = (b.E - b.W) * 0.08, my = (b.N - b.S) * 0.08, W = b.W - mx, E = b.E + mx, S = Math.max(-LATMAX, b.S - my), N = Math.min(LATMAX, b.N + my), maxPx = opt.maxPx || 760;
+    if (N - S < 1e-6) throw new Error("qui non c'è rilievo: i dati si fermano a 85° di latitudine");
     let z = 13; while (z > 3 && ((lon2px(E, z) - lon2px(W, z)) > maxPx || (lat2py(S, z) - lat2py(N, z)) > maxPx)) z--;
     // dettaglio minimo scelto: non serve una cella piu' fine di cmWant, ma il motore vuole almeno ~220 celle sul lato
     if (opt.cmWant) { const cl = Math.cos((S + N) / 2 * Math.PI / 180); while (z > 3 && 156543.034 * cl / 2 ** (z - 1) <= opt.cmWant && (lon2px(E, z - 1) - lon2px(W, z - 1)) >= 220) z--; }
@@ -66,7 +68,7 @@
     while (zc > zc0 && cnt(zc) > 36) zc--;
     log(`Scarico il rilievo largo per i fiumi da monte (zoom ${zc})…`);
     try {
-      const C = await demGrid(zc, W - pad, Math.max(-80, S - pad), E + pad, Math.min(80, N + pad), opt.onWide), cmc = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** zc, hc = await (opt.hydro || G.hydroCore)(C.dem, C.w, C.h); // opt.hydro: lo stesso calcolo in un worker, la pagina non si ferma
+      const C = await demGrid(zc, W - pad, Math.min(79, Math.max(-80, S - pad)), E + pad, Math.max(-79, Math.min(80, N + pad)), opt.onWide), cmc = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** zc, hc = await (opt.hydro || G.hydroCore)(C.dem, C.w, C.h); // opt.hydro: lo stesso calcolo in un worker, la pagina non si ferma
       const acc = new Float32Array(C.w * C.h).fill(1); for (let k = 0; k < acc.length; k++) { const i = hc.order[k]; if (hc.recv[i] >= 0) acc[hc.recv[i]] += acc[i]; }
       const f = 2 ** (z - zc), toF = i => { const r = (i / C.w) | 0, c = i % C.w; return [((C.py0 + r + .5) * f) - Gd.py0, ((C.px0 + c + .5) * f) - Gd.px0]; };
       const inside = ([r, c]) => r >= 0 && c >= 0 && r < Gd.h && c < Gd.w, res = new Map();

@@ -1,4 +1,4 @@
-"""Prove automatiche: `py tests/prove.py`. Griglia, motore, uso da PC, telefono, apertura da file. Circa due minuti.
+"""Prove automatiche: `py tests/prove.py`. Griglia, motore, uso da PC, telefono, accessibilità, servizi spenti, zone estreme, apertura da file. Circa cinque minuti.
 
 Ogni riga e' OK o NO; se c'e' un NO o un errore della pagina, esce con errore. Le immagini vanno in una cartella temporanea (la stampa alla fine).
 """
@@ -106,9 +106,44 @@ def phone(b, url, p):
     J("()=>{__hexmaps.map.closePopup();__hexmaps.setL(1);HM.fitCell(3,43.3188,11.3308,false)}"); pg.wait_for_timeout(800); pg.screenshot(path=OUT / "telefono-L1.png"); ctx.close()
 
 
+HEALTH = """()=>{const R=__hexmaps.st.res;if(!R)return 'nessuna mappa';for(const L in R.lv)for(const h of R.lv[L].hexes){if(h.n>0&&!isFinite(h.elev))return 'quota non valida a L'+L;if(!(h.cov>=0&&h.cov<12))return 'copertura non valida a L'+L}return Object.keys(R.lv).length<7?'pochi livelli':''}"""
+LAST = "document.getElementById('log').textContent.trim().split('\\n').pop()"
+
+
+def extremes(b, url):
+    """Zone dove le regole non sono pensate per funzionare bene, ma l'app non deve rompersi."""
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, url); J = pg.evaluate
+    for name, la, lo, L in (("oceano", 30, -40, 6), ("antimeridiano", -16.8, 179.98, 6), ("Svalbard", 78.2, 15.6, 6), ("Antartide", -78, 160, 6), ("mar Morto", 31.5, 35.45, 6), ("equatore", -.2, -78.5, 7), ("zona L1", *SIENA, 1), ("zona L10", *SIENA, 10)):
+        J("()=>{__hexmaps.st.res=null}"); J("([a,o,L])=>__hexmaps.rebuild(a,o,L)", [la, lo, L]); finish(pg, 0); why = J(HEALTH); ok("zona estrema: " + name, not why, why and why + " · " + J(LAST))
+    J("()=>{__hexmaps.st.res=null}"); J("__hexmaps.rebuild(89.5,0,6)"); finish(pg, 0); ok("al polo lo dice", "85°" in J(LAST), J(LAST))
+    m = []
+    for _ in range(8): J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg, 0); m.append(J("performance.memory.usedJSHeapSize/1e6|0"))
+    ok("la memoria non cresce a ogni calcolo", min(m[-3:]) < 2 * max(min(m[:3]), 250), str(m) + " MB"); ctx.close()
+
+
+def failures(b, url):
+    """Servizi esterni spenti: l'app lo dice e resta usabile."""
+    for name, pattern, map_expected, text in (("rilievo", "**/elevation-tiles-prod/**", False, "rilievo non disponibile"), ("Overpass", "**/*interpreter*", True, "OpenStreetMap non risponde")):
+        ctx = b.new_context(viewport={"width": 1500, "height": 950}); ctx.route(pattern, lambda r: r.fulfill(status=502, body="")); pg = page(ctx, url); J = pg.evaluate
+        J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg, 1500); ok(f"{name} spento: lo dice", text in J("document.getElementById('log').textContent") and J("!!__hexmaps.st.res") == map_expected)
+        if not map_expected: ctx.unroute(pattern); J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg); ok(f"{name} tornato: si riprova senza ricaricare", J("!!__hexmaps.st.res"))
+        ctx.close()
+
+
+CONTRAST = """()=>{const lum=c=>{const v=c.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]},cx=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=s=>{cx.fillStyle='#000';cx.fillStyle=s;cx.fillRect(0,0,1,1);return [...cx.getImageData(0,0,1,1).data].slice(0,3)},css=getComputedStyle(document.documentElement),v=n=>rgb(css.getPropertyValue(n).trim()),out=[];
+  for(const [a,b] of [['--ink','--pan'],['--ink','--pan2'],['--mut','--pan'],['--mut','--pan2'],['--acc-ink','--acc']]){const x=lum(v(a)),y=lum(v(b)),k=(Math.max(x,y)+.05)/(Math.min(x,y)+.05);if(k<4.5)out.push(a+' su '+b+' '+k.toFixed(1))}return out}"""
+
+
+def access(b, url):
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, url); J = pg.evaluate; J("document.body.classList.contains('nopanel')&&document.getElementById('paneltab').click()")
+    v = J("[...document.querySelectorAll('button,input,select')].filter(e=>!(e.textContent.trim()||e.title||e.ariaLabel||e.placeholder||(e.labels&&e.labels.length))).map(e=>e.id||e.outerHTML.slice(0,60))"); ok("ogni comando ha un nome", not v, str(v or ""))
+    for th in ("dark", "light"): J("t=>document.documentElement.dataset.theme=t", th); v = J(CONTRAST); ok(f"contrasto del testo, tema {th} (almeno 4,5)", not v, str(v or ""))
+    pg.keyboard.press("Tab"); ok("si arriva ai comandi da tastiera, con il segno del fuoco", J("document.activeElement!==document.body&&getComputedStyle(document.activeElement).outlineStyle!='none'||document.activeElement.id=='search'")); ctx.close()
+
+
 if __name__ == "__main__":
     with browser() as (b, url, p):
-        desktop(b, url); phone(b, url, p)
+        desktop(b, url); phone(b, url, p); access(b, url); failures(b, url); extremes(b, url)
         ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, (ROOT / "index.html").as_uri()); J = pg.evaluate; J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg); ok("aperta da file, senza server", J("!!__hexmaps.st.res"))
         J("document.getElementById('how').click()"); pg.wait_for_timeout(500); ok("guida da file", J("document.querySelectorAll('#howto h2').length") > 3)
     print("immagini in", OUT); print("TUTTO OK" if not bad else f"{len(bad)} NO: " + "; ".join(bad)); sys.exit(1 if bad else 0)

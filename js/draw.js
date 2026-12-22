@@ -5,7 +5,7 @@
 // Restano solo sul canvas, perche' dipendono dallo schermo: griglia, sagoma del mouse, bordi delle caselle, pallini, dettaglio fine, percorso.
 (function () {
   "use strict";
-  const HM = window.HM, { H, $, st, geo, border, visible, P, frameOff, PC, onScreen, pathHex, yHex, halfHex, regionMask, hexPts, basis, viewPad, curLevel, resLevel, minVisLevel, mpp, COV, isWater, settle, mono, ink, hexColor } = HM;
+  const HM = window.HM, { H, $, st, geo, border, visible, P, frameOff, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, viewPad, curLevel, resLevel, minVisLevel, mpp, COV, isWater, settle, mono, ink, hexColor } = HM;
 
   const byElev = () => st.color == "elev"; // colore = quota: sopra vanno i simboli delle coperture e l'acqua
   // ================================================================ FORME (descritte una volta, per tutti i pennelli)

@@ -56,9 +56,13 @@ def markdown(t):
     return "\n".join(out)
 
 
+def guide():
+    return "// Scritto da tools/build.py: non modificare a mano, la fonte e' COME-FUNZIONA.md\nwindow.HM_GUIDE = " + json.dumps(markdown(read("COME-FUNZIONA.md")), ensure_ascii=False) + ";\n"
+
+
 def main():
     version = re.search(r'const VERSION = "([\d.]+)"', read("js/app.js"))[1]
-    write("js/guide.js", "// Scritto da tools/build.py: non modificare a mano, la fonte e' COME-FUNZIONA.md\nwindow.HM_GUIDE = " + json.dumps(markdown(read("COME-FUNZIONA.md")), ensure_ascii=False) + ";\n")
+    write("js/guide.js", guide())
     page = re.sub(r'((?:js|css)/[\w-]+\.(?:js|css))\?v=[\d.]+', rf"\1?v={version}", read("index.html"))
     write("index.html", page)
     errors = [f"manca il file {f}" for f in re.findall(r'((?:js|css)/[\w-]+\.(?:js|css))\?v=', page) if not (ROOT / f).exists()]

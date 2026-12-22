@@ -39,9 +39,11 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 1. Alza `VERSION` in `js/app.js` e aggiungi la riga in *Versioni*.
 2. `py tools/build.py`: rigenera la guida, riporta la versione sugli indirizzi dei file, controlla che tutto torni.
-3. `py tests/prove.py`: griglia, motore, uso da PC e da telefono, apertura da file. Circa due minuti.
-4. `py tests/fotografia.py`: ricostruisce cinque zone e confronta le caselle con `tests/riferimento.json`. Se una mappa deve cambiare davvero, il riferimento si riscrive con `--riferimento` e lo si dice nella versione.
-5. Commit, tag `vX.Y`, push di ramo e tag. GitHub Pages pubblica da `main`.
+3. `py tests/controlli.py`: codice morto, segreti, dipendenze, link, versione. Pochi secondi.
+4. `py tests/prove.py`: griglia, motore, uso da PC e da telefono, zone estreme, servizi spenti, accessibilità, memoria, apertura da file. Circa cinque minuti.
+5. `py tests/fotografia.py`: ricostruisce cinque zone e confronta le caselle con `tests/riferimento.json`. Se una mappa deve cambiare davvero, il riferimento si riscrive con `--riferimento` e lo si dice nella versione.
+6. Se sono cambiate le prove, `py tests/mutazioni.py`: mette errori apposta nel motore e controlla che la fotografia li veda.
+7. Commit, tag `vX.Y`, push di ramo e tag. GitHub Pages pubblica da `main`.
 
 ## La griglia
 
@@ -70,6 +72,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.26.1** (22 dic 2026): vicino ai poli il calcolo si rompeva; ora il rilievo si ferma a 85° e oltre lo dice. Controlli statici, prove su zone estreme, servizi spenti, accessibilità e memoria, prova delle prove (`tests/mutazioni.py`). Righe LF fissate nel repo.
 - **v0.26** (22 dic 2026): manutenzione. Calcolo più veloce di circa un terzo a parità di mappa (Siena L6 da 20,5 a 14,5 s): strade ricalcolate solo dove cambia qualcosa, ordinamenti e filtri più rapidi. Tolte le curve di livello: la quota in bianco e nero sono i grigi. Codice diviso per compito (tavolozze, luoghi, dettaglio fine, viaggio, legenda, stile), via il codice morto. Guida accorciata e caricata solo quando si apre. Librerie esterne con controllo di integrità. Build, prove automatiche e fotografia dei risultati nel repo.
 - **v0.25** (22 dic 2026): simboli sempre al centro della casella, fiumi e strade girano attorno (`bend`, `riverPieces`). Bosco a triangolo stretto e alto. Campi e acqua con metà delle righe, solchi ruotati di 30°. Quota in grigi (`SHADE`), con prova A/B contro bianco e curve nel pannello Debug. Trascinare = mano, come la barra spaziatrice. Zoom senza spegnere la mappa e con un solo ridisegno alla fine. Decisi: solchi (via la trama a scacchiera), livelli alti dalla media dei figli (per ora).
 - **v0.24** (22 dic 2026): tre modalità del cursore (Esplora, Cartografo, Ispeziona), con un livello ricordato per la zona e uno per le caselle. Si disegna solo il livello scelto, niente più caselle di altri livelli sullo sfondo. Sempre 10 livelli: prima l'elenco delle caselle da riempire (`planZone`), poi dal più basso al più alto; L1-L2 al centro insieme alla ricostruzione. Bianco e nero topografico predefinito: solo forme, curve di livello, strade a doppia linea, acqua ondulata. Simboli con la stessa area e più piccoli (raggio 0,22), che si spostano se passa una linea; via tutti i bordi bianchi. Pannello Debug con le prove A/B (livelli alti dal rilievo o dalla media dei figli; campi a solchi o a trama), livelli da generare, taglia dei simboli, bracci della Y, manopole. «Vai alla mappa» diventa *Inquadra la mappa* e *Vai al centro*. Manuale in `.md` nel vault, via `docs/`. Con migliaia di caselle sotto i 3 px il disegno passa da oltre un secondo a meno di 0,1.
