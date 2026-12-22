@@ -115,17 +115,18 @@
         // localita' OSM: servivano solo al genius loci (spento dalla v0.19). Non si chiedono in Base: era il passo che poteva durare un minuto
         const A = await D.loadArea(bboxOf(around(top)), { osm: st.inMode == "adv" && $("osm").checked, maxPx, cmWant, onWide: (g, a, b, f) => { if (!tok.dead && live) live.push("row", { f }); }, hydro: (d, w, h, low, ns) => hydroWorker(d, w, h, low, ns, tok), hydroWorld: (d, w, h, low) => hydroWorker(d, w, h, low, null, {}) }, lg, onTile); chk();
         if (!T) { // parametri secondo il livello di input, uguali per tutte le fasce
+          if (st.inMode == "base") { arch = "generale"; T = { auto: true, d: 0, u: 0, r: "generale", f: "crescita", p: 0, k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) }; } else {
           let why = ""; arch = st.inMode == "base" ? "auto" : $("arch").value;
           if (arch == "auto") { [arch, why] = guessArch(A, c[0], c[1]); st.lastArch = arch; lg(`Archetipo dedotto: ${ARCH[arch].n} (${why}).`); }
           if (st.inMode == "adv") T = { d: +$("dens").value, u: +$("urb").value, r: $("regime").value, f: $("fase").value, p: +$("prima").value, k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) };
-          else { const a = archRow(arch, year); T = { d: a.d, u: a.u, r: a.r, f: a.f, p: a.p, k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) }; lg(`Anno ${year}: densità ~${a.d} ab/km², ${a.u}% in città, regime ${a.r}, fase ${a.f}.`); }
+          else { const a = archRow(arch, year); T = { d: a.d, u: a.u, r: a.r, f: a.f, p: a.p, k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) }; lg(`Anno ${year}: densità ~${a.d} ab/km², ${a.u}% in città, regime ${a.r}, fase ${a.f}.`); } }
           T.lat = c[0]; T.y = year; }
         live.push("base", { img: reliefImg({ w: A.w, h: A.h, dem: A.dem, z: A.grid.z, py0: A.grid.py0 }, 0, 0, Math.max(A.w, A.h)) });
         lg("Applico le regole…"); const t0 = performance.now();
         const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, A, tok, live), (op, o) => { if (!tok.dead) live.push(op, o); }); chk();
         lg(`Regole applicate in ${((performance.now() - t0) / 1000).toFixed(1)} s. Passo agli esagoni…`); stepUI(5);
         const t1 = performance.now(); live.now("base", { img: rasterOf(5, S, null) });
-        const R = await hexify(S, A, top, T, bot, live, f => { chk(); prog(88 + 12 * f); }); chk();
+        const R = await hexify(S, A, top, S.T, bot, live, f => { chk(); prog(88 + 12 * f); }); chk();
         lg(`Esagoni L${R.Lmin}-L${top.L} in ${((performance.now() - t1) / 1000).toFixed(1)} s.`); if (R.Lmin > bot) lg(`Nota: il rilievo scaricato non basta per L${bot}; qui il livello più fine è L${R.Lmin}.`);
         const first = !bands.length, detail = first ? {} : st.res.detail; bands.push(R);
         // L1-L2 del centro: appena il motore sa cosa c'e' attorno. Se OpenStreetMap non ha ancora risposto si usa il motore, e le forme si aggiungono all'arrivo

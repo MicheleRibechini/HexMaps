@@ -74,6 +74,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.30** (22 dic 2026): popolazione e agricoltura da clima e terreno, con una regola uguale ovunque al posto delle tabelle europee. I versanti al sole guardano a nord nell'emisfero sud; il limite del bosco segue la latitudine riga per riga.
 - **v0.29** (22 dic 2026): grandi fiumi a scala mondiale. La stessa regola dei fiumi gira su tutto il pianeta e porta alla zona l'acqua che nasce lontano (Nilo, Danubio, Reno). Le conche si riempiono se arriva troppa acqua. Campi irrigati lungo i grandi fiumi nelle terre secche. Larghezza dei fiumi circa un terzo di prima, secondo la legge tra portata e larghezza. Clima dei tropici interni più caldo e più secco.
 - **v0.28** (22 dic 2026): clima dalla sola geografia. Pioggia e temperatura stimate da latitudine, quota e strada del vento sopra mari e montagne; da lì fiumi, zone umide, bosco, deserti, campi e villaggi. Licenza MIT.
 - **v0.27** (22 dic 2026): le conche chiuse sotto il livello del mare (mar Morto, Death Valley, Turpan) sono terra, con l'acqua solo in fondo; i mari chiusi come il Marmara restano mare anche ai livelli alti. Nelle schede «Mare» e «Acqua» sono due nomi diversi.

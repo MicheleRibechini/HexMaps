@@ -4,7 +4,7 @@
   const HM = window.HM, { H, D, $, fmt, esc, st, log, map, redraw, reqRedraw, mpp, autoLevel, autoView, selLevel, curLevel, resLevel, zoneLevel, lvKey, isWater, cellBounds, elevOf,
     COV, USE, TER, PACE, ROADN, setPalette, STEPS, rasterStep, mapRender, startGen, cancelGen, applySource, autoDetail, scheduleDetail, svgText, trip, tripStart, tripAdd, tripClick, legend, legendNew } = HM;
 
-  const VERSION = "0.29"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
+  const VERSION = "0.30"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
 
   // ---------------------------------------------------------------- livelli
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(l =>

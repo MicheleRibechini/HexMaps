@@ -40,17 +40,17 @@
   // acqua che l'aria puo' togliere in un anno (Turc 1954), e acqua che resta e scorre
   const evap = T => { const t = Math.max(-5, T); return Math.max(150, 300 + 25 * t + 0.05 * t ** 3); };
   const runoff = (P, T) => { const L = evap(T); return Math.max(0, P - P / Math.sqrt(0.9 + (P / L) ** 2)) || 0; };
-  // il clima su un riquadro: 6×6 punti, in mezzo si interpola. Da' per ogni cella flow = acqua che scorre rispetto a Siena (1 = Siena) e arid = pioggia / acqua che l'aria puo' togliere
+  // il clima su un riquadro: 6×6 punti, in mezzo si interpola. Da' per ogni cella flow = acqua che scorre rispetto a Siena (1 = Siena) arid = pioggia / acqua che l'aria puo' togliere, warm = temperatura media
   const Q0 = 145, NP = 6;
   async function forGrid(g) { const W = await loadWorld(), pts = [], xs = [...Array(NP).keys()].map(i => i / (NP - 1));
     for (const v of xs) for (const u of xs) pts.push(at(W, D.py2lat(g.py0 + v * g.h, g.z), ((D.px2lon(g.px0 + u * g.w, g.z) + 540) % 360) - 180));
     return { pts, g: { z: g.z, px0: g.px0, py0: g.py0, w: g.w, h: g.h } }; }
   function mix(C, u, v) { const x = Math.max(0, Math.min(NP - 1.001, u * (NP - 1))), y = Math.max(0, Math.min(NP - 1.001, v * (NP - 1))), i = x | 0, j = y | 0, a = x - i, b = y - j, p = C.pts, k = j * NP + i, o = {};
     for (const n of ["P", "T0", "z0"]) o[n] = (p[k][n] * (1 - a) + p[k + 1][n] * a) * (1 - b) + (p[k + NP][n] * (1 - a) + p[k + NP + 1][n] * a) * b; return o; }
-  function cells(C, dem) { const { w, h } = C.g, flow = new Float32Array(w * h), arid = new Float32Array(w * h), B = 16; // il clima cambia piano: si mescola ogni 16 celle, la quota conta cella per cella
+  function cells(C, dem) { const { w, h } = C.g, flow = new Float32Array(w * h), arid = new Float32Array(w * h), warm = new Float32Array(w * h), B = 16; // il clima cambia piano: si mescola ogni 16 celle, la quota conta cella per cella
     for (let r = 0; r < h; r += B) for (let c = 0; c < w; c += B) { const m = mix(C, (c + B / 2) / w, (r + B / 2) / h);
-      for (let y = r; y < Math.min(h, r + B); y++) for (let x = c; x < Math.min(w, c + B); x++) { const i = y * w + x, T = temp(m, dem[i]), P = rain(m, dem[i]); flow[i] = Math.max(0.02, Math.min(8, runoff(P, T) / Q0)); arid[i] = P / evap(T); } }
-    return { flow, arid }; }
+      for (let y = r; y < Math.min(h, r + B); y++) for (let x = c; x < Math.min(w, c + B); x++) { const i = y * w + x, T = temp(m, dem[i]), P = rain(m, dem[i]); flow[i] = Math.max(0.02, Math.min(8, runoff(P, T) / Q0)); arid[i] = P / evap(T); warm[i] = T; } }
+    return { flow, arid, warm }; }
   // l'acqua che scorre su tutto il mondo: clima ogni 4 gradi, in mezzo si interpola; la quota conta cella per cella. Lascia respirare la pagina
   async function worldFlow(dem, S, z) { const W = await loadWorld(), rest = () => new Promise(r => setTimeout(r)), N = 90, L = []; for (let l = 84; l >= -84; l -= 4) { const r = []; for (let k = 0; k < N; k++) r.push(at(W, l, -180 + k * 4)); L.push(r); await rest(); }
     const o = new Float32Array(S * S), mid = (p, q, f) => p + (q - p) * f;
