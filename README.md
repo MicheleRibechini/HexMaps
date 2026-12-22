@@ -17,6 +17,7 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/grid.js` | griglia frattale: proiezione, livelli, padri e figli, id |
 | `js/engine.js` | motore delle regole, tutto dentro `HM_ENGINE()` perché giri in un Web Worker |
 | `js/data.js` | rilievo Terrarium e domande a Overpass |
+| `js/climate.js` | clima stimato da latitudine, quota e strada del vento |
 | `js/core.js` | stato (`st`), mappa Leaflet, livelli, geometria delle caselle, classi di copertura e terreno |
 | `js/palette.js` | tavolozze per quota, grigi, inchiostri, filtro seppia, colore di una casella |
 | `js/draw.js` | disegno: forme descritte una volta sola e due pennelli, canvas (schermo) e SVG (export) |
@@ -41,9 +42,10 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 2. `py tools/build.py`: rigenera la guida, riporta la versione sugli indirizzi dei file, controlla che tutto torni.
 3. `py tests/controlli.py`: codice morto, segreti, dipendenze, link, versione. Pochi secondi.
 4. `py tests/prove.py`: griglia, motore, uso da PC e da telefono, zone estreme, servizi spenti, accessibilità, memoria, apertura da file. Circa cinque minuti.
-5. `py tests/fotografia.py`: ricostruisce cinque zone e confronta le caselle con `tests/riferimento.json`. Se una mappa deve cambiare davvero, il riferimento si riscrive con `--riferimento` e lo si dice nella versione.
-6. Se sono cambiate le prove, `py tests/mutazioni.py`: mette errori apposta nel motore e controlla che la fotografia li veda.
-7. Commit, tag `vX.Y`, push di ramo e tag. GitHub Pages pubblica da `main`.
+5. `py tests/clima.py`: clima stimato contro 100 città, se cambia `js/climate.js`.
+6. `py tests/fotografia.py`: ricostruisce cinque zone e confronta le caselle con `tests/riferimento.json`. Se una mappa deve cambiare davvero, il riferimento si riscrive con `--riferimento` e lo si dice nella versione.
+7. Se sono cambiate le prove, `py tests/mutazioni.py`: mette errori apposta nel motore e controlla che la fotografia li veda.
+8. Commit, tag `vX.Y`, push di ramo e tag. GitHub Pages pubblica da `main`.
 
 ## La griglia
 
@@ -72,6 +74,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.28** (22 dic 2026): clima dalla sola geografia. Pioggia e temperatura stimate da latitudine, quota e strada del vento sopra mari e montagne; da lì fiumi, zone umide, bosco, deserti, campi e villaggi. Licenza MIT.
 - **v0.27** (22 dic 2026): le conche chiuse sotto il livello del mare (mar Morto, Death Valley, Turpan) sono terra, con l'acqua solo in fondo; i mari chiusi come il Marmara restano mare anche ai livelli alti. Nelle schede «Mare» e «Acqua» sono due nomi diversi.
 - **v0.26.1** (22 dic 2026): vicino ai poli il calcolo si rompeva; ora il rilievo si ferma a 85° e oltre lo dice. Controlli statici, prove su zone estreme, servizi spenti, accessibilità e memoria, prova delle prove (`tests/mutazioni.py`). Righe LF fissate nel repo.
 - **v0.26** (22 dic 2026): manutenzione. Calcolo più veloce di circa un terzo a parità di mappa (Siena L6 da 20,5 a 14,5 s): strade ricalcolate solo dove cambia qualcosa, ordinamenti e filtri più rapidi. Tolte le curve di livello: la quota in bianco e nero sono i grigi. Codice diviso per compito (tavolozze, luoghi, dettaglio fine, viaggio, legenda, stile), via il codice morto. Guida accorciata e caricata solo quando si apre. Librerie esterne con controllo di integrità. Build, prove automatiche e fotografia dei risultati nel repo.
@@ -91,3 +94,7 @@ Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è 
 - **v0.13** (18 dic 2026): verbo unico «Ricostruisci»; Shift + rotella = livello, Ctrl + rotella = zoom a scatti; caselle mai sotto i 3 px (niente blocchi sui livelli bassi), dettaglio fine a pezzi con avanzamento; griglia a Y; strade e sentieri bianchi senza bordo; seppia monocromatica per tutta la carta; un link con la zona ricostruisce la mappa; scheda della casella sempre con gli stessi campi; visualizzazioni «Coperture» e «Quota».
 - **v0.12** (17 dic 2026): una casella sola al livello della zona; zona minima L4; scala dei livelli con i quattro livelli generati; pannello con sezioni.
 - Fino a v0.11: vedi la storia dei commit.
+
+## Licenza
+
+Codice con licenza [MIT](LICENSE). Dati, sfondi e librerie restano dei loro autori: OpenStreetMap (ODbL), rilievo Terrain Tiles su AWS, Esri, OpenTopoMap, Leaflet, d3.

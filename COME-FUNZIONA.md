@@ -57,14 +57,15 @@ La legenda in basso ripete sempre cosa c'è sullo schermo.
 
 | Elemento | Da che cosa dipende |
 |:--|:--|
-| Fiumi | L'acqua scende verso il punto più basso; dove il bacino a monte è abbastanza grande nasce un corso d'acqua. Navigabile se il bacino è grande e la pendenza minima. |
+| Clima | Stimato solo dalla geografia: il vento arriva dal lato giusto per quella latitudine, si carica d'acqua sul mare, la perde a terra e salendo sui monti. La temperatura scende con latitudine e quota. È una stima di massima: 8 città su 10 stanno tra metà e doppio della pioggia vera. |
+| Fiumi | L'acqua scende verso il punto più basso; dove se ne raccoglie abbastanza nasce un corso d'acqua. Più pioggia, più fiumi e più larghi. Navigabile se il bacino è grande e la pendenza minima. |
 | Laghi e mare | Superfici piatte del rilievo, più basse delle rive; mare = quota zero o meno collegata al bordo; una conca chiusa sotto il livello del mare (mar Morto) è terra. Il suolo allagato diventa acqua. |
-| Umidità del suolo | Quattro classi: arido, medio, umido, allagato. Dall'altezza sul fiume più vicino e dalla forma del terreno. |
+| Umidità del suolo | Quattro classi: arido, medio, umido, allagato. Dall'altezza sul fiume più vicino, dalla forma del terreno e dal clima. |
 | Città e villaggi | Densità e quota urbana dell'epoca dicono quanta gente; i siti migliori (piani, difendibili, vicini a terra buona, acqua, confluenze, coste) dicono dove. |
 | Terra aperta | Più gente, più terra aperta. Si apre prima quella fertile, poco ripida e vicina ai villaggi in ore di cammino. |
 | Strade | Ogni abitato si collega ai vicini sul percorso meno faticoso. Strada dove c'è traffico, altrimenti Sentiero. Con le strade si arriva a terra nuova: il ciclo si ripete finché non cambia più niente. |
 | Campo, Frutteto, Prato, Landa | La terra aperta si divide secondo il regime agrario della regione: frutteti sui versanti al sole, campi sulla terra migliore, landa sulla peggiore, prato il resto. |
-| Bosco e Roccia | Bosco dove la terra non è aperta, fino al limite del bosco in quota (sopra, prato alpino). Roccia dove è troppo ripido, prima se è arido. |
+| Bosco e Roccia | Bosco dove la terra non è aperta, fino al limite del bosco in quota (sopra, prato alpino). Dove piove poco il bosco lascia il posto alla Landa (macchia, steppa), poi al suolo nudo (Roccia). Roccia anche dove è troppo ripido. |
 
 Formule, soglie e fonti di ogni regola stanno nel manuale della generazione, tra i documenti del progetto.
 

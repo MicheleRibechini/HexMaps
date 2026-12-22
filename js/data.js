@@ -78,6 +78,8 @@
     const lat = (S + N) / 2, cm = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z;
     const A = { w: Gd.w, h: Gd.h, cm, dem: Gd.dem, inflow: [], places: [], grid: { z, px0: Gd.px0, py0: Gd.py0 } };
     log(`Griglia ${Gd.w}×${Gd.h} celle da ${cm.toFixed(0)} m.`);
+    try { A.clim = await G.HexClimate.forGrid({ ...A.grid, w: Gd.w, h: Gd.h }); const k = G.HexClimate.here(A.clim, lat, (W + E) / 2, Gd.dem[(Gd.h >> 1) * Gd.w + (Gd.w >> 1)]); log(`Clima stimato al centro: pioggia ${Math.round(k.P / 10) * 10} mm l'anno, ${Math.round(k.T)} °C, ${Math.round(k.Q / 10) * 10} mm scorrono nei fiumi.`); }
+    catch (e) { log("Clima non stimato, uso quello della Toscana: " + e.message); }
     // contesto largo e grossolano, per i fiumi che entrano da fuori
     const zc0 = Math.min(5, z - 1); let zc = Math.max(zc0, z - 3); const pad = 4; // L10 (zoom 4): contesto a zoom 3
     const cnt = zz => Math.ceil((lon2px(E + pad, zz) - lon2px(W - pad, zz)) / 256 + 1) * Math.ceil((lat2py(S - pad, zz) - lat2py(N + pad, zz)) / 256 + 1);
@@ -89,7 +91,7 @@
         if (n * 2 > comp.length) { markLow(Gd, comp); dry = true; } else if (m * 2 > comp.length) { Gd.low = Gd.low || new Uint8Array(Gd.w * Gd.h); for (const i of comp) Gd.low[i] = 3; } }); A.low = Gd.low; if (dry) log("Conca sotto il livello del mare, chiusa: è terra, non mare."); }
       floorSea(Gd); floorSea(C);
       const hc = await (opt.hydro || G.hydroCore)(C.dem, C.w, C.h, C.low); // opt.hydro: lo stesso calcolo in un worker, la pagina non si ferma
-      const acc = new Float32Array(C.w * C.h).fill(1); for (let k = 0; k < acc.length; k++) { const i = hc.order[k]; if (hc.recv[i] >= 0) acc[hc.recv[i]] += acc[i]; }
+      const acc = A.clim ? G.HexClimate.cells(await G.HexClimate.forGrid(C), C.dem).flow : new Float32Array(C.w * C.h).fill(1); for (let k = 0; k < acc.length; k++) { const i = hc.order[k]; if (hc.recv[i] >= 0) acc[hc.recv[i]] += acc[i]; }
       const f = 2 ** (z - zc), toF = i => { const r = (i / C.w) | 0, c = i % C.w; return [((C.py0 + r + .5) * f) - Gd.py0, ((C.px0 + c + .5) * f) - Gd.px0]; };
       const inside = ([r, c]) => r >= 0 && c >= 0 && r < Gd.h && c < Gd.w, res = new Map();
       for (let i = 0; i < acc.length; i++) { const km2 = acc[i] * (cmc * cmc / 1e6); if (km2 < 300) continue; const j = hc.recv[i]; if (j < 0) continue;
@@ -99,8 +101,9 @@
           if (r == 0 || c == 0 || r == Gd.h - 1 || c == Gd.w - 1) { const k = r * Gd.w + c; if (best < 0 || Gd.dem[k] < Gd.dem[best]) best = k; }
         if (best >= 0) res.set(best, Math.max(res.get(best) || 0, km2)); }
       A.inflow = [...res.entries()];
-      if (A.inflow.length) log(`Fiumi in entrata: ${A.inflow.map(x => Math.round(x[1]).toLocaleString("it") + " km²").join(", ")}`);
+      if (A.inflow.length) log(`Fiumi in entrata: ${A.inflow.length}, i maggiori ${[...A.inflow].sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => Math.round(G.HexClimate.cubicMetres(x[1])).toLocaleString("it") + " m³/s").join(", ")}`);
     } catch (e) { floorSea(Gd); log("Contesto per i fiumi non disponibile: " + e.message); }
+    if (A.clim) Object.assign(A, G.HexClimate.cells(A.clim, Gd.dem));
     if (opt.osm) { log("Chiedo le località a OpenStreetMap…");
       try { const els = await overpass(S, W, N, E);
         // pesi storici (ipotesi): mura e cattedrali 3, castelli e abbazie 2, forti 1, chiese storiche, manieri, torri e siti archeologici 0,5

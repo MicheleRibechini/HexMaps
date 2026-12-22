@@ -59,7 +59,9 @@ const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1
 // log: testo; snap: fotografia di un passo finito; live(tipo, dati): stato PARZIALE del calcolo, mandato mentre il ciclo gira (v0.23)
 function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   const K=Object.assign({},KNOBS,T.k||{});
-  const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,low=A.low,S={A,T},ckm=cm*cm/1e6;
+  const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,low=A.low,S={A,T},
+    // CLIMA (v0.28): flow = acqua che scorre dalla cella (1 = Siena), arid = pioggia / acqua che l'aria puo' togliere. Da qui in poi i km² di bacino sono «equivalenti»: km² con l'acqua di Siena
+    flow=A.flow||new Float32Array(A.w*A.h).fill(1),arid=A.arid||new Float32Array(A.w*A.h).fill(0.9),ckm=cm*cm/1e6;
   // fotogrammi del calcolo: maschera ridotta (lato <= 420), al massimo una ogni 110 ms; ogni blocco prende il valore piu' alto (i fiumi sottili restano)
   let tLive=0;const due=()=>{const t=Date.now();if(t-tLive<110)return false;tLive=t;return true},qL=Math.max(1,Math.ceil(Math.max(W,H)/420)),wL=Math.ceil(W/qL),hL=Math.ceil(H/qL);
   const frame=(kind,val)=>{const m=new Uint8Array(wL*hL);for(let r=0;r<H;r++){const o=((r/qL)|0)*wL;for(let c=0;c<W;c++){const v=val(r*W+c),j=o+((c/qL)|0);if(v>m[j])m[j]=v}}live("mask",{kind,m,w:wL,h:hL})};
@@ -93,12 +95,12 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   for(const[i0]of(A.inflow||[])){const r0=(i0/W)|0,c0=i0%W,z0=dem[i0],R0=Math.round(4000/cm);
     for(let r=Math.max(0,r0-R0);r<=Math.min(H-1,r0+R0);r++)for(let c=Math.max(0,c0-R0);c<=Math.min(W-1,c0+R0);c++){const i=r*W+c;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<z0+5)noSeed[i]=1}}
   const{f,recv,order}=hydroCore(dem,W,H,low,noSeed,done=>{if(due())frame("flood",i=>done[i])});
-  const acc=new Float32Array(N).fill(1);for(const[i,k]of(A.inflow||[]))acc[i]+=k/ckm;const thr=K.river/ckm;
+  const acc=Float32Array.from(flow);for(const[i,k]of(A.inflow||[]))acc[i]+=k/ckm;const thr=K.river/ckm;
   // l'acqua scende dalle quote alte alle basse: i fiumi crescono da monte a valle, 14 fotogrammi lungo il ciclo
   {const cut=Math.ceil(N/14);for(let k=0;k<N;k++){const i=order[k];if(recv[i]>=0)acc[recv[i]]+=acc[i];if(k%cut==cut-1)frame("rivers",j=>acc[j]>=thr?1:0)}}
-  const stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N);
+  const stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N),rq=new Float32Array(N); // rq: acqua del fiume dove la cella scola
   for(let i=0;i<N;i++)stream[i]=acc[i]>=thr;
-  for(let k=N-1;k>=0;k--){const i=order[k];ref[i]=(stream[i]||recv[i]<0)?dem[i]:ref[recv[i]];hand[i]=dem[i]-ref[i]}
+  for(let k=N-1;k>=0;k--){const i=order[k];const own=stream[i]||recv[i]<0;ref[i]=own?dem[i]:ref[recv[i]];rq[i]=own?acc[i]*ckm:rq[recv[i]];hand[i]=dem[i]-ref[i]}
   const sea=new Uint8Array(N),q=[];for(let i=0;i<N;i++){const r=(i/W)|0,c=i%W;if(dem[i]<=0.3&&(low&&low[i]?low[i]==3:r==0||c==0||r==H-1||c==W-1)){sea[i]=1;q.push(i)}}
   while(q.length){const i=q.pop(),r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(!sea[j]&&dem[j]<=0.3&&!(low&&low[j]&&low[j]<3)){sea[j]=1;q.push(j)}}}
   // isolotti di pochi pixel in mare (v0.20): sotto 2 ha e circondati solo dal mare sono errori del rilievo o scogli: diventano mare
@@ -110,7 +112,10 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
    if(gone)log(`Rilievo: ${gone} celle di isolotti minuscoli tolte dal mare`)}
   // A2: umido potenziale; nucleo persistente (conche chiuse, quasi al livello del fiume) = palude anche se vicino ai villaggi
   let wet=new Uint8Array(N),core=new Uint8Array(N);
-  for(let i=0;i<N;i++){const dep=f[i]-dem[i];wet[i]=((hand[i]<K.hand&&slope[i]<2)||(dep>0.5&&slope[i]<1.5))?1:0;core[i]=((dep>0.8&&slope[i]<1)||(hand[i]<0.8&&slope[i]<0.8&&!stream[i]))?1:0}
+  for(let i=0;i<N;i++){const dep=f[i]-dem[i];// dove scorre piu' acqua la falda e' piu' alta: le soglie seguono la radice cubica dell'acqua. Una conca dove non scorre quasi niente resta asciutta.
+    // Un fiume grande porta acqua da lontano: la sua piana e' umida anche nel deserto (Nilo)
+    const hf=Math.max(0.3,Math.min(1.6,Math.cbrt(flow[i]))),full=flow[i]>0.15;
+    wet[i]=((hand[i]<K.hand*(rq[i]>=3000?Math.max(1,hf):hf)&&slope[i]<2)||(dep>0.5&&slope[i]<1.5&&full))?1:0;core[i]=((dep>0.8&&slope[i]<1&&full)||(hand[i]<0.8*hf&&slope[i]<0.8&&!stream[i]&&full))?1:0}
   const morph=(a,er)=>{const o=new Uint8Array(N);for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=er?1:0;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const x=a[Math.min(H-1,Math.max(0,r+dr))*W+Math.min(W-1,Math.max(0,c+dc))];if(er&&!x)v=0;if(!er&&x)v=1}o[r*W+c]=v}return o};
   wet=morph(morph(wet,1),0);core=morph(morph(core,1),0);for(let i=0;i<N;i++){if(sea[i]){wet[i]=0;core[i]=0}if(!wet[i])core[i]=0}
   const rivers=new Uint8Array(N),openW=new Uint8Array(N),land=new Uint8Array(N),nav=new Uint8Array(N);
@@ -129,16 +134,18 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   // ALLAGATO = ACQUA (v0.19): la palude persistente (conche e fondovalle quasi al livello del fiume) si genera come acqua, non come classe a se'
   for(let i=0;i<N;i++){if(sea[i]||core[i])openW[i]=1;land[i]=openW[i]?0:1}
   // ===== UMIDITA' DEL SUOLO in 4 classi (v0.19). Indici pubblicati: TWI (Beven e Kirkby 1979) per l'umidita' relativa, HAND (Renno' 2008, Nobre 2011)
-  // per la falda vicina alla superficie. 0 arido = TWI sotto il 30° percentile della zona (asciutto RELATIVO: il clima non e' nei dati);
+  // per la falda vicina alla superficie. 0 arido = TWI basso: il 30% piu' asciutto della zona con il clima di Siena, di piu' dove piove meno (v0.28);
   // 1 medio = il resto; 2 umido = falda vicina (HAND < 3 m e quasi piano, o conca); 3 allagato = gia' trasformato in acqua sopra
   const twi=new Float32Array(N);for(let i=0;i<N;i++)twi[i]=Math.log(acc[i]*cm/(Math.tan(slope[i]*Math.PI/180)+0.001));
   const ts=new Float32Array(Math.ceil(N/5));for(let i=0,k=0;i<N;i+=5)ts[k++]=twi[i];ts.sort();
-  let m30=0;while(m30/ts.length<0.3)m30++;const dry=ts[m30-1]; // arido: meno del 30% del campione sta sotto
-  const hum=new Uint8Array(N);for(let i=0;i<N;i++)hum[i]=!land[i]?(core[i]?3:1):wet[i]?2:dry<twi[i]?1:0;
+  const dryAt=i=>ts[Math.max(0,Math.floor(ts.length*Math.max(0.05,Math.min(0.95,0.27/arid[i])))-1)];
+  const hum=new Uint8Array(N);for(let i=0;i<N;i++)hum[i]=!land[i]?(core[i]?3:1):wet[i]?2:dryAt(i)<twi[i]?1:0;
   // fertilita' per classe (ipotesi): arido 0,75, medio 1, umido 0,6 (suoli pesanti, ristagno); lisciata a scala di campo
   const HF=[0.75,1,0.6,0];let moist=new Float32Array(N);for(let i=0;i<N;i++)moist[i]=HF[hum[i]];
   moist=gauss(moist,W,H,Math.max(1,400/cm));
-  const suit=new Float32Array(N);for(let i=0;i<N;i++)suit[i]=Math.exp(-((slope[i]/8)**2))*moist[i]*land[i];
+  // quanto si coltiva senza irrigare: tutto sopra 0,5, niente sotto 0,1. La terra umida lungo i fiumi si coltiva anche nel deserto (Nilo)
+  const farmable=i=>wet[i]?1:Math.max(0,Math.min(1,(arid[i]-0.1)/0.4));let nfarm=0,nl=0;for(let i=0;i<N;i++)if(land[i]){nl++;nfarm+=farmable(i)}const live1=nl?nfarm/nl:1;
+  const suit=new Float32Array(N);for(let i=0;i<N;i++)suit[i]=Math.exp(-((slope[i]/8)**2))*moist[i]*land[i]*farmable(i);
   // ===== 2. INSEDIAMENTI: punteggio di sito + genius loci
   // fotografie dei passi per il disegno progressivo (v0.21): la pagina le disegna mentre il calcolo va avanti
   snap(1,{W,H,cm,ckm,dem,wet,core,rivers,openW,nav,acc,recv,stream,land,sea});
@@ -160,7 +167,7 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
     let bi=r*W+c,R0=Math.max(1,Math.round(300/cm));for(let dr=-R0;dr<=R0;dr++)for(let dc=-R0;dc<=R0;dc++){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=H||cc>=W)continue;const k=rr*W+cc;if(site[k]>site[bi])bi=k}
     if(!land[bi])continue;cand.push({i:bi,r:(bi/W)|0,c:bi%W,loci:p.cls,name:p.name,hist:p.hist||0,sc:site[bi]*(1+K.gl*((LOCI[p.cls]||0.1)+0.3*Math.min(4,p.hist||0)))})}
   // senza localita' moderne (o troppo poche): siti migliori dal solo rilievo, a distanza minima di ~2 km
-  const km2=N*ckm,P=T.d*km2,Pu=P*T.u/100,Pr=P-Pu;
+  const km2=N*ckm*live1,P=T.d*km2,Pu=P*T.u/100,Pr=P-Pu;
   const nWant=Math.round(Pr/K.vil);   // villaggio medio ~180 ab (ipotesi; Domesday ~20 famiglie)
   if(cand.length<nWant*0.5){const sp=Math.max(2,Math.round(2000/cm)),taken=new Uint8Array(N);
     const idx=topK(site,land,Math.min(N,Math.max(nWant*400,20000)));for(const i of idx){if(cand.length>=nWant)break;if(taken[i])continue;const r=(i/W)|0,c=i%W;
@@ -180,7 +187,7 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   // distanza dal centro abitato piu' vicino: in linea d'aria (senza costo) o a fatica (costo medio tra le due celle, per la distanza)
   const dij=cost=>{const d=new Float64Array(N).fill(Infinity),hq=new Heap(4096);for(const n of nodes){const i=n.r*W+n.c;d[i]=0;hq.push(0,i)}
     let np=0;while(hq.size){if((++np&2047)==0&&due())frame("reach",i=>d[i]<Infinity&&land[i]?1:0);const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W,ci=cost?cost[i]:0;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*(cost?(ci+cost[j])/2:1);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
-  const de=dij(null);let nland=0;for(let i=0;i<N;i++)nland+=land[i];const qa=quota(T.d),nopen=Math.floor(qa*nland);
+  const de=dij(null);let nland=0;for(let i=0;i<N;i++)nland+=land[i];const qa=quota(T.d),nopen=Math.floor(qa*nland*live1);
   const openPass=(cost)=>{const dc=dij(cost),pot=new Float32Array(N);
     for(let i=0;i<N;i++)pot[i]=(g1[i]+0.15*g2[i])*Math.exp(-Math.max(0,dc[i]-de[i])*cm/(K.fatica*1000));
     const lv=Float32Array.from(pot.filter((_,i)=>i%7==0&&land[i])).sort();const p99=lv[Math.floor(lv.length*0.99)]||1;
@@ -248,14 +255,15 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   for(let i=0;i<N;i++)if(op[i])cls[i]=3;cover();
   const pm=new Uint8Array(N);for(let i=0;i<N;i++)pm[i]=op[i]&&slope[i]>2&&slope[i]<15&&Math.abs(asp[i]-180)<70&&!wet[i]?1:0;
   for(const i of topK(score,pm,Math.floor(per*nop)))cls[i]=2;cover();
-  const am=new Uint8Array(N);for(let i=0;i<N;i++)am[i]=op[i]&&!wet[i]&&cls[i]!=2?1:0;for(const i of topK(score,am,Math.floor(sem*nop)))cls[i]=1;cover();
+  const am=new Uint8Array(N);for(let i=0;i<N;i++)am[i]=op[i]&&(!wet[i]||arid[i]<0.4)&&cls[i]!=2?1:0;for(const i of topK(score,am,Math.floor(sem*nop)))cls[i]=1;cover();
   if(lan>0){const lm=new Uint8Array(N);for(let i=0;i<N;i++)lm[i]=op[i]&&cls[i]==3&&!wet[i]?1:0;for(const i of topK(score,lm,Math.floor(lan*nop),true))cls[i]=4}
   // ROCCIA (v0.19, ipotesi da studi di versante): dove la pendenza non trattiene il suolo. Oltre 40° ovunque; oltre 30° se il suolo e' arido
   // (la soglia di copertura vegetale scende nei versanti piu' secchi). L'umido non aperto resta bosco (bosco umido): niente piu' palude
   // LIMITE DEL BOSCO (v0.19, approssimazione di un fatto misurato: Koerner e Paulsen 2004, isoterma ~6,4 °C della stagione vegetativa):
   // ~2.100 m nelle Alpi a 46°N, ~90 m in meno per grado di latitudine. Sopra, il bosco lascia il posto al prato alpino
-  const tree=Math.max(0,2100-90*(Math.abs(T.lat||46)-46));
-  for(let i=0;i<N;i++){if(cls[i]==5&&dem[i]>tree)cls[i]=3;if(land[i]&&!op[i]&&(slope[i]>40||(hum[i]==0&&slope[i]>30)))cls[i]=8;if(!land[i])cls[i]=7}
+  const tree=Math.max(0,Math.min(4000,2100-90*(Math.abs(T.lat||46)-46)));
+  // SECCO (v0.28): sotto 0,4 il bosco non sta in piedi e diventa Landa (macchia, steppa); sotto 0,15 il suolo e' nudo (Roccia: deserto). Lungo i fiumi resta bosco
+  for(let i=0;i<N;i++){if(cls[i]==5&&dem[i]>tree)cls[i]=3;if(cls[i]==5&&!wet[i]&&arid[i]<0.4)cls[i]=arid[i]<0.15?8:4;if(land[i]&&!op[i]&&(slope[i]>40||(hum[i]==0&&slope[i]>30)))cls[i]=8;if(!land[i])cls[i]=7}
   cover();
   // superficie costruita dei centri (v0.20): non e' piu' una copertura (la copertura resta quella sotto), serve al dettaglio fine e alle statistiche
   const built=new Uint8Array(N);

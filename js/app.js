@@ -4,7 +4,7 @@
   const HM = window.HM, { H, D, $, fmt, esc, st, log, map, redraw, reqRedraw, mpp, autoLevel, autoView, selLevel, curLevel, resLevel, zoneLevel, lvKey, isWater, cellBounds, elevOf,
     COV, USE, TER, PACE, ROADN, setPalette, STEPS, rasterStep, mapRender, startGen, cancelGen, applySource, autoDetail, scheduleDetail, svgText, trip, tripStart, tripAdd, tripClick, legend, legendNew } = HM;
 
-  const VERSION = "0.27"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
+  const VERSION = "0.28"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
 
   // ---------------------------------------------------------------- livelli
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(l =>
@@ -155,7 +155,7 @@
     if (c) { const { L, h } = c, tot = h.n || 1, top = [...h.cnt].map((v, k) => [v / tot, k]).filter(v => v[0] >= 0.03).sort((a, b) => b[0] - a[0]).slice(0, 4), e = elevOf(L, h), own = L >= st.res.Lmin;
       html = `<b>${H.id(L, h.q, h.r)}</b> · ${H.lv(L).area}<br>` + (own ? `<span class="muted">Terreno</span> <b>${TER[h.ter][0]}</b>, quota media ${fmt(h.elev)} m, pendenza media ${fmt(h.slope)}%<br>` : e == null ? "" : `<span class="muted">Terreno</span> quota ${fmt(e)} m (dalla casella L${st.res.Lmin})<br>`) + `<span class="muted">Copertura</span><br>` +
         top.map(([f, k]) => `<i class="sw" style="background:${COV[k][1]}"></i>${COV[k][0]} ${fmt(f * 100)}% <span class="muted">(${USE[k]})</span>`).join("<br>");
-      if (own) html += `<br><span class="muted">Elementi</span> ` + (h.road ? ROADN[h.road] : "nessuno") + `<br>Marcia: <b>${PACE[h.pace][0]}</b>` + `<br>Fiume: ${h.riv >= 10 ? `bacino ${fmt(h.riv)} km²${h.nav ? ", navigabile" : ""}` : "nessuno"}` +
+      if (own) html += `<br><span class="muted">Elementi</span> ` + (h.road ? ROADN[h.road] : "nessuno") + `<br>Marcia: <b>${PACE[h.pace][0]}</b>` + `<br>Fiume: ${h.riv >= 10 ? `portata media ~${fmt(HexClimate.cubicMetres(h.riv), HexClimate.cubicMetres(h.riv) < 10 ? 1 : 0)} m³/s${h.nav ? ", navigabile" : ""}` : "nessuno"}` +
         `<br>Abitanti nei centri: ${h.pop ? `~${fmt(h.pop)}${h.name ? " · " + esc(h.name) : ""}${h.town ? " (città)" : ""}` : "nessun centro (case sparse non contate)"}` + (h.rel ? `<br><span class="muted small">Valori dalla media delle 25 caselle sotto.</span>` : ""); }
     const Lz = zoneLevel(); if (!c) html = `<b>Zona L${Lz}</b> · ${H.lv(Lz).area}<br>${H.lv(Lz).example}`;
     html += `<br><span class="muted small">${fmt(lat, 5)}, ${fmt(lng, 5)}</span>` +
