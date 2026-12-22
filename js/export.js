@@ -5,7 +5,7 @@
   // ---------------------------------------------------------------- esportazione SVG e PNG
   function svgText(noInk) {
     const R = st.res, sc = sceneSvg(), L = sc.L, id = H.id(R.sel.L, R.sel.q, R.sel.r), ink = st.sepia && !noInk;
-    const defs = sc.defs + (ink ? INK_DEFS : ""), body = ink ? `<g filter="url(#ink)">\n${sc.body}\n</g>` : sc.body;
+    const defs = ink ? INK_DEFS : "", body = ink ? `<g filter="url(#ink)">\n${sc.body}\n</g>` : sc.body;
     return { svg: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sc.vw} ${sc.vh}" width="${Math.round(1600 * sc.w / Math.max(sc.w, sc.hh))}" height="${Math.round(1600 * sc.hh / Math.max(sc.w, sc.hh))}">\n<title>HexMaps ${id}, anno ${R.year}, caselle L${L}</title>\n<!-- coordinate: metri della griglia HexMaps (LAEA centrata su ${H.origin().map(v => v.toFixed(5)).join(", ")}), y verso sud -->\n${defs ? `<defs>${defs}</defs>\n` : ""}${body}\n</svg>`, name: `hexmaps-${id.replace(/:/g, "_")}-${R.year}-L${L}` };
   }
   const download = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); };

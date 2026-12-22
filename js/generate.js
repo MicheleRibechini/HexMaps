@@ -2,7 +2,7 @@
 // Il disegno dei risultati e' in draw.js e raster.js; qui i dati e i passi del calcolo. I comandi dell'interfaccia (selInfo, fitCell...) si chiamano tramite HM.
 (function () {
   "use strict";
-  const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, mpp, curLevel, visible, viewPad, cellBounds, NC, covOf, terOf, revealOverlay, rasterOf } = HM;
+  const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, mpp, curLevel, visible, viewPad, NC, covOf, terOf, liveLayer, rasterOf, COV } = HM;
   const fitCell = (...a) => HM.fitCell(...a), selInfo = () => HM.selInfo(), summary = () => HM.summary(), trip = () => HM.trip(), updTpl = () => HM.updTpl(), levelChanged = () => HM.levelChanged(), setStep = (...a) => HM.setStep(...a);
   // archetipo dedotto dall'area (ipotesi): quota e pendenza per la montagna, posizione per le facciate climatiche
   function guessArch(A, lat, lng) {
@@ -19,14 +19,18 @@
   let ENGINE_URL = null;
   // il motore usa d3-delaunay per la rete stradale: il worker lo carica dallo stesso indirizzo della pagina
   const DELAUNAY_SRC = (document.querySelector('script[src*="d3"]') || {}).src || "";
-  function runEngine(A, T, onLog, tok, onSnap) {
+  function engineWorker() { ENGINE_URL = ENGINE_URL || URL.createObjectURL(new Blob([(DELAUNAY_SRC ? `importScripts(${JSON.stringify(DELAUNAY_SRC)});\n` : "") + HM_ENGINE.toString() + "\nconst E=HM_ENGINE();onmessage=e=>{try{if(e.data.hydro){postMessage({S:E.hydroCore(...e.data.hydro)});return}const S=E.generate(e.data.A,e.data.T,s=>postMessage({log:s}),(k,o)=>postMessage({snap:k,o}),(k,o)=>postMessage({live:k,o}));postMessage({S})}catch(err){postMessage({err:String(err&&err.message||err)})}};"], { type: "text/javascript" })); return new Worker(ENGINE_URL); }
+  // il bacino largo (fiumi da monte): solo l'idrologia, nello stesso worker del motore
+  function hydroWorker(dem, w, h, tok) { return new Promise((res, rej) => { let k; try { k = engineWorker(); } catch (e) { res(hydroCore(dem, w, h)); return; }
+    tok.kill = () => { k.terminate(); rej(new Error("annullato")); }; k.onmessage = e => { k.terminate(); e.data.S ? res(e.data.S) : rej(new Error(e.data.err)); }; k.onerror = e => { e.preventDefault(); k.terminate(); res(hydroCore(dem, w, h)); }; k.postMessage({ hydro: [dem, w, h] }); }); }
+  function runEngine(A, T, onLog, tok, onSnap, onLive) {
     return new Promise((res, rej) => {
-      const inPage = () => { try { res(generate(A, T, onLog, onSnap)); } catch (er) { rej(er); } };
-      let w; try { ENGINE_URL = ENGINE_URL || URL.createObjectURL(new Blob([(DELAUNAY_SRC ? `importScripts(${JSON.stringify(DELAUNAY_SRC)});\n` : "") + HM_ENGINE.toString() + "\nconst E=HM_ENGINE();onmessage=e=>{try{const S=E.generate(e.data.A,e.data.T,s=>postMessage({log:s}),(k,o)=>postMessage({snap:k,o}));postMessage({S})}catch(err){postMessage({err:String(err&&err.message||err)})}};"], { type: "text/javascript" })); w = new Worker(ENGINE_URL); }
+      const inPage = () => { try { res(generate(A, T, onLog, onSnap, onLive)); } catch (er) { rej(er); } };
+      let w; try { w = engineWorker(); }
       catch (e) { inPage(); return; } // senza worker (alcuni browser aprendo il file in locale) si calcola nella pagina
       let ok = false;
       tok.kill = () => { w.terminate(); rej(new Error("annullato")); };
-      w.onmessage = e => { const d = e.data; ok = true; if (d.snap) onSnap(d.snap, d.o); else if (d.log != null) onLog(d.log); else if (d.err) { w.terminate(); rej(new Error(d.err)); } else { w.terminate(); res(d.S); } };
+      w.onmessage = e => { const d = e.data; ok = true; if (d.live) onLive(d.live, d.o); else if (d.snap) onSnap(d.snap, d.o); else if (d.log != null) onLog(d.log); else if (d.err) { w.terminate(); rej(new Error(d.err)); } else { w.terminate(); res(d.S); } };
       w.onerror = e => { e.preventDefault(); w.terminate(); if (!ok) inPage(); else rej(new Error(e.message || "errore nel calcolo")); };
       w.postMessage({ A, T });
     });
@@ -35,91 +39,112 @@
   const STAGE = [[/Scarico il rilievo \(/, 4], [/rilievo largo/, 18], [/Applico le regole/, 30], [/^ *Acque/, 34], [/^ *Insediamenti/, 44], [/^ *Apertura 1/, 52], [/^ *Strade/, 58], [/^ *Apertura 2/, 66], [/^ *Apertura 3/, 72], [/^ *Apertura 4/, 77], [/^ *Apertura 5/, 80], [/^ *Copertura/, 84], [/Passo agli esagoni/, 88]];
   function setProg(p) { const b = $("go"); b.hidden = false; b.classList.add("running"); b.style.setProperty("--p", p + "%"); b.disabled = false; b.textContent = `Ricostruendo… ${Math.round(p)}%  ·  Annulla`; }
   function endProg() { const b = $("go"); b.classList.remove("running"); setTimeout(selInfo, 0); }
-  function cancelGen() { if (st.demLay) { map.removeLayer(st.demLay); st.demLay = null; } st.reveal = null; const t = st.gen; if (!t) return; t.dead = true; if (t.kill) t.kill(); st.gen = null; endProg(); busy(false); log("Ricostruzione annullata."); }
-  // QUANTI LIVELLI (v0.21): N livelli in tutto, impostazione di generazione. Si scende sotto la zona fino al livello piu' fine che il rilievo
-  // permette (zoom 13: L3, o L4 vicino all'equatore); i livelli che mancano vanno sopra: l'area calcolata e' l'antenato della zona a Lbot + N - 1
+  function cancelGen() { dropLive(); const t = st.gen; if (!t) return; t.dead = true; if (t.kill) t.kill(); st.gen = null; endProg(); busy(false); log("Ricostruzione annullata."); }
+  // QUANTI LIVELLI (v0.23): N livelli in tutto. Si scende sotto la zona fino al livello piu' fine che il rilievo permette (zoom 13: L3, o L4 vicino
+  // all'equatore); i livelli che mancano vanno sopra. Un rilievo solo regge 4 livelli (ogni livello in piu' chiede 25 volte i pixel: 10 livelli sarebbero
+  // 235.000 celle per lato). Percio' oltre i 4 il calcolo si fa a FASCE annidate, ognuna col suo rilievo: per 10 livelli L3-L6 sulla zona, L6-L9 e L7-L10 attorno.
+  // I livelli sotto il rilievo (L1-L2) li da' il dettaglio fine di OpenStreetMap, avvicinandosi
+  const SPAN = 3; // livelli sotto la casella piu' grande di una fascia
   function planZone(sel, N) { const c = H.center(sel.L, sel.q, sel.r), cm13 = 156543.034 * Math.cos(c[0] * Math.PI / 180) / 8192;
     let floor = 1; while (floor < 10 && H.lv(floor).areaM2 / (cm13 * cm13) < 6) floor++;
-    const Lbot = Math.min(10, Math.max(floor, sel.L - N + 1)), Ltop = Math.min(10, Math.max(sel.L, Lbot + N - 1)), [q, r] = H.ancestor(sel.L, sel.q, sel.r, Ltop);
-    return { N, Lbot: Math.min(Lbot, Ltop), top: { L: Ltop, q, r } }; }
+    const Lbot = Math.min(10, Math.max(floor, sel.L - N + 1)), Ltop = Math.min(10, Math.max(sel.L, Lbot + N - 1));
+    // la casella di livello T che contiene la zona, o quella al suo centro se la zona e' piu' grande
+    const cell = T => { if (T >= sel.L) { const [q, r] = H.ancestor(sel.L, sel.q, sel.r, T); return { L: T, q, r }; } const k = 5 ** (sel.L - T); return { L: T, q: sel.q * k, r: sel.r * k }; };
+    const bands = []; for (let b = Lbot; ; b += SPAN) { const t = Math.min(Ltop, b + SPAN); bands.push({ top: cell(t), bot: Math.min(b, Math.max(Lbot, t - SPAN)) }); if (t >= Ltop) break; }
+    // prima la fascia della zona (si vede subito quello che si e' chiesto), poi le piu' fini, poi i dintorni sempre piu' larghi
+    const main = bands.findIndex(b => b.top.L >= sel.L), order = [bands[main], ...bands.slice(0, main).reverse(), ...bands.slice(main + 1)];
+    return { N, Lbot: Math.min(Lbot, Ltop), Ltop, bands: order, top: order[0].top }; }
+  // unisce le fasce in una mappa sola: per ogni livello vale la fascia che copre piu' terreno. main = la fascia della zona (passi 1-7, riepilogo), fine = la piu' fine (dettaglio)
+  function mergeBands(bands, info) { const by = [...bands].sort((a, b) => b.Lsel - a.Lsel), lv = {}; for (const b of by) for (let L = b.Lmin; L <= b.Lsel; L++) if (!lv[L]) { lv[L] = b.lv[L]; lv[L].band = b; }
+    const top = by[0], fine = by[by.length - 1], main = bands[0];
+    return { ...info, bands: by, main, fine, lv, S: main.S, A: main.A, T: main.T, sel: top.sel, Lsel: top.Lsel, Lmin: fine.Lmin, eMin: Math.min(...by.map(b => b.eMin)), eMax: Math.max(...by.map(b => b.eMax)), rasters: {} }; }
+  // il contorno esatto di una casella (unione dei discendenti) sporge fino al 25% oltre l'esagono regolare
+  const bboxOf = ({ L, q, r }) => { const lats = [], lngs = [], Ld = Math.max(1, L - 2); for (const [a, b] of H.descendants(L, q, r, Ld)) for (const [la, lo] of H.corners(Ld, a, b)) { lats.push(la); lngs.push(lo); } return { S: Math.min(...lats), N: Math.max(...lats), W: Math.min(...lngs), E: Math.max(...lngs) }; };
+  const boundsOf = (g, W, Hh) => [[D.py2lat(g.py0 + Hh, g.z), D.px2lon(g.px0, g.z)], [D.py2lat(g.py0, g.z), D.px2lon(g.px0 + W, g.z)]];
+  // sotto L6 le regole usano i dintorni: il rilievo e' quello della casella L6 che contiene la zona (una casella L4 sola sarebbe 15 pixel)
+  const around = t => { if (t.L >= 6) return t; const [q, r] = H.ancestor(t.L, t.q, t.r, 6); return { L: 6, q, r }; };
+  const dropLive = () => { if (st.live) { st.live.remove(); st.live = null; } };
   async function startGen() {
-    if (!st.sel || st.gen) return; const tok = st.gen = { dead: false, t0: performance.now() };
-    // subito: la camera inquadra l'area che verra' calcolata, e parte l'animazione d'attesa (niente schermo fermo mentre si scarica)
-    st.plan = planZone(st.sel, Math.max(1, Math.min(10, +$("nlev").value || 4))); { const t = st.plan.top, c = H.center(t.L, t.q, t.r); fitCell(t.L, c[0], c[1]); } waitAnim(); $("log").textContent = ""; st.route = null; busy(true); setProg(1);
+    if (!st.sel || st.gen) return; const tok = st.gen = { dead: false, t0: performance.now(), moved: false };
+    const P = st.plan = planZone(st.sel, Math.max(1, Math.min(10, +$("nlev").value || 4))), nb = P.bands.length, L0 = st.lockLevel; let bi = 0;
+    const prog = p => setProg((bi + p / 100) / nb * 100);
+    // la camera segue il calcolo finche' l'utente non la muove
+    const frameCell = t => { if (tok.moved) return; const c = H.center(t.L, t.q, t.r); fitCell(t.L, c[0], c[1]); };
+    frameCell(P.top); waitAnim(); $("log").textContent = ""; st.route = null; busy(true); prog(1);
     const chk = () => { if (tok.dead) throw new Error("annullato"); };
-    const lg = m => { if (tok.dead) return; log(m); for (const [re, p] of STAGE) if (re.test(m)) { setProg(p); break; } };
+    const lg = m => { if (tok.dead) return; log(m); for (const [re, p] of STAGE) if (re.test(m)) { prog(p); break; } };
     await new Promise(r => setTimeout(r, 20));
     try {
-      // il contorno esatto di una casella (unione dei discendenti) sporge fino al 25% oltre l'esagono regolare
-      const sel = st.sel, bboxOf = (L, q, r) => { const lats = [], lngs = [], Ld = Math.max(1, L - 2); for (const [a, b] of H.descendants(L, q, r, Ld)) for (const [la, lo] of H.corners(Ld, a, b)) { lats.push(la); lngs.push(lo); } return { S: Math.min(...lats), N: Math.max(...lats), W: Math.min(...lngs), E: Math.max(...lngs) }; };
-      const P = st.plan, top = P.top, box = bboxOf(top.L, top.q, top.r), Lwant = P.Lbot, cmWant = Math.sqrt(H.lv(Lwant).areaM2 / 6);
-      // pixel che servono per arrivare a Lbot su tutta l'area (6 celle per casella, +25% di cornice); oltre 2.400 per lato il browser non regge
-      const need = Math.ceil(Math.sqrt(H.lv(top.L).areaM2 * 1.5) / cmWant), maxPx = Math.max(760, Math.min(2400, need));
-      if (need > 2400) lg(`Attenzione: ${P.N} livelli chiederebbero ${need}×${need} celle; limito a 2.400 per lato, i livelli piu' fini si perdono.`);
-      // località OSM: servivano solo al genius loci (spento dalla v0.19). Non si chiedono piu' in Base: era il passo che poteva durare un minuto
-      const A = await D.loadArea(box, { osm: st.inMode == "adv" && $("osm").checked, maxPx, cmWant }, lg);
-      chk(); if (top.L > sel.L) lg(`${P.N} livelli: sotto la zona si arriva a L${P.Lbot}, gli altri vanno sopra (area calcolata: L${top.L}, ${H.lv(top.L).area}).`);
-      // parametri secondo il livello di input
-      const c = H.center(sel.L, sel.q, sel.r), year = st.inMode == "base" ? 1300 : +$("year").value;
-      let arch = st.inMode == "base" ? "auto" : $("arch").value, why = "";
-      if (arch == "auto") { [arch, why] = guessArch(A, c[0], c[1]); st.lastArch = arch; lg(`Archetipo dedotto: ${ARCH[arch].n} (${why}).`); }
-      let T;
-      if (st.inMode == "adv") T = { d: +$("dens").value, u: +$("urb").value, r: $("regime").value, f: $("fase").value, p: +$("prima").value, k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) };
-      else { const a = archRow(arch, year); T = { d: a.d, u: a.u, r: a.r, f: a.f, p: a.p }; lg(`Anno ${year}: densità ~${a.d} ab/km², ${a.u}% in città, regime ${a.r}, fase ${a.f}.`); }
-      T.lat = c[0]; T.y = year; // per ghiaccio (limite delle nevi) e sabbia
-      demPreview(A); lg("Applico le regole…"); await new Promise(r => setTimeout(r, 30)); const t0 = performance.now();
-      const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, A, tok)); chk();
-      lg(`Regole applicate in ${((performance.now() - t0) / 1000).toFixed(1)} s. Passo agli esagoni…`); await new Promise(r => setTimeout(r, 10));
-      const t1 = performance.now(); st.res = hexify(S, A, top, T, Lwant); st.res.year = year; st.res.arch = arch; lg(`Esagoni L${st.res.Lmin}-L${sel.L} in ${((performance.now() - t1) / 1000).toFixed(1)} s.`);
-      if (st.res.Lmin > Lwant) lg(`Nota: il rilievo scaricato non basta per L${Lwant}; il livello più fine è L${st.res.Lmin}.`);
-      st.res.rasters = {}; $("result").hidden = $("resbar").hidden = $("diary").hidden = false; $("regen").classList.remove("dirty"); summary(); if (st.trip.pts.length > 1) trip();
-      { const top = st.res.lv[st.res.Lsel].hexes[0], mx = Math.max(...top.cnt) / (top.n || 1); if (mx > 0.95) lg(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
-      // la camera inquadra la zona se sullo schermo e' piccola o esce dai bordi (prima restava dov'era: la zona poteva essere un francobollo
-      // di 20 px con pochi pallini, e sembrava vuota o rotta). Livello: automatico secondo lo zoom (A), cosi' le caselle si leggono subito
-      { const zc = H.center(top.L, top.q, top.r), b = cellBounds(top.L, zc[0], zc[1]), sz = map.getSize(), p1 = map.latLngToContainerPoint(b.getNorthWest()), p2 = map.latLngToContainerPoint(b.getSouthEast());
-        const w = Math.abs(p2.x - p1.x), hgt = Math.abs(p2.y - p1.y), inView = map.getBounds().contains(b);
-        // v0.20: L passa al livello piu' fine calcolato (zona L9 → si vedono le caselle del livello minimo), la camera inquadra tutta la zona
-        st.lockLevel = st.res.Lmin; if (!inView || (w < sz.x * 0.45 && hgt < sz.y * 0.45)) fitCell(top.L, zc[0], zc[1]); else levelChanged(); }
-      updTpl(); await playSteps(tok);
-      selInfo(); lg(`Fatto. Shift + rotella o la scala a destra cambiano L (caselle e taglia della prossima zona); da L3 in giù il dettaglio fine arriva da solo.`);
+      const sel = st.sel, bands = [], c = H.center(sel.L, sel.q, sel.r), year = st.inMode == "base" ? 1300 : +$("year").value; let T = null, arch = "";
+      const nFine = Math.max(0, Math.min(P.N - (P.Ltop - P.Lbot + 1), P.Lbot - 1));
+      lg(`${P.N} livelli: da L${P.Lbot - nFine} a L${P.Ltop}` + (nb > 1 ? `, in ${nb} aree una dentro l'altra (${P.bands.map(b => `L${b.bot}-L${b.top.L}`).join(", ")})` : "") + (nFine ? `. L${P.Lbot - nFine}${nFine > 1 ? `-L${P.Lbot - 1}` : ""} arrivano da OpenStreetMap quando ti avvicini` : "") + ".");
+      for (const band of P.bands) {
+        const { top, bot } = band; if (bi) { frameCell(top); lg(`Area L${top.L} (${H.lv(top.L).area})…`); }
+        const cmWant = Math.sqrt(H.lv(bot).areaM2 / 6), need = Math.ceil(Math.sqrt(H.lv(top.L).areaM2 * 1.5) / cmWant), maxPx = Math.max(900, Math.min(2400, need));
+        // il rilievo si disegna un pezzo per volta, mentre arriva
+        let live = null; const onTile = (G, tx, ty) => { if (tok.dead) return; if (!live) { dropLive(); live = st.live = liveLayer(boundsOf(G, G.w, G.h), G.w, G.h, st.opacity); } live.push("tile", { img: reliefImg(G, tx, ty, 256), tx: Math.max(0, tx), ty: Math.max(0, ty) }); };
+        // localita' OSM: servivano solo al genius loci (spento dalla v0.19). Non si chiedono in Base: era il passo che poteva durare un minuto
+        const A = await D.loadArea(bboxOf(around(top)), { osm: st.inMode == "adv" && $("osm").checked, maxPx, cmWant, onWide: (g, a, b, f) => { if (!tok.dead && live) live.push("row", { f }); }, hydro: (d, w, h) => hydroWorker(d, w, h, tok) }, lg, onTile); chk();
+        if (!T) { // parametri secondo il livello di input, uguali per tutte le fasce
+          let why = ""; arch = st.inMode == "base" ? "auto" : $("arch").value;
+          if (arch == "auto") { [arch, why] = guessArch(A, c[0], c[1]); st.lastArch = arch; lg(`Archetipo dedotto: ${ARCH[arch].n} (${why}).`); }
+          if (st.inMode == "adv") T = { d: +$("dens").value, u: +$("urb").value, r: $("regime").value, f: $("fase").value, p: +$("prima").value, k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) };
+          else { const a = archRow(arch, year); T = { d: a.d, u: a.u, r: a.r, f: a.f, p: a.p }; lg(`Anno ${year}: densità ~${a.d} ab/km², ${a.u}% in città, regime ${a.r}, fase ${a.f}.`); }
+          T.lat = c[0]; T.y = year; }
+        live.push("base", { img: reliefImg({ w: A.w, h: A.h, dem: A.dem, z: A.grid.z, py0: A.grid.py0 }, 0, 0, Math.max(A.w, A.h)) });
+        lg("Applico le regole…"); const t0 = performance.now();
+        const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, A, tok, live), (op, o) => { if (!tok.dead) live.push(op, o); }); chk();
+        lg(`Regole applicate in ${((performance.now() - t0) / 1000).toFixed(1)} s. Passo agli esagoni…`); stepUI(5);
+        const t1 = performance.now(); live.now("base", { img: rasterOf(5, S, null) });
+        const R = await hexify(S, A, top, T, bot, live, f => { chk(); prog(88 + 12 * f); }); chk();
+        lg(`Esagoni L${R.Lmin}-L${top.L} in ${((performance.now() - t1) / 1000).toFixed(1)} s.`); if (R.Lmin > bot) lg(`Nota: il rilievo scaricato non basta per L${bot}; qui il livello più fine è L${R.Lmin}.`);
+        bands.push(R); st.res = mergeBands(bands, { year, arch }); tok.res = st.res;
+        dropLive(); $("result").hidden = $("resbar").hidden = $("diary").hidden = false; $("regen").classList.remove("dirty"); summary(); setStep(7); bi++; prog(0);
+      }
+      if (st.trip.pts.length > 1) trip();
+      { const m = st.res.main, h = m.lv[m.Lsel].hexes[0], mx = Math.max(...h.cnt) / (h.n || 1); if (mx > 0.95) lg(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
+      // fine: la camera torna sulla zona (se l'utente non l'ha mossa) e L e' il livello piu' fine che li' si legge davvero. Prima L diventava il piu' fine
+      // calcolato anche se illeggibile: la scala diceva L3 e sullo schermo c'erano caselle L6 o L7
+      if (!tok.moved) fitCell(sel.L, c[0], c[1], false); if (st.lockLevel == L0) st.lockLevel = Math.min(sel.L, Math.max(st.res.Lmin, HM.minVisLevel()));
+      levelChanged(); updTpl(); selInfo(); lg(`Fatto: da L${st.res.Lmin} a L${st.res.Lsel}. Shift + rotella o la scala a destra cambiano L (caselle e taglia della prossima zona).`);
       if (sel.L <= 5) setTimeout(() => autoDetail(true, sel), 400); // zona piccola: il dettaglio fine si fa subito su tutta la zona
-    } catch (e) { if (st.demLay) { map.removeLayer(st.demLay); st.demLay = null; } if (tok.dead || e.message == "annullato") return; lg("Errore: " + e.message); console.error(e); }
+    } catch (e) { if (!tok.dead) dropLive(); if (tok.dead || e.message == "annullato") return; lg("Errore: " + e.message); console.error(e); }
     finally { if (st.gen === tok) { st.gen = null; endProg(); busy(false); } }
   }
+  // l'utente che muove la mappa durante il calcolo tiene il comando della camera
+  map.on("dragstart", () => { if (st.gen) st.gen.moved = true; }); map.getContainer().addEventListener("wheel", () => { if (st.gen) st.gen.moved = true; }, { passive: true, capture: true });
 
-  // animazione d'attesa: le caselle dell'area calcolata si accendono a onde finche' non arriva il rilievo
-  function waitAnim() { const tick = () => { if (!st.gen || st.demLay) return; redraw(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
-  // passi fotografati dal motore mentre calcola: si disegnano subito, a blocchi, sopra il rilievo
-  function snapStep(k, o, A, tok) { if (tok.dead) return; const S = snapStep.S = k == 1 ? { A } : snapStep.S; Object.assign(S, o); if (k == 1) S.A = { dem: o.dem, places: [] };
-    const g = A.grid, b = [[D.py2lat(g.py0 + S.H, g.z), D.px2lon(g.px0, g.z)], [D.py2lat(g.py0, g.z), D.px2lon(g.px0 + S.W, g.z)]], old = st.demLay;
-    st.demLay = revealOverlay(rasterOf(k, S, null), b, S.W, S.H, 500, st.opacity); if (old) setTimeout(() => map.hasLayer(old) && map.removeLayer(old), 520);
-    [...$("steps").children].forEach((bt, i) => { bt.classList.toggle("on", i == k); bt.classList.toggle("done", i < k); }); }
-  // rilievo in grigi (quota + ombreggiatura), mostrato mentre le regole girano nel worker
-  function demPreview(A) { if (st.demLay) { map.removeLayer(st.demLay); st.demLay = null; }
-    const W = A.w, Hh = A.h, dem = A.dem, cv = document.createElement("canvas"); cv.width = W; cv.height = Hh; const x = cv.getContext("2d"), im = x.createImageData(W, Hh), d = im.data;
-    let lo = 1e9, hi = -1e9; for (let i = 0; i < W * Hh; i += 7) { lo = Math.min(lo, dem[i]); hi = Math.max(hi, dem[i]); }
-    for (let r = 0; r < Hh; r++) for (let c = 0; c < W; c++) { const i = r * W + c, e = dem[i], sh = Math.max(-1, Math.min(1, (dem[i] - dem[Math.max(0, r - 1) * W + Math.max(0, c - 1)]) / (A.cm || 30)));
-      const v = e <= 0 ? 90 : 70 + 150 * (e - lo) / Math.max(1, hi - lo) + 40 * sh, o = i * 4; d[o] = e <= 0 ? 70 : v; d[o + 1] = e <= 0 ? 105 : v; d[o + 2] = e <= 0 ? 150 : v; d[o + 3] = 255; }
-    x.putImageData(im, 0, 0); const g = A.grid, b = [[D.py2lat(g.py0 + Hh, g.z), D.px2lon(g.px0, g.z)], [D.py2lat(g.py0, g.z), D.px2lon(g.px0 + W, g.z)]];
-    st.demLay = revealOverlay(cv.toDataURL(), b, W, Hh, 1500, st.opacity); }
-  // a calcolo finito: i passi 1-3 si sono gia' visti mentre il motore calcolava; coperture e strade (4-5) compaiono a blocchi, poi le caselle a gruppi
-  async function playSteps(tok) { const wait = ms => new Promise(r => setTimeout(r, ms));
-    for (let k = 4; k <= 5; k++) { if (tok.dead) return; setStep(k, 380); if (st.demLay) { map.removeLayer(st.demLay); st.demLay = null; } await wait(450); }
-    if (tok.dead) return; st.reveal = { t0: performance.now(), dur: 1000 }; setStep(7); await wait(1050); redraw(); }
-  function hexify(S, A, sel, T, Lwant) {
+  // animazione d'attesa: le caselle dell'area calcolata si accendono a onde finche' non arriva il primo pezzo di rilievo
+  function waitAnim() { const tick = () => { if (!st.gen || st.live || st.gen.res) return; redraw(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+  const stepUI = k => [...$("steps").children].forEach((bt, i) => { bt.classList.toggle("on", i == k); bt.classList.toggle("done", i < k); });
+  // un passo finito diventa il fondo su cui si disegnano i fotogrammi del passo dopo
+  function snapStep(k, o, A, tok, live) { if (tok.dead) return; const S = snapStep.S = k == 1 ? { A } : snapStep.S; Object.assign(S, o); if (k == 1) S.A = { dem: o.dem, places: [] };
+    live.push("base", { img: rasterOf(k, S, null) }); stepUI(k); }
+  // rilievo in grigi (quota assoluta su scala di radice + ombreggiatura): stessa resa per un pezzo solo e per tutta l'area. tx, ty: angolo del pezzo nella griglia
+  function reliefImg(G, tx, ty, n) { const x0 = Math.max(0, tx), y0 = Math.max(0, ty), x1 = Math.min(G.w, tx + n), y1 = Math.min(G.h, ty + n), w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), dem = G.dem, W = G.w, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const x = cv.getContext("2d"), im = x.createImageData(w, h), d = im.data, cm = 156543.034 * Math.cos(D.py2lat(G.py0 + G.h / 2, G.z) * Math.PI / 180) / 2 ** G.z;
+    for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) { const e = dem[r * W + c], sh = Math.max(-1, Math.min(1, (e - dem[Math.max(y0, r - 1) * W + Math.max(x0, c - 1)]) / cm * 2)), v = 80 + 130 * Math.min(1, Math.sqrt(Math.max(0, e) / 2500)) + 45 * sh, o = ((r - y0) * w + c - x0) * 4;
+      d[o] = e <= 0 ? 70 : v; d[o + 1] = e <= 0 ? 105 : v; d[o + 2] = e <= 0 ? 150 : v; d[o + 3] = 255; }
+    x.putImageData(im, 0, 0); return cv; }
+  // passaggio agli esagoni. Gira nella pagina ma a fette da 40 ms: tra una e l'altra la pagina respira e le caselle calcolate si vedono comparire
+  async function hexify(S, A, sel, T, Lwant, live, onProg) {
+    let tY = performance.now(); const breathe = async f => { if (performance.now() - tY < 40) return; onProg(f); await new Promise(r => setTimeout(r, 0)); tY = performance.now(); };
     const { W, H: Hh, cm } = S, N = W * Hh, gz = A.grid.z;
-    let Lmin = sel.L - 1; while (Lmin > Math.max(1, Lwant || 1) && H.lv(Lmin - 1).areaM2 / (cm * cm) >= 6) Lmin--;
+    let Lmin = Math.min(sel.L, Math.max(sel.L - 1, Lwant || 1)); while (Lmin > Math.max(1, Lwant || 1) && H.lv(Lmin - 1).areaM2 / (cm * cm) >= 6) Lmin--;
     if (H.lv(Lmin).areaM2 / (cm * cm) < 4) Lmin = sel.L; // area troppo grossolana anche per i figli
     const lats = new Float64Array(Hh), lngs = new Float64Array(W);
     for (let r = 0; r < Hh; r++) lats[r] = D.py2lat(A.grid.py0 + r + 0.5, gz);
     for (let c = 0; c < W; c++) lngs[c] = D.px2lon(A.grid.px0 + c + 0.5, gz);
     // pixel -> casella del livello minimo, tenendo solo i discendenti della zona scelta
     const lv = {}; const idx0 = new Map(), hex0 = [], pix = new Int32Array(N).fill(-1);
-    for (let r = 0; r < Hh; r++) for (let c = 0; c < W; c++) {
+    const cells = document.createElement("canvas"); cells.width = W; cells.height = Hh; const cx = cells.getContext("2d"), rgbCov = COV.map(c => [1, 3, 5].map(i => parseInt(c[1].slice(i, i + 2), 16))); let rowIm = cx.createImageData(W, 1), tL = 0;
+    for (let r = 0; r < Hh; r++) { for (let c = 0; c < W; c++) {
       const [q, rr] = H.fromLatLng(Lmin, lats[r], lngs[c]), k = H.key(q, rr); let i = idx0.get(k);
       if (i === undefined) { const [qa, ra] = H.ancestor(Lmin, q, rr, sel.L); i = (qa == sel.q && ra == sel.r) ? hex0.length : -1; if (i >= 0) hex0.push({ q, r: rr }); idx0.set(k, i); }
-      pix[r * W + c] = i;
+      pix[r * W + c] = i; const o = c * 4; if (i < 0) rowIm.data[o + 3] = 0; else { const b = rgbCov[covOf(S, r * W + c)], f = 0.8 + 0.2 * ((i * 7919) % 5) / 4; rowIm.data[o] = b[0] * f; rowIm.data[o + 1] = b[1] * f; rowIm.data[o + 2] = b[2] * f; rowIm.data[o + 3] = 255; }
     }
+      cx.putImageData(rowIm, 0, r); if (performance.now() - tL > 60) { tL = performance.now(); live.now("cells", { img: cells, f: r / Hh }); } await breathe(0.6 * r / Hh); }
+    live.now("cells", { img: cells, f: 1 });
     lv[Lmin] = { hexes: hex0, idx: new Map([...idx0].filter(([, v]) => v >= 0)), pix };
     for (let L = Lmin + 1; L <= sel.L; L++) {
       const prev = lv[L - 1], idx = new Map(), hexes = [], up = new Int32Array(prev.hexes.length);
@@ -129,7 +154,7 @@
     }
     // statistiche per casella e livello
     let eMin = 1e9, eMax = -1e9;
-    for (let L = Lmin; L <= sel.L; L++) {
+    for (let L = Lmin; L <= sel.L; L++) { await breathe(0.6 + 0.4 * (L - Lmin) / (sel.L - Lmin + 1));
       const { hexes, pix } = lv[L], n = hexes.length, cnt = new Float32Array(n * NC), brg = new Uint8Array(n), tot = new Float32Array(n), el = new Float64Array(n), sl = new Float64Array(n), road = new Uint8Array(n), riv = new Float32Array(n), rivPix = new Int32Array(n).fill(-1), nav = new Uint8Array(n);
       for (let i = 0; i < N; i++) { const h = pix[i]; if (h < 0) continue; cnt[h * NC + covOf(S, i)]++; if (S.bridge[i]) brg[h] = 1; tot[h]++; el[h] += S.A.dem[i]; sl[h] += Math.tan(S.slope[i] * Math.PI / 180) * 100;
         if (S.road[i] > road[h]) road[h] = S.road[i]; if (S.stream[i] && !S.sea[i]) { const a = S.acc[i] * S.ckm; if (a > riv[h]) { riv[h] = a; rivPix[h] = i; } } if (S.nav[i] && S.stream[i]) nav[h] = 1; }
@@ -148,13 +173,6 @@
           if (pix[i] >= 0 && pix[i] != j) h.down = { i: pix[i] };
           else if (pix[i] != j) h.down = { ll: [lats[(i / W) | 0], lngs[i % W]] }; }
       });
-      // uscite dei fiumi per lato (per le frecce della corrente)
-      { const thr = 25 * Math.pow(6, L - 5) * 0.5, ex = new Map();
-        for (let i = 0; i < N; i++) { const h = pix[i]; if (h < 0 || !S.stream[i] || S.sea[i]) continue; const j = S.recv[i]; if (j < 0 || pix[j] == h || S.sea[j]) continue; const a = S.acc[i] * S.ckm; if (a < thr) continue;
-          const [cx, cy] = H.toXY(L, hexes[h].q, hexes[h].r), [px_, py_] = H.fwd(lats[(j / W) | 0], lngs[j % W]);
-          const k = ((Math.round((Math.atan2(py_ - cy, px_ - cx) * 180 / Math.PI - 60) / 60) % 6) + 6) % 6, kk = h * 6 + k, o = ex.get(kk);
-          if (!o || a > o.a) ex.set(kk, { a, nav: S.nav[i] }); }
-        for (const [kk, o] of ex) { const h = hexes[Math.floor(kk / 6)]; (h.exits || (h.exits = [])).push({ k: kk % 6, a: o.a, nav: o.nav }); } }
       // abitati
       for (const nd of S.nodes) { const h = pix[nd.r * W + nd.c]; if (h < 0) continue; const x = hexes[h]; x.pop = (x.pop || 0) + nd.pop;
         if (nd.cls == "town") { x.town = true; if (!x.townPop || nd.pop > x.townPop) { x.townPop = nd.pop; x.name = nd.name || x.name || ""; } } else if (!x.town && nd.name && (!x.name || nd.pop > (x.namePop || 0))) { x.name = nd.name; x.namePop = nd.pop; } }
@@ -193,7 +211,7 @@
   }
   const PRIO = c => c >= 20 && c < 30 ? 1 : c == 5 ? 2 : c == 6 || c == 8 || c == 10 || c == 11 ? 3 : c == 30 ? 4 : c == 7 ? 5 : 6;
   function computeDetail(q4, r4, els) {
-    const R = st.res, S = R.S, id = H.id(4, q4, r4); R.detail = R.detail || {};
+    const R = st.res, F = R.fine, S = F.S, id = H.id(4, q4, r4); R.detail = R.detail || {};
     const d2 = H.descendants(4, q4, r4, 2), xs = [], ys = [];
     for (const [q, r] of d2) for (const [a, b] of H.cornersXY(2, q, r)) { xs.push(a); ys.push(b); }
     const x0 = Math.min(...xs) - 5, x1 = Math.max(...xs) + 5, y0 = Math.min(...ys) - 5, y1 = Math.max(...ys) + 5;
@@ -216,7 +234,7 @@
     const codeAt = (cx, cy) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 2], [-2, -2]]) { const px = Math.round(cx + dx), py = Math.round(cy + dy); if (px < 0 || py < 0 || px >= cw || py >= ch) continue;
       const o = (py * cw + px) * 4; if (img[o + 3] < 250) return -1; if (img[o + 2] == 77 && img[o] + img[o + 1] == 255) return img[o]; } return -1; };
     // base dal motore, e vicinanza al nucleo abitato del motore (200 m)
-    const g = R.A.grid, near = Math.ceil(200 / S.cm), epix = (lat, lng) => { const c = Math.floor(D.lon2px(lng, g.z) - g.px0), r = Math.floor(D.lat2py(lat, g.z) - g.py0); return c >= 0 && r >= 0 && c < S.W && r < S.H ? r * S.W + c : -1; };
+    const g = F.A.grid, near = Math.ceil(200 / S.cm), epix = (lat, lng) => { const c = Math.floor(D.lon2px(lng, g.z) - g.px0), r = Math.floor(D.lat2py(lat, g.z) - g.py0); return c >= 0 && r >= 0 && c < S.W && r < S.H ? r * S.W + c : -1; };
     // base: la classe del motore interpolata tra le 4 celle vicine (bordi morbidi invece di quadrati da 15-60 m)
     const wsum = new Float32Array(NC), baseAt = (lat, lng) => { const fx = D.lon2px(lng, g.z) - g.px0 - 0.5, fy = D.lat2py(lat, g.z) - g.py0 - 0.5, c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0; wsum.fill(0);
       for (const [dr, dc, w] of [[0, 0, (1 - tx) * (1 - ty)], [0, 1, tx * (1 - ty)], [1, 0, (1 - tx) * ty], [1, 1, tx * ty]]) { const r = Math.min(S.H - 1, Math.max(0, r0 + dr)), c = Math.min(S.W - 1, Math.max(0, c0 + dc)); wsum[covOf(S, r * S.W + c)] += w; }
@@ -241,17 +259,16 @@
   let fineBusy = false, fineTimer = null;
   const needDetail = () => st.res && st.step == 7 && (curLevel() <= 3 || curLevel() < st.res.Lmin);
   async function autoDetail(all, zone) { // zone: la zona scelta dall'utente (puo' essere piu' piccola dell'area calcolata)
-    const R = st.res; if (!R || fineBusy || (!all && !needDetail())) return; R.detail = R.detail || {};
+    const R = st.res; if (!R || fineBusy || (!all && !needDetail())) return; R.detail = R.detail || {}; const F = R.fine; // il dettaglio parte dalla fascia piu' fine: fuori di li' il motore non ha dati a questa scala
     let cand;
     if (zone) cand = zone.L <= 4 ? [H.ancestor(zone.L, zone.q, zone.r, 4)] : H.descendants(zone.L, zone.q, zone.r, 4);
-    else if (R.Lsel <= 4) cand = [H.ancestor(R.Lsel, R.sel.q, R.sel.r, 4)];
-    else if (all) cand = H.descendants(R.Lsel, R.sel.q, R.sel.r, 4);
-    else { cand = visible(4, 400); if (!cand) return; cand = cand.filter(([q, r]) => { const [qa, ra] = H.ancestor(4, q, r, R.Lsel); return qa == R.sel.q && ra == R.sel.r; });
+    else if (F.Lsel <= 4) cand = [H.ancestor(F.Lsel, F.sel.q, F.sel.r, 4)];
+    else { cand = visible(4, 400); if (!cand) return; cand = cand.filter(([q, r]) => { const [qa, ra] = H.ancestor(4, q, r, F.Lsel); return qa == F.sel.q && ra == F.sel.r; });
       // troppe caselle L4 in vista (camera lontana con livello fine bloccato): niente download enorme, si chiede di avvicinarsi
       if (cand.filter(([q, r]) => !R.detail[H.id(4, q, r)]).length > 36) { $("lvinfo").textContent = "Dettaglio fine: avvicinati per scaricarlo (troppa area in vista)."; return; } }
     const need = cand.filter(([q, r]) => !R.detail[H.id(4, q, r)]);
     if (!need.length) return;
-    fineBusy = true; busy(true); const b = map.getBounds().pad(0.15), b4 = all || R.Lsel <= 4 ? null : viewPad(4); let els = null;
+    fineBusy = true; busy(true); const b = map.getBounds().pad(0.15), b4 = all || F.Lsel <= 4 ? null : viewPad(4); let els = null;
     if (!R.fineFail || Date.now() - R.fineFail > 60000) { $("lvinfo").textContent = "Dettaglio fine: scarico le forme di OpenStreetMap…";
       // riquadro: l'unione delle caselle L4 da calcolare (cosi' una casella non resta mai a meta')
       const todo = need.filter(([q, r]) => !b4 || b4.contains(H.center(4, q, r))), la = [], lo = []; for (const [q, r] of todo) for (const [p1, p2] of H.corners(4, q, r)) { la.push(p1); lo.push(p2); }

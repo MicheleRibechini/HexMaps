@@ -34,26 +34,30 @@ function distT(mask,W,H){const N=W*H,d=new Float32Array(N);for(let i=0;i<N;i++)d
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let v=d[i];if(c>0)v=Math.min(v,d[i-1]+1);if(r>0){v=Math.min(v,d[i-W]+1);if(c>0)v=Math.min(v,d[i-W-1]+1.414);if(c<W-1)v=Math.min(v,d[i-W+1]+1.414)}d[i]=v}
   for(let r=H-1;r>=0;r--)for(let c=W-1;c>=0;c--){const i=r*W+c;let v=d[i];if(c<W-1)v=Math.min(v,d[i+1]+1);if(r<H-1){v=Math.min(v,d[i+W]+1);if(c<W-1)v=Math.min(v,d[i+W+1]+1.414);if(c>0)v=Math.min(v,d[i+W-1]+1.414)}d[i]=v}return d}
 // ---------- idrologia: riempimento conche, direzioni D8, ordine dall'alto
-function hydroCore(dem,W,H,noSeed){const N=W*H,f=new Float32Array(dem),done=new Uint8Array(N),hp=new Heap();
+function hydroCore(dem,W,H,noSeed,tick){const N=W*H,f=new Float32Array(dem),done=new Uint8Array(N),hp=new Heap();
   for(let r=0;r<H;r++)for(let c=0;c<W;c++)if(r==0||c==0||r==H-1||c==W-1){const i=r*W+c;if(noSeed&&noSeed[i])continue;hp.push(dem[i],i);done[i]=1}
-  while(hp.size){const i=hp.pop(),z=hp.lastKey,r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(done[j])continue;done[j]=1;let nz=dem[j];if(nz<=z)nz=z+0.002;f[j]=nz;hp.push(nz,j)}}
+  let np=0;while(hp.size){if(tick&&(++np&2047)==0)tick(done);const i=hp.pop(),z=hp.lastKey,r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(done[j])continue;done[j]=1;let nz=dem[j];if(nz<=z)nz=z+0.002;f[j]=nz;hp.push(nz,j)}}
   const recv=new Int32Array(N).fill(-1);
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let best=0,b=-1;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const s=(f[i]-f[rr*W+cc])/DD[k];if(s>best){best=s;b=rr*W+cc}}recv[i]=b}
   const order=new Uint32Array(N);for(let i=0;i<N;i++)order[i]=i;order.sort((a,b)=>f[b]-f[a]||a-b);return{f,recv,order}}
 // ---------- il generatore. A: {w,h,cm,dem,crop:[r0,r1,c0,c1],inflow:[[i,km2]],places:[{x,y,cls,name}]}. T: parametri.
 // Manopole (pannello Avanzato). Valori predefiniti = regole come scritte; tutte ipotesi da tarare.
 const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1};
-function generate(A,T,log=()=>{},snap=()=>{}){
+// log: testo; snap: fotografia di un passo finito; live(tipo, dati): stato PARZIALE del calcolo, mandato mentre il ciclo gira (v0.23)
+function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   const K=Object.assign({},KNOBS,T.k||{});
   const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,S={A,T},ckm=cm*cm/1e6;
+  // fotogrammi del calcolo: maschera ridotta (lato <= 420), al massimo una ogni 110 ms; ogni blocco prende il valore piu' alto (i fiumi sottili restano)
+  let tLive=0;const due=()=>{const t=Date.now();if(t-tLive<110)return false;tLive=t;return true},qL=Math.max(1,Math.ceil(Math.max(W,H)/420)),wL=Math.ceil(W/qL),hL=Math.ceil(H/qL);
+  const frame=(kind,val)=>{const m=new Uint8Array(wL*hL);for(let r=0;r<H;r++){const o=((r/qL)|0)*wL;for(let c=0;c<W;c++){const v=val(r*W+c),j=o+((c/qL)|0);if(v>m[j])m[j]=v}}live("mask",{kind,m,w:wL,h:hL})};
   // ===== 0. PULIZIA DEL RILIEVO (v0.20): il rilievo Terrarium ha macchie di pochi pixel (errori dei dati, anche in mare) che diventano «monti».
   // Una cella che si stacca dalla mediana della finestra 5×5 piu' di quanto permette una pendenza di 45° (≥ 40 m), o una cella sopra 0 m
   // in una finestra quasi tutta mare, prende il valore della mediana. Due passate, per le macchie di 2-3 pixel. Le cime vere sono larghe: restano
   {const tol=Math.max(40,2*cm),win=new Float32Array(25);let fixed=0;
    for(let pass=0;pass<2;pass++){const src=dem.slice();
-    for(let r=0;r<H;r++)for(let c=0;c<W;c++){let n=0,sea=0;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const v=src[rr*W+Math.min(W-1,Math.max(0,c+dx))];win[n++]=v;if(v<=0)sea++}}
+    for(let r=0;r<H;r++){if(due())live("row",{f:(pass*H+r)/(2*H)});for(let c=0;c<W;c++){let n=0,sea=0;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const v=src[rr*W+Math.min(W-1,Math.max(0,c+dx))];win[n++]=v;if(v<=0)sea++}}
      const med=win.subarray(0,n).sort()[n>>1],i=r*W+c,z=src[i];
-     if(Math.abs(z-med)>tol||(z>0&&sea>=18&&z-med>5)){dem[i]=med;fixed++}}}
+     if(Math.abs(z-med)>tol||(z>0&&sea>=18&&z-med>5)){dem[i]=med;fixed++}}}}
    // macchie piu' larghe: ad alto zoom il rilievo e' ricampionato da dati a 30-90 m, e una macchia di un pixel d'origine diventa un blocco di 3-8 celle.
    // Apertura morfologica (minimo poi massimo su un quadrato di lato ~240 m): toglie tutto cio' che e' piu' stretto. Si corregge solo dove la
    // differenza supera quella di un pendio di 56° (1,5 × raggio): le cime vere sono piu' larghe e meno ripide. Stessa cosa per i buchi (chiusura)
@@ -74,9 +78,11 @@ function generate(A,T,log=()=>{},snap=()=>{}){
   const noSeed=new Uint8Array(N);
   for(const[i0]of(A.inflow||[])){const r0=(i0/W)|0,c0=i0%W,z0=dem[i0],R0=Math.round(4000/cm);
     for(let r=Math.max(0,r0-R0);r<=Math.min(H-1,r0+R0);r++)for(let c=Math.max(0,c0-R0);c<=Math.min(W-1,c0+R0);c++){const i=r*W+c;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<z0+5)noSeed[i]=1}}
-  const{f,recv,order}=hydroCore(dem,W,H,noSeed);
-  const acc=new Float32Array(N).fill(1);for(const[i,k]of(A.inflow||[]))acc[i]+=k/ckm;for(let k=0;k<N;k++){const i=order[k];if(recv[i]>=0)acc[recv[i]]+=acc[i]}
-  const thr=K.river/ckm,stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N);
+  const{f,recv,order}=hydroCore(dem,W,H,noSeed,done=>{if(due())frame("flood",i=>done[i])});
+  const acc=new Float32Array(N).fill(1);for(const[i,k]of(A.inflow||[]))acc[i]+=k/ckm;const thr=K.river/ckm;
+  // l'acqua scende dalle quote alte alle basse: i fiumi crescono da monte a valle, 14 fotogrammi lungo il ciclo
+  {const cut=Math.ceil(N/14);for(let k=0;k<N;k++){const i=order[k];if(recv[i]>=0)acc[recv[i]]+=acc[i];if(k%cut==cut-1)frame("rivers",j=>acc[j]>=thr?1:0)}}
+  const stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N);
   for(let i=0;i<N;i++)stream[i]=acc[i]>=thr;
   for(let k=N-1;k>=0;k--){const i=order[k];ref[i]=(stream[i]||recv[i]<0)?dem[i]:ref[recv[i]];hand[i]=dem[i]-ref[i]}
   const sea=new Uint8Array(N),q=[];for(let i=0;i<N;i++){const r=(i/W)|0,c=i%W;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<=0.3){sea[i]=1;q.push(i)}}
@@ -160,7 +166,7 @@ function generate(A,T,log=()=>{},snap=()=>{}){
   const popr=new Float32Array(N);for(const n of nodes)popr[n.r*W+n.c]+=n.pop;
   const g1=gauss(popr,W,H,1500/cm),g2=gauss(popr,W,H,6000/cm);
   const dij=(cf)=>{const d=new Float64Array(N).fill(Infinity),hq=new Heap();for(const n of nodes){const i=n.r*W+n.c;d[i]=0;hq.push(0,i)}
-    while(hq.size){const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*cf(i,j);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
+    let np=0;while(hq.size){if((++np&2047)==0&&due())frame("reach",i=>d[i]<Infinity&&land[i]?1:0);const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*cf(i,j);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
   const de=dij(()=>1);let nland=0;for(let i=0;i<N;i++)nland+=land[i];const qa=quota(T.d),nopen=Math.floor(qa*nland);
   const openPass=(cost)=>{const dc=dij((i,j)=>(cost[i]+cost[j])/2),pot=new Float32Array(N);
     for(let i=0;i<N;i++)pot[i]=(g1[i]+0.15*g2[i])*Math.exp(-Math.max(0,dc[i]-de[i])*cm/(K.fatica*1000));
@@ -179,13 +185,15 @@ function generate(A,T,log=()=>{},snap=()=>{}){
     const inC=(a,b,p)=>{const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,rr=((a.x-b.x)**2+(a.y-b.y)**2)/4;return (p.x-mx)**2+(p.y-my)**2<rr*0.998};
     for(let e=0;e<t.length;e++){if(he[e]>=0&&he[e]<e)continue;const a=t[e],b=t[e%3==2?e-2:e+1],o1=t[e%3==0?e+2:e-1];let ok=!inC(RN[a],RN[b],RN[o1]);
       if(ok&&he[e]>=0){const e2=he[e],o2=t[e2%3==0?e2+2:e2-1];ok=!inC(RN[a],RN[b],RN[o2])}if(ok)edges.push([a,b])}
-    for(const[a,b]of edges){const A_=RN[a],B_=RN[b],m=15,r0=Math.max(0,Math.min(A_.r,B_.r)-m),r1=Math.min(H-1,Math.max(A_.r,B_.r)+m),c0=Math.max(0,Math.min(A_.c,B_.c)-m),c1=Math.min(W-1,Math.max(A_.c,B_.c)+m);
+    let fresh=[],first=true;const flush=()=>{live("roads",{first,lines:fresh});fresh=[];first=false};
+    for(const[a,b]of edges){if(due())flush();const A_=RN[a],B_=RN[b],m=15,r0=Math.max(0,Math.min(A_.r,B_.r)-m),r1=Math.min(H-1,Math.max(A_.r,B_.r)+m),c0=Math.max(0,Math.min(A_.c,B_.c)-m),c1=Math.min(W-1,Math.max(A_.c,B_.c)+m);
       const ww=c1-c0+1,hh=r1-r0+1,dist=new Float64Array(ww*hh).fill(Infinity),prev=new Int32Array(ww*hh).fill(-1),h2=new Heap();
       const s0=(A_.r-r0)*ww+(A_.c-c0),tg=(B_.r-r0)*ww+(B_.c-c0);dist[s0]=0;h2.push(0,s0);
       while(h2.size){const i=h2.pop(),dk=h2.lastKey;if(dk>dist[i])continue;if(i==tg)break;const r=(i/ww)|0,c=i%ww,ci=cost2[(r+r0)*W+c+c0];
         for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=hh||cc>=ww)continue;const j=rr*ww+cc,nd_=dk+DD[k]*(ci+cost2[(rr+r0)*W+cc+c0])/2;if(nd_<dist[j]){dist[j]=nd_;prev[j]=i;h2.push(nd_,j)}}}
       const p=[];let i=tg;while(i>=0){p.push(((i/ww)|0)+r0,(i%ww)+c0);if(i==s0)break;i=prev[i]}
-      const L=Math.hypot(A_.x-B_.x,A_.y-B_.y)*cm/1000;paths.push({w:A_.pop*B_.pop/(1+L)**2,p,L,c:dist[tg],a,b})}
+      const L=Math.hypot(A_.x-B_.x,A_.y-B_.y)*cm/1000;paths.push({w:A_.pop*B_.pop/(1+L)**2,p,L,c:dist[tg],a,b});fresh.push(Int32Array.from(p))}
+    flush();
     // investimento: si costruisce una strada solo dove il traffico la ripaga. Quota di collegamenti che diventano strade
     // cresce con densita' e citta' (ipotesi); il resto sono sentieri
     const share=Math.min(0.9,Math.max(0.05,K.roads*Math.min(0.6,Math.max(0.12,0.08+T.d/150+T.u/80))));
@@ -215,11 +223,11 @@ function generate(A,T,log=()=>{},snap=()=>{}){
   snap(3,{rank:O.rank,nland,qa,land});
   log("Copertura");
   const{op,rank,score}=O;let nop=0;for(let i=0;i<N;i++)nop+=op[i];
-  const[sem,per,pra,lan]=REGIME[T.r];const cls=new Uint8Array(N).fill(5);
-  for(let i=0;i<N;i++)if(op[i])cls[i]=3;
+  const[sem,per,pra,lan]=REGIME[T.r];const cls=new Uint8Array(N).fill(5),cover=()=>frame("cover",i=>land[i]?cls[i]:7);
+  for(let i=0;i<N;i++)if(op[i])cls[i]=3;cover();
   const pm=new Uint8Array(N);for(let i=0;i<N;i++)pm[i]=op[i]&&slope[i]>2&&slope[i]<15&&Math.abs(asp[i]-180)<70&&!wet[i]?1:0;
-  for(const i of topK(score,pm,Math.floor(per*nop)))cls[i]=2;
-  const am=new Uint8Array(N);for(let i=0;i<N;i++)am[i]=op[i]&&!wet[i]&&cls[i]!=2?1:0;for(const i of topK(score,am,Math.floor(sem*nop)))cls[i]=1;
+  for(const i of topK(score,pm,Math.floor(per*nop)))cls[i]=2;cover();
+  const am=new Uint8Array(N);for(let i=0;i<N;i++)am[i]=op[i]&&!wet[i]&&cls[i]!=2?1:0;for(const i of topK(score,am,Math.floor(sem*nop)))cls[i]=1;cover();
   if(lan>0){const lm=new Uint8Array(N);for(let i=0;i<N;i++)lm[i]=op[i]&&cls[i]==3&&!wet[i]?1:0;for(const i of topK(score,lm,Math.floor(lan*nop),true))cls[i]=4}
   // ROCCIA (v0.19, ipotesi da studi di versante): dove la pendenza non trattiene il suolo. Oltre 40° ovunque; oltre 30° se il suolo e' arido
   // (la soglia di copertura vegetale scende nei versanti piu' secchi). L'umido non aperto resta bosco (bosco umido): niente piu' palude
@@ -227,6 +235,7 @@ function generate(A,T,log=()=>{},snap=()=>{}){
   // ~2.100 m nelle Alpi a 46°N, ~90 m in meno per grado di latitudine. Sopra, il bosco lascia il posto al prato alpino
   const tree=Math.max(0,2100-90*(Math.abs(T.lat||46)-46));S.treeline=tree;
   for(let i=0;i<N;i++){if(cls[i]==5&&dem[i]>tree)cls[i]=3;if(land[i]&&!op[i]&&(slope[i]>40||(hum[i]==0&&slope[i]>30)))cls[i]=8;if(!land[i])cls[i]=7}
+  cover();
   // superficie costruita dei centri (v0.20): non e' piu' una copertura (la copertura resta quella sotto), serve al dettaglio fine e alle statistiche
   const built=new Uint8Array(N);
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;

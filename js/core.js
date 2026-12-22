@@ -6,8 +6,8 @@
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
     lockLevel: 0, yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7, style: "B",
-    view: "cov", iconMode: "dot", show: { rivers: true, roads: true, paths: true, towns: true, slope: true, hedges: false }, color: "elev", sepia: false, route: null, trip: { pts: [] }, opacity: 0.85,
-    demLay: null, overlay: null // livelli raster sulla mappa: il rilievo durante il calcolo (generazione) e il passo mostrato (interfaccia)
+    view: "cov", show: { rivers: true, roads: true, paths: true, towns: true, slope: true, hedges: false }, color: "elev", sepia: false, route: null, trip: { pts: [] }, opacity: 0.85,
+    live: null, overlay: null // il calcolo dal vivo (generazione) e il passo mostrato (interfaccia)
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; const s_ = document.getElementById("status"); if (s_) s_.textContent = t.trim(); };
   const busy = on => document.body.classList.toggle("busy", on);
@@ -17,6 +17,7 @@
   map.createPane("raster").style.zIndex = 350;
   map.createPane("hex").style.zIndex = 420;
   map.getPane("hex").style.pointerEvents = "none";
+  map.createPane("live").style.zIndex = 430; map.getPane("live").style.pointerEvents = "none"; // il calcolo in corso sta sopra la mappa gia' pronta
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const redraw = () => { if (HM.hexLayer) HM.hexLayer._reset(); };
   let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; redraw(); }); };

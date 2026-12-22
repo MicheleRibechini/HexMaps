@@ -1,5 +1,5 @@
 // HexMaps: passi mostrati come immagini sul posto (rilievo, acque, siti, apertura, copertura, strade) e passo «Mappa» (resa cartografica a pixel).
-// Non sono la mappa a esagoni (quella e' in draw.js): qui si costruiscono immagini dai dati del motore (S) e si mostrano a blocchi (revealOverlay).
+// Non sono la mappa a esagoni (quella e' in draw.js): qui si costruiscono immagini dai dati del motore (S), e il calcolo dal vivo (liveLayer).
 (function () {
   "use strict";
   const HM = window.HM, { H, D, st, map, COV, NC, covOf } = HM;
@@ -13,20 +13,31 @@
     ["6 Strade", "Strade tra città, strade e ponti (rosso). Sulla mappa finale diventano tutte «strada»."],
     ["7 Mappa", "La mappa storica disegnata come una carta."],
     ["8 Esagoni", "La mappa storica a esagoni. Clic su una casella per i dettagli."]];
-  // ---- disegno progressivo (v0.20): durante il calcolo si vede il rilievo, a calcolo finito i passi scorrono uno dopo l'altro,
-  // ognuno che compare a blocchi di pixel in ordine sparso, poi le caselle a gruppi. Costa poco: un'immagine per passo e una maschera di rettangoli
-  function revealOverlay(url, b, W, Hh, dur, opacity) {
-    const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"), id = "rv" + Math.random().toString(36).slice(2, 8);
-    sv.setAttribute("viewBox", `0 0 ${W} ${Hh}`); sv.setAttribute("preserveAspectRatio", "none");
-    sv.innerHTML = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${Hh}"><g></g></mask></defs><image href="${url}" width="${W}" height="${Hh}" preserveAspectRatio="none" style="image-rendering:pixelated" mask="url(#${id})"/>`;
-    const g = sv.querySelector("mask g"), B = Math.max(2, Math.ceil(Math.max(W, Hh) / 28)), cells = [];
-    for (let y = 0; y < Hh; y += B) for (let x = 0; x < W; x += B) cells.push([x, y]);
-    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-    const lay = L.svgOverlay(sv, b, { pane: "raster", opacity, interactive: false }).addTo(map); let done = 0; const t0 = performance.now();
-    const tick = () => { if (!lay._map) return; const n = Math.min(cells.length, Math.ceil(cells.length * (performance.now() - t0) / dur)); let html = "";
-      for (; done < n; done++) html += `<rect x="${cells[done][0]}" y="${cells[done][1]}" width="${B}" height="${B}" fill="#fff"/>`; if (html) g.insertAdjacentHTML("beforeend", html);
-      if (done < cells.length) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick); return lay; }
+  // ---- IL CALCOLO DAL VIVO (v0.23): una tela sola sopra la mappa, per tutta la durata del calcolo. Ogni fotogramma e' lo stato vero del ciclo in corso
+  // (pezzi di rilievo arrivati, acqua che riempie, fiumi che scendono, terra raggiunta dai villaggi, strade tracciate, coperture assegnate, caselle), non
+  // un'animazione a calcolo finito. I messaggi del motore passano da una coda: se arrivano a raffica (i fiumi) si vedono uno dopo l'altro mentre il
+  // motore e' gia' oltre; se la coda si allunga si saltano i piu' vecchi, cosi' il disegno non resta mai indietro di piu' di mezzo secondo
+  const LIVE = { flood: [[0, 0, 0, 0], [96, 170, 224, 95]], rivers: [[0, 0, 0, 0], [38, 98, 190, 255]], reach: [[0, 0, 0, 0], [232, 190, 70, 120]], cover: COV.map(c => [1, 3, 5].map(i => parseInt(c[1].slice(i, i + 2), 16)).concat(235)) };
+  function liveLayer(b, W, Hh, opacity) {
+    const k = Math.min(1, 1100 / Math.max(W, Hh)) * (Math.max(W, Hh) < 550 ? 2 : 1), cv = document.createElement("canvas"); cv.width = Math.round(W * k); cv.height = Math.round(Hh * k);
+    const x = cv.getContext("2d"), base = document.createElement("canvas"); base.width = cv.width; base.height = cv.height; const bx = base.getContext("2d"); bx.imageSmoothingEnabled = x.imageSmoothingEnabled = false;
+    const lay = L.svgOverlay(cv, b, { pane: "live", opacity, interactive: false }).addTo(map), q = []; let raf = 0, last = 0, dead = false;
+    const small = (w, h, px) => { const t = document.createElement("canvas"); t.width = w; t.height = h; const c = t.getContext("2d"), im = c.createImageData(w, h); px(im.data); c.putImageData(im, 0, 0); return t; };
+    const sweep = f => { const y = f * cv.height; x.fillStyle = "rgba(201,162,39,.9)"; x.fillRect(0, y - 1, cv.width, 2); };
+    const ops = {
+      mask({ kind, m, w, h }) { const pal = LIVE[kind], t = small(w, h, d => { for (let i = 0; i < m.length; i++) d.set(pal[m[i]], i * 4); }), s = Math.ceil(Math.max(W / w, Hh / h) - 1e-9); x.drawImage(base, 0, 0); x.drawImage(t, 0, 0, w * s * k, h * s * k); if (kind == "rivers" || kind == "cover") lay.keep = t; },
+      row({ f }) { x.drawImage(base, 0, 0); sweep(f); },
+      roads({ first, lines }) { if (first) x.drawImage(base, 0, 0); x.strokeStyle = "#7a4a22"; x.lineWidth = 1.6; x.lineJoin = "round"; x.beginPath();
+        for (const p of lines) for (let i = 0; i < p.length; i += 2) { const a = (p[i + 1] + .5) * k, c = (p[i] + .5) * k; i ? x.lineTo(a, c) : x.moveTo(a, c); } x.stroke(); },
+      base({ img }) { bx.clearRect(0, 0, cv.width, cv.height); bx.drawImage(img, 0, 0, cv.width, cv.height); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(base, 0, 0); },
+      // un pezzo del rilievo, appena scaricato
+      tile({ img, tx, ty }) { bx.drawImage(img, tx * k, ty * k, img.width * k, img.height * k); x.drawImage(base, 0, 0); },
+      // le caselle: righe [r0, r1) gia' assegnate, colorate con la copertura e un tono diverso per casella
+      cells({ img, f }) { x.drawImage(base, 0, 0); x.drawImage(img, 0, 0, cv.width, cv.height); if (f < 1) sweep(f); }
+    };
+    const run = () => { raf = 0; if (dead) return; const t = performance.now(); if (q.length && t - last > 38) { last = t; while (q.length > 14) { const i = q.findIndex(o => o[0] == "mask" || o[0] == "row"); if (i < 0) break; q.splice(i, 1); } const [op, a] = q.shift(); ops[op](a); } if (q.length) raf = requestAnimationFrame(run); };
+    return { push(op, a) { q.push([op, a]); if (!raf) raf = requestAnimationFrame(run); }, now(op, a) { while (q.length) { const [o, v] = q.shift(); if (o == "base" || o == "tile") ops[o](v); } ops[op](a); }, remove() { dead = true; cancelAnimationFrame(raf); map.removeLayer(lay); }, W, H: Hh };
+  }
   function shade(S) {
     if (S.sh) return S.sh; const { W, H: Hh, cm } = S, d = S.A.dem, sh = new Float32Array(W * Hh), az = 315 * Math.PI / 180, al = 40 * Math.PI / 180;
     for (let r = 0; r < Hh; r++) for (let c = 0; c < W; c++) { const i = r * W + c, dzdx = (d[r * W + Math.min(W - 1, c + 1)] - d[r * W + Math.max(0, c - 1)]) / (2 * cm) * 6, dzdy = (d[Math.min(Hh - 1, r + 1) * W + c] - d[Math.max(0, r - 1) * W + c]) / (2 * cm) * 6;
@@ -34,7 +45,7 @@
     return S.sh = sh;
   }
   const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), P9 = COV.map(c => hx(c[1]));
-  const rasterStep = step => rasterOf(step, st.res.S, st.res.lv[st.res.Lmin].pix);
+  const rasterStep = step => { const m = st.res.main; return rasterOf(step, m.S, m.lv[m.Lmin].pix).toDataURL("image/png"); };
   // immagine di un passo; pix (caselle della zona) puo' mancare: durante il calcolo si disegna tutta l'area
   function rasterOf(step, S, pix) {
     const { W, H: Hh } = S, sh = shade(S), sc = Math.max(1, Math.min(4, Math.round(1600 / Math.max(W, Hh))));
@@ -53,7 +64,7 @@
     if (step == 2) { for (const n of S.nodes) { x.beginPath(); x.arc((n.x + .5) * sc, (n.y + .5) * sc, Math.max(1.2, Math.sqrt(n.pop) / 9) * sc / 1.5, 0, 7); x.fillStyle = n.cls == "town" ? "rgba(190,30,30,.9)" : "rgba(122,46,46,.65)"; x.fill(); }
       x.strokeStyle = "#000"; x.lineWidth = 1.2; for (const n of S.deserted) { const px = (n.x + .5) * sc, py = (n.y + .5) * sc; x.beginPath(); x.moveTo(px - 3, py - 3); x.lineTo(px + 3, py + 3); x.moveTo(px + 3, py - 3); x.lineTo(px - 3, py + 3); x.stroke(); } }
     if (step == 1 || step == 5) arrows(S, x, sc);
-    return cv.toDataURL("image/png");
+    return cv;
   }
   function arrows(S, x, sc) {
     const { W, H: Hh, acc, recv, stream, ckm } = S, B = Math.max(24, Math.round(9000 / S.cm)), best = new Map();
@@ -66,7 +77,7 @@
   // ---------------------------------------------------------------- passaggio "Mappa": resa cartografica (stile carta, non pixel)
   const MPAL = ["#e2cfc8", "#f4efd3", "#e3d6ea", "#d6ebb5", "#e8dcbd", "#b3d19c", "#c3dfd5", "#aad3df", "#e9e4dc", "#aad3df", "#f3f8fa", "#f1e6c2"].map(hx);
   function mapRender() {
-    const R = st.res, S = R.S, { W, H: Hh } = S, N = W * Hh, pix = R.lv[R.Lmin].pix, sh = shade(S), sc = Math.max(2, Math.min(5, Math.round(2600 / Math.max(W, Hh))));
+    const R = st.res.main, S = R.S, { W, H: Hh } = S, N = W * Hh, pix = R.lv[R.Lmin].pix, sh = shade(S), sc = Math.max(2, Math.min(5, Math.round(2600 / Math.max(W, Hh))));
     // filtro di moda 3x3: niente pixel isolati; acque e abitati restano dove sono
     const cov = new Uint8Array(N); for (let i = 0; i < N; i++) cov[i] = covOf(S, i);
     const sm = new Uint8Array(cov), cnt = new Uint8Array(NC);
@@ -109,5 +120,5 @@
       x.lineWidth = 3 * k; x.strokeStyle = "rgba(255,255,255,.85)"; x.strokeText(n.name, a, py); x.fillStyle = "#222"; x.fillText(n.name, a, py); }
     return cv.toDataURL("image/png");
   }
-  Object.assign(HM, { STEPS, revealOverlay, shade, rasterStep, rasterOf, mapRender, MPAL, hx });
+  Object.assign(HM, { STEPS, liveLayer, shade, rasterStep, rasterOf, mapRender, MPAL, hx });
 })();

@@ -87,7 +87,7 @@ a parità vince oq più piccolo, poi or più piccolo</span>
 
 <h2>2. La zona e i dati</h2>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Taglia della zona e livelli sotto</b>
-<p>La zona va da L4 a L10: ha la taglia del livello L scelto sulla scala a destra (v0.18). Il punto del doppio clic diventa il centro della griglia e la zona è la casella 0:0 del livello scelto. Si generano fino a 3 livelli sotto (<i>Livelli sotto la zona</i>, predefinito il più fine). Sotto L6 le regole girano sulla casella L6 che contiene la zona, perché città, strade e fiumi hanno bisogno dei dintorni.</p></div>
+<p>La zona va da L1 a L10: ha la taglia del livello L scelto sulla scala a destra (v0.18). Il punto del doppio clic diventa il centro della griglia e la zona è la casella 0:0 del livello scelto. <i>Livelli da generare</i> (1-10, predefinito 4) dice quanti livelli calcolare: prima sotto la zona, fino al più fine che il rilievo permette (L3), poi sopra. Oltre i 4 livelli il calcolo si divide in aree annidate di 4 livelli al massimo, ognuna col suo rilievo; per ogni livello vale l'area più larga che lo contiene. L1 e L2 vengono dal dettaglio fine.</p></div>
 
 <div class="calc"><span class="tag S">SCIENTIFICO</span><b class="t">Rilievo Terrarium e dimensione della cella</b>
 <span class="f">quota (m) = R·256 + G + B/256 − 32768      (valori sotto −5 m portati a −5)
@@ -274,7 +274,8 @@ Lenta (2,5 km/h) se pendenza ≥ 20% o bosco ≥ 50%; altrimenti Normale (5 km/h
 <h2>12. Disegno</h2>
 <div class="calc"><span class="tag A">APPROSSIMAZIONE</span><b class="t">Pendenze tra caselle vicine</b>
 <span class="f">salto = |quota media A − quota media B| / distanza centro-centro
-Intralcio ≥ 20% (tratteggio), Ostacolo ≥ 40% (linea con denti verso il basso)</span>
+Intralcio ≥ 20% (lato tratteggiato), Ostacolo ≥ 40% (lato pieno)
+Corrente: triangolo nella casella più bassa, base al centro del lato, punta verso il suo centro</span>
 <p>Escluse le caselle con acqua ≥ 30% e quelle parziali al bordo (meno del 60% delle celle di una casella piena).</p></div>
 <div class="calc"><span class="tag C">SCELTA CREATIVA</span><b class="t">Colori: tavolozze per quota</b>
 <span class="f">colore = interpolazione lineare tra i punti della tavolozza, secondo la quota media della casella
