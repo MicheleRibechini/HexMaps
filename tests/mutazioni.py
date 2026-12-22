@@ -14,7 +14,7 @@ MUTANTI = [
     ("engine.js", "sum[(r1+1)*W1+c1+1]-sum[r0*W1+c1+1]-sum[(r1+1)*W1+c0]+sum[r0*W1+c0]==0", "true", "percorsi riusati anche se il costo è cambiato"),
     ("engine.js", "!(z>0&&sea>=18)", "true", "isolotti nella pulizia del rilievo"),
     ("grid.js", "oq < bk[1]", "oq > bk[1]", "spareggio tra padri"),
-    ("data.js", "km2 < 300", "km2 < 3000", "fiumi in entrata"),
+    ("data.js", "cm, 300, 5000)", "cm, 3000, 5000)", "fiumi in entrata"),
     ("generate.js", ">= 6) Lmin--", ">= 60) Lmin--", "livello più fine"),
 ]
 

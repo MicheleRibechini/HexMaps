@@ -22,8 +22,8 @@
   const DELAUNAY_SRC = (document.querySelector('script[src*="d3"]') || {}).src || "";
   function engineWorker() { ENGINE_URL = ENGINE_URL || URL.createObjectURL(new Blob([(DELAUNAY_SRC ? `importScripts(${JSON.stringify(DELAUNAY_SRC)});\n` : "") + HM_ENGINE.toString() + "\nconst E=HM_ENGINE();onmessage=e=>{try{if(e.data.hydro){postMessage({S:E.hydroCore(...e.data.hydro)});return}const S=E.generate(e.data.A,e.data.T,s=>postMessage({log:s}),(k,o)=>postMessage({snap:k,o}),(k,o)=>postMessage({live:k,o}));postMessage({S})}catch(err){postMessage({err:String(err&&err.message||err)})}};"], { type: "text/javascript" })); return new Worker(ENGINE_URL); }
   // il bacino largo (fiumi da monte): solo l'idrologia, nello stesso worker del motore
-  function hydroWorker(dem, w, h, low, tok) { return new Promise((res, rej) => { let k; try { k = engineWorker(); } catch (e) { res(hydroCore(dem, w, h, low)); return; }
-    tok.kill = () => { k.terminate(); rej(new Error("annullato")); }; k.onmessage = e => { k.terminate(); e.data.S ? res(e.data.S) : rej(new Error(e.data.err)); }; k.onerror = e => { e.preventDefault(); k.terminate(); res(hydroCore(dem, w, h, low)); }; k.postMessage({ hydro: [dem, w, h, low] }); }); }
+  function hydroWorker(dem, w, h, low, noSeed, tok) { return new Promise((res, rej) => { let k; try { k = engineWorker(); } catch (e) { res(hydroCore(dem, w, h, low, noSeed)); return; }
+    tok.kill = () => { k.terminate(); rej(new Error("annullato")); }; k.onmessage = e => { k.terminate(); e.data.S ? res(e.data.S) : rej(new Error(e.data.err)); }; k.onerror = e => { e.preventDefault(); k.terminate(); res(hydroCore(dem, w, h, low, noSeed)); }; k.postMessage({ hydro: [dem, w, h, low, noSeed] }); }); }
   function runEngine(A, T, onLog, tok, onSnap, onLive) {
     return new Promise((res, rej) => {
       const inPage = () => { try { res(generate(A, T, onLog, onSnap, onLive)); } catch (er) { rej(er); } };
@@ -113,7 +113,7 @@
         // il rilievo si disegna un pezzo per volta, mentre arriva
         let live = null; const onTile = (G, tx, ty) => { if (tok.dead) return; if (!live) { dropLive(); live = st.live = liveLayer(boundsOf(G, G.w, G.h), G.w, G.h, st.opacity); } live.push("tile", { img: reliefImg(G, tx, ty, 256), tx: Math.max(0, tx), ty: Math.max(0, ty) }); };
         // localita' OSM: servivano solo al genius loci (spento dalla v0.19). Non si chiedono in Base: era il passo che poteva durare un minuto
-        const A = await D.loadArea(bboxOf(around(top)), { osm: st.inMode == "adv" && $("osm").checked, maxPx, cmWant, onWide: (g, a, b, f) => { if (!tok.dead && live) live.push("row", { f }); }, hydro: (d, w, h, low) => hydroWorker(d, w, h, low, tok) }, lg, onTile); chk();
+        const A = await D.loadArea(bboxOf(around(top)), { osm: st.inMode == "adv" && $("osm").checked, maxPx, cmWant, onWide: (g, a, b, f) => { if (!tok.dead && live) live.push("row", { f }); }, hydro: (d, w, h, low, ns) => hydroWorker(d, w, h, low, ns, tok), hydroWorld: (d, w, h, low) => hydroWorker(d, w, h, low, null, {}) }, lg, onTile); chk();
         if (!T) { // parametri secondo il livello di input, uguali per tutte le fasce
           let why = ""; arch = st.inMode == "base" ? "auto" : $("arch").value;
           if (arch == "auto") { [arch, why] = guessArch(A, c[0], c[1]); st.lastArch = arch; lg(`Archetipo dedotto: ${ARCH[arch].n} (${why}).`); }

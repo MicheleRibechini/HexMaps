@@ -118,8 +118,13 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
     wet[i]=((hand[i]<K.hand*(rq[i]>=3000?Math.max(1,hf):hf)&&slope[i]<2)||(dep>0.5&&slope[i]<1.5&&full))?1:0;core[i]=((dep>0.8&&slope[i]<1&&full)||(hand[i]<0.8*hf&&slope[i]<0.8&&!stream[i]&&full))?1:0}
   const morph=(a,er)=>{const o=new Uint8Array(N);for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=er?1:0;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const x=a[Math.min(H-1,Math.max(0,r+dr))*W+Math.min(W-1,Math.max(0,c+dc))];if(er&&!x)v=0;if(!er&&x)v=1}o[r*W+c]=v}return o};
   wet=morph(morph(wet,1),0);core=morph(morph(core,1),0);for(let i=0;i<N;i++){if(sea[i]){wet[i]=0;core[i]=0}if(!wet[i])core[i]=0}
+  // PIANA IRRIGABILE (v0.29): dove e' secco, la terra piatta entro 8 km da un grande fiume e meno di 5 m sopra il suo livello prende l'acqua del fiume, anche se il pendio non scola li' (valle del Nilo)
+  {const bigR=i=>stream[i]&&acc[i]*ckm>=3000,m=new Uint8Array(N);let any=false;for(let i=0;i<N;i++)if(bigR(i)){m[i]=1;any=true}
+   if(any){const d=distT(m,W,H),lev=new Float32Array(N),by=sortIdx(d,true),max=8000/cm;
+     for(const i of by){if(d[i]>max)break;if(m[i]){lev[i]=dem[i];continue}const r=(i/W)|0,c=i%W;let bj=-1;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(d[j]<d[i]&&(bj<0||d[j]+DD[k]<d[bj]+0.001))bj=j}
+       if(bj<0)continue;lev[i]=lev[bj];if(arid[i]<0.5&&!sea[i]&&slope[i]<2&&dem[i]-lev[i]<5)wet[i]=1}}}
   const rivers=new Uint8Array(N),openW=new Uint8Array(N),land=new Uint8Array(N),nav=new Uint8Array(N);
-  for(let i=0;i<N;i++){if(!stream[i])continue;const A_=acc[i]*ckm,w=1.5*Math.sqrt(A_),rad=Math.round(w/2/cm),r=(i/W)|0,c=i%W;
+  for(let i=0;i<N;i++){if(!stream[i])continue;const A_=acc[i]*ckm,w=0.49*Math.sqrt(A_),rad=Math.round(w/2/cm),r=(i/W)|0,c=i%W;
     let j=i,n=0;const nn=Math.round(8000/cm);while(n<nn&&recv[j]>=0){j=recv[j];n++}const grad=n?(f[i]-f[j])/(n*cm*1.1):1;const isNav=A_>=3000&&grad<0.001;
     for(let dr=-rad;dr<=rad;dr++)for(let dc=-rad;dc<=rad;dc++){if(dr*dr+dc*dc>rad*rad+0.5)continue;const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=H||cc>=W)continue;const k=rr*W+cc;rivers[k]=1;if(isNav)nav[k]=1;if(w>=cm*0.8)openW[k]=1}}
   // lago = superficie piatta nel rilievo (l'acqua ha quota costante) che e' un minimo locale: quasi tutti i vicini del bordo stanno piu' in alto

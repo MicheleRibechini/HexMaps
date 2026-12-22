@@ -11,8 +11,8 @@
     west: [31, 44],                                              // latitudini tra cui si passa dagli alisei ai venti occidentali
     trade: { e: 0.5, se: 0.395, sw: 0.015, ne: 0.09 }, monsoon: 0.9, wester: { w: 0.38, nw: 0.105, sw: 0.175, se: 0.34 },
     belt: [[0, 2180], [10, 2610], [20, 3350], [30, 1245], [40, 970], [50, 1400], [60, 1460], [70, 750], [80, 270]], // mm l'anno con aria satura, per latitudine
-    exp: 0.5, desert: 1, desertAt: 24, desertW: 6,               // sui 24 gradi l'aria scende e asciuga: chi e' gia' secco lo diventa molto di piu'
-    warm: [[0, 26.5], [10, 27], [20, 26.5], [30, 23.5], [40, 17], [50, 11], [60, 4.5], [70, -7], [80, -17]], lapse: 5.5, mild: 7, // temperatura al livello del mare; gradi in meno per km; mitezza portata dal mare
+    exp: 0.5, desert: 1, desertAt: 24, desertW: 6, desertE: 9,               // sui 24 gradi l'aria scende e asciuga: chi e' gia' secco lo diventa molto di piu'
+    warm: [[0, 26.5], [10, 27], [20, 26.5], [30, 23.5], [40, 17], [50, 11], [60, 4.5], [70, -7], [80, -17]], lapse: 5.5, mild: 7, hot: 6, // temperatura al livello del mare; gradi in meno per km; mitezza portata dal mare (oltre i 40°); ai tropici l'aria secca di terra e' piu' calda
     local: 0.5 };                                                // piu' pioggia sui rilievi del posto: +50% ogni 1.000 m sopra la media dei dintorni
   let world = null;
   function loadWorld() { return world = world || (async () => { const o = new Float32Array(SIDE * SIDE);
@@ -34,7 +34,7 @@
     const mo = K.monsoon * smooth(plateau(W, a > 60 ? eq * 60 : lat, x, eq), 1000, 2200) * (1 - smooth(a, 30, 38)), f = 1 - mo;
     for (const [q0, dx, dy, own] of [[(1 - w) * t.e, 1, 0], [(1 - w) * t.se + w * s.se, 0.7, eq * 0.7], [(1 - w) * t.sw + w * s.sw, -0.7, eq * 0.7], [(1 - w) * t.ne, 0.7, -eq * 0.7], [w * s.w, -1, 0], [w * s.nw, -0.7, -eq * 0.7], [mo, -0.7, eq * 0.7, 1]]) { const q = own ? q0 : q0 * f; if (q < 0.01) continue; const [M, up] = blow(W, x, y, dx, dy); P += q * M * (1 + Math.min(K.cap, up / K.lift)); m += q * M; }
     let z0 = 0, n = 0; for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) { const e = W[Math.max(0, Math.min(SIDE - 1, Math.round(y) + r)) * SIDE + ((Math.round(x) + c + SIDE) % SIDE)]; if (e > 0) { z0 += e; n++; } }
-    return { P: table(K.belt, a) * P ** (K.exp + K.desert * Math.exp(-(((a - K.desertAt) / K.desertW) ** 2))), T0: table(K.warm, a) + K.mild * smooth(a, 40, 58) * (m - 0.35) * 2, z0: n ? z0 / n : 0 }; }
+    return { P: table(K.belt, a) * P ** (K.exp + K.desert * Math.exp(-(((a - K.desertAt) / (a < K.desertAt ? K.desertE : K.desertW)) ** 2))), T0: table(K.warm, a) + K.mild * smooth(a, 40, 58) * (m - 0.35) * 2 + K.hot * (1 - smooth(a, 30, 42)) * (0.6 - m), z0: n ? z0 / n : 0 }; }
   const temp = (c, z) => c.T0 - K.lapse * Math.max(0, z) / 1000;
   const rain = (c, z) => c.P * Math.max(0.8, Math.min(2.5, 1 + K.local * (z - c.z0) / 1000));
   // acqua che l'aria puo' togliere in un anno (Turc 1954), e acqua che resta e scorre
@@ -51,7 +51,13 @@
     for (let r = 0; r < h; r += B) for (let c = 0; c < w; c += B) { const m = mix(C, (c + B / 2) / w, (r + B / 2) / h);
       for (let y = r; y < Math.min(h, r + B); y++) for (let x = c; x < Math.min(w, c + B); x++) { const i = y * w + x, T = temp(m, dem[i]), P = rain(m, dem[i]); flow[i] = Math.max(0.02, Math.min(8, runoff(P, T) / Q0)); arid[i] = P / evap(T); } }
     return { flow, arid }; }
+  // l'acqua che scorre su tutto il mondo: clima ogni 4 gradi, in mezzo si interpola; la quota conta cella per cella. Lascia respirare la pagina
+  async function worldFlow(dem, S, z) { const W = await loadWorld(), rest = () => new Promise(r => setTimeout(r)), N = 90, L = []; for (let l = 84; l >= -84; l -= 4) { const r = []; for (let k = 0; k < N; k++) r.push(at(W, l, -180 + k * 4)); L.push(r); await rest(); }
+    const o = new Float32Array(S * S), mid = (p, q, f) => p + (q - p) * f;
+    for (let r = 0; r < S; r++) { if (r % 128 == 0) await rest(); const v = Math.max(0, Math.min(L.length - 1.001, (84 - D.py2lat(r + 0.5, z)) / 4)), j = v | 0, m = {};
+      for (let c = 0; c < S; c++) { const i = r * S + c; if (dem[i] <= 0) continue; const u = (c + 0.5) / S * N, x = u | 0, y = (x + 1) % N; for (const n of ["P", "T0", "z0"]) m[n] = mid(mid(L[j][x][n], L[j][y][n], u - x), mid(L[j + 1][x][n], L[j + 1][y][n], u - x), v - j); o[i] = Math.min(8, runoff(rain(m, dem[i]), temp(m, dem[i])) / Q0); } }
+    return o; }
   function here(C, lat, lng, z) { const m = mix(C, (D.lon2px(lng, C.g.z) - C.g.px0) / C.g.w, (D.lat2py(lat, C.g.z) - C.g.py0) / C.g.h), T = temp(m, z), P = rain(m, z); return { P, T, Q: runoff(P, T) }; }
   const cubicMetres = eq => eq * Q0 / 31536; // bacino equivalente (km² con l'acqua di Siena) in portata media, m³/s
-  G.HexClimate = { Q0, forGrid, cells, here, cubicMetres, K, loadWorld, at, temp, rain, evap, runoff };
+  G.HexClimate = { Q0, forGrid, cells, worldFlow, here, cubicMetres, K, loadWorld, at, temp, rain, evap, runoff };
 })(window);
