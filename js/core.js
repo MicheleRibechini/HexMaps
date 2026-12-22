@@ -5,8 +5,11 @@
   const H = window.HexGrid, D = window.HexData, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
-    lockLevel: 0, yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7, style: "B",
-    view: "cov", show: { rivers: true, roads: true, paths: true, towns: true, slope: true, hedges: false }, color: "elev", sepia: false, route: null, trip: { pts: [] }, opacity: 0.85,
+    mode: "explore", // modalita' del cursore (v0.24): explore (mano), carto (penna), inspect (lente)
+    L: { zone: 0, view: 0 }, // due livelli scelti, uno per mestiere: taglia della zona (Cartografo) e livello delle caselle (Ispeziona). 0 = «A», segue lo zoom
+    src: "figli", field: "solchi", fit: 0.22, // prove del pannello Debug: da dove vengono i livelli alti, tratteggio dei campi, raggio dei simboli
+    yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7, style: "B",
+    view: "cov", show: { rivers: true, roads: true, paths: true, towns: true, slope: true, contour: true, hedges: false }, color: "elev", pal: "mono", sepia: false, route: null, trip: { pts: [] }, opacity: 1,
     live: null, overlay: null // il calcolo dal vivo (generazione) e il passo mostrato (interfaccia)
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; const s_ = document.getElementById("status"); if (s_) s_.textContent = t.trim(); };
@@ -20,21 +23,25 @@
   map.createPane("live").style.zIndex = 430; map.getPane("live").style.pointerEvents = "none"; // il calcolo in corso sta sopra la mappa gia' pronta
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const redraw = () => { if (HM.hexLayer) HM.hexLayer._reset(); };
-  let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; redraw(); }); };
+  // solo i segni che seguono il mouse (sagoma, casella evidenziata): la mappa gia' disegnata si riusa, non si ricalcola
+  let rq = 0; const reqRedraw = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; if (HM.hexLayer) HM.hexLayer._reset(true); }); };
 
   // ---------------------------------------------------------------- livelli
   function mpp() { const c = map.getSize().divideBy(2); return map.distance(map.containerPointToLatLng(c), map.containerPointToLatLng(c.add([100, 0]))) / 100; }
   // «A» (v0.20): il livello la cui casella e' poco piu' piccola dello schermo (entra nell'85% del lato corto). Prima: caselle di 18 px, microscopiche
   function autoLevel() { const m = mpp(), s = map.getSize(), lim = 0.85 * Math.min(s.x, s.y); let L = 1; for (const l of H.LEVELS) if (l.dist * 1.16 / m <= lim) L = Math.max(L, l.L); return L; }
-  // livello scelto (Shift + rotella o scala) o quello dello zoom; mai caselle sotto i 3 px: da lontano L1 non si vede, si disegna il primo livello leggibile
   const minVisLevel = () => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < 3) l++; return l; };
-  const selLevel = () => st.lockLevel || autoLevel(); // il livello L scelto (scala o Shift + rotella; «A» = dallo zoom)
-  // livello di DISEGNO delle caselle: L, ma mai caselle sotto i 3 px (si disegna il primo livello leggibile). Non cambia L ne' la zona
-  const curLevel = () => Math.max(selLevel(), minVisLevel());
-  const zoneLevel = () => Math.max(1, Math.min(10, selLevel())); // la zona ha la taglia di L, da L1 a L10 (v0.21: prima minimo L4)
-  // livello delle caselle del risultato: mai la zona come casella unica, al massimo il livello sotto (25 caselle)
-  // al livello della zona si vede una casella sola (la media di tutta la zona): e' coerente con la scala
-  function resLevel() { const L = curLevel(), R = st.res; return Math.min(R.Lsel > R.Lmin ? R.Lsel - 1 : R.Lsel, Math.max(R.Lmin, L)); }
+  // «A» sulla mappa pronta: il livello piu' fine le cui caselle sono grandi abbastanza da leggerne i simboli (20 px)
+  const autoView = () => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < 20) l++; return st.res ? Math.max(st.res.detail ? 1 : st.res.Lmin, Math.min(st.res.Lsel, l)) : l; };
+  const zoneLevel = () => st.L.zone || autoLevel(); // taglia della zona da ricostruire, da L1 a L10
+  const viewLevel = () => st.L.view || autoView();
+  // la scala a destra e Shift + rotella muovono uno dei due livelli: la zona finche' si sceglie dove ricostruire, le caselle quando c'e' una mappa da leggere
+  const lvKey = () => st.mode == "carto" || !st.res ? "zone" : "view";
+  const selLevel = () => lvKey() == "zone" ? zoneLevel() : viewLevel();
+  // UN LIVELLO SOLO SULLO SCHERMO (v0.24): si disegnano solo i dati del livello scelto. Prima, dove mancavano o erano illeggibili, si vedevano quelli di altri livelli
+  const curLevel = () => st.res ? viewLevel() : selLevel();
+  // livello delle caselle del risultato (motore). Sotto Lmin (L1-L2) i dati sono nel dettaglio fine (R.detail)
+  function resLevel() { const R = st.res; return Math.min(R.Lsel, Math.max(R.Lmin, curLevel())); }
 
   // ---------------------------------------------------------------- geometria delle caselle in coordinate geografiche
   const geoCache = new Map();
@@ -84,6 +91,9 @@
   // contorno dell'esagono in pixel dello schermo, per ritagliare le righe dei campi; null per le caselle agli antipodi
   function hexPts(g) { proj(g); if (g.bad) return null; return g.pv.map(p => [p[0] - OX, p[1] - OY]); }
   const frameOff = () => [OX, OY];
+  // sistema di riferimento di una casella sullo schermo: centro, vettore verso est lungo 1 casella, vettore verso nord lungo 1 casella.
+  // Simboli e tratteggi si disegnano qui dentro: seguono la casella anche dove la proiezione la ingrandisce o la gira (lontano dal centro)
+  function basis(g) { proj(g); if (g.bad) return null; const v = g.p6, c = g.pc; return [c[0] - OX, c[1] - OY, (v[5][0] + v[0][0]) - 2 * c[0], (v[5][1] + v[0][1]) - 2 * c[1], (v[1][0] - c[0]) * Math.sqrt(3), (v[1][1] - c[1]) * Math.sqrt(3)]; }
   function viewPad(L) { const w = map.getSize().x * mpp(); return map.getBounds().pad(0.1 + 1.2 * H.lv(L).dist / Math.max(1, w)); }
   function cellBounds(Lt, lat, lng) { const [q, r] = H.fromLatLng(Lt, lat, lng), la = [], lo = [], Ld = Math.max(1, Lt - 2);
     for (const [a, b] of (Lt > 1 ? H.descendants(Lt, q, r, Ld) : [[q, r]])) for (const [p1, p2] of H.corners(Lt > 1 ? Ld : Lt, a, b)) { la.push(p1); lo.push(p2); }
@@ -109,7 +119,7 @@
   const SETTLE_D = 150;
   function settle(h, L) { if (h.town) return 2; if (h.pop && h.pop / (H.lv(L).areaM2 / 1e6) >= SETTLE_D) return 1; if (h.cnt && h.n && h.cnt[0] >= 0.4 * h.n) return 1; return 0; }
 
-  window.HM = { H, D, $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, minVisLevel, selLevel, curLevel, resLevel, zoneLevel,
-    geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, hexPts, viewPad, cellBounds,
+  window.HM = { H, D, $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, viewLevel, lvKey,
+    geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, hexPts, basis, viewPad, cellBounds,
     COV, USE, NC, covOf, TER, terOf, ROADN, PACE, isWater, settle, SETTLE_D };
 })();
