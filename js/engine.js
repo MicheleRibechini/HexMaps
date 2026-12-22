@@ -46,6 +46,25 @@ const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1
 function generate(A,T,log=()=>{}){
   const K=Object.assign({},KNOBS,T.k||{});
   const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,S={A,T},ckm=cm*cm/1e6;
+  // ===== 0. PULIZIA DEL RILIEVO (v0.20): il rilievo Terrarium ha macchie di pochi pixel (errori dei dati, anche in mare) che diventano «monti».
+  // Una cella che si stacca dalla mediana della finestra 5×5 piu' di quanto permette una pendenza di 45° (≥ 40 m), o una cella sopra 0 m
+  // in una finestra quasi tutta mare, prende il valore della mediana. Due passate, per le macchie di 2-3 pixel. Le cime vere sono larghe: restano
+  {const tol=Math.max(40,2*cm),win=new Float32Array(25);let fixed=0;
+   for(let pass=0;pass<2;pass++){const src=dem.slice();
+    for(let r=0;r<H;r++)for(let c=0;c<W;c++){let n=0,sea=0;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const v=src[rr*W+Math.min(W-1,Math.max(0,c+dx))];win[n++]=v;if(v<=0)sea++}}
+     const med=win.subarray(0,n).sort()[n>>1],i=r*W+c,z=src[i];
+     if(Math.abs(z-med)>tol||(z>0&&sea>=18&&z-med>5)){dem[i]=med;fixed++}}}
+   // macchie piu' larghe: ad alto zoom il rilievo e' ricampionato da dati a 30-90 m, e una macchia di un pixel d'origine diventa un blocco di 3-8 celle.
+   // Apertura morfologica (minimo poi massimo su un quadrato di lato ~240 m): toglie tutto cio' che e' piu' stretto. Si corregge solo dove la
+   // differenza supera quella di un pendio di 56° (1,5 × raggio): le cime vere sono piu' larghe e meno ripide. Stessa cosa per i buchi (chiusura)
+   const rr=Math.max(2,Math.min(10,Math.round(120/cm))),tol2=Math.max(60,1.5*rr*cm);
+   const filt=(src,mx)=>{const o=new Float32Array(N),t=new Float32Array(N);
+     for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=src[r*W+c];for(let d=-rr;d<=rr;d++){const x=c+d;if(x<0||x>=W)continue;const u=src[r*W+x];if(mx?u>v:u<v)v=u}t[r*W+c]=v}
+     for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=t[r*W+c];for(let d=-rr;d<=rr;d++){const y=r+d;if(y<0||y>=H)continue;const u=t[y*W+c];if(mx?u>v:u<v)v=u}o[r*W+c]=v}return o};
+   const op=filt(filt(dem,0),1),cl=filt(filt(dem,1),0);let blob=0;
+   for(let i=0;i<N;i++){if(dem[i]-op[i]>tol2){dem[i]=op[i];blob++}else if(cl[i]-dem[i]>tol2){dem[i]=cl[i];blob++}}
+   fixed+=blob;
+   if(fixed)log(`Rilievo: corrette ${fixed} celle (macchie dei dati)`)}
   const slope=new Float32Array(N),asp=new Float32Array(N);
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c,c1=Math.min(W-1,c+1),c0=Math.max(0,c-1),r1=Math.min(H-1,r+1),r0=Math.max(0,r-1);
     const gx=(dem[r*W+c1]-dem[r*W+c0])/((c1-c0)*cm),gy=(dem[r1*W+c]-dem[r0*W+c])/((r1-r0)*cm);
@@ -62,6 +81,13 @@ function generate(A,T,log=()=>{}){
   for(let k=N-1;k>=0;k--){const i=order[k];ref[i]=(stream[i]||recv[i]<0)?dem[i]:ref[recv[i]];hand[i]=dem[i]-ref[i]}
   const sea=new Uint8Array(N),q=[];for(let i=0;i<N;i++){const r=(i/W)|0,c=i%W;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<=0.3){sea[i]=1;q.push(i)}}
   while(q.length){const i=q.pop(),r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(!sea[j]&&dem[j]<=0.3){sea[j]=1;q.push(j)}}}
+  // isolotti di pochi pixel in mare (v0.20): sotto 2 ha e circondati solo dal mare sono errori del rilievo o scogli: diventano mare
+  {const seen=new Uint8Array(N),maxC=Math.max(4,20000/(cm*cm));let gone=0;
+   for(let s0=0;s0<N;s0++){if(sea[s0]||seen[s0])continue;const comp=[s0];seen[s0]=1;let edge=false,big=false;
+     for(let k0=0;k0<comp.length;k0++){const i=comp[k0],r=(i/W)|0,c=i%W;if(r==0||c==0||r==H-1||c==W-1)edge=true;
+       for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(!sea[j]&&!seen[j]){seen[j]=1;comp.push(j);if(comp.length>maxC)big=true}}}
+     if(!big&&!edge)for(const i of comp){sea[i]=1;gone++}}
+   if(gone)log(`Rilievo: ${gone} celle di isolotti minuscoli tolte dal mare`)}
   // A2: umido potenziale; nucleo persistente (conche chiuse, quasi al livello del fiume) = palude anche se vicino ai villaggi
   let wet=new Uint8Array(N),core=new Uint8Array(N);
   for(let i=0;i<N;i++){const dep=f[i]-dem[i];wet[i]=((hand[i]<K.hand&&slope[i]<2)||(dep>0.5&&slope[i]<1.5))?1:0;core[i]=((dep>0.8&&slope[i]<1)||(hand[i]<0.8&&slope[i]<0.8&&!stream[i]))?1:0}
@@ -198,9 +224,11 @@ function generate(A,T,log=()=>{}){
   // ~2.100 m nelle Alpi a 46°N, ~90 m in meno per grado di latitudine. Sopra, il bosco lascia il posto al prato alpino
   const tree=Math.max(0,2100-90*(Math.abs(T.lat||46)-46));S.treeline=tree;
   for(let i=0;i<N;i++){if(cls[i]==5&&dem[i]>tree)cls[i]=3;if(land[i]&&!op[i]&&(slope[i]>40||(hum[i]==0&&slope[i]>30)))cls[i]=8;if(!land[i])cls[i]=7}
+  // superficie costruita dei centri (v0.20): non e' piu' una copertura (la copertura resta quella sotto), serve al dettaglio fine e alle statistiche
+  const built=new Uint8Array(N);
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;
-    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)cls[y*W+x]=0}}
-  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,hum,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)built[y*W+x]=1}}
+  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,hum,built,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
   const[r0,r1,c0,c1]=A.crop,cnt=new Array(11).fill(0);let tot=0;
   for(let r=Math.max(0,r0);r<Math.min(H,r1);r++)for(let c=Math.max(0,c0);c<Math.min(W,c1);c++){cnt[cls[r*W+c]]++;tot++}
   S.frac=cnt.map(x=>x/tot*100);S.km2=tot*ckm;return S;

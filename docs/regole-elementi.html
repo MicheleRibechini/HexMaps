@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>HexMaps: come nasce ogni elemento della mappa</title>
+<style>
+body{font:11pt/1.45 Georgia,serif;color:#222;max-width:760px;margin:24px auto;padding:0 18px}
+h1{font-size:22pt;margin:0 0 4px}h2{font-size:14pt;margin:22px 0 6px;border-bottom:1px solid #bbb;padding-bottom:2px}
+.sub{color:#666;margin:0 0 14px}.r{margin:4px 0 10px}.r b{font-variant:small-caps}
+.t{display:inline-block;font:600 8pt system-ui,sans-serif;padding:1px 6px;border-radius:3px;margin-left:6px;vertical-align:1px}
+.S{background:#d8ecd8;color:#1d5a1d}.A{background:#f6ead0;color:#7a5410}.C{background:#e6e0f4;color:#4a3a7a}
+ul{margin:4px 0 8px 18px;padding:0}li{margin:2px 0}.box{background:#f5f3ee;border-left:3px solid #b9ad8f;padding:6px 10px;margin:8px 0}
+</style></head><body>
+<h1>Come nasce ogni elemento della mappa</h1>
+<p class="sub">HexMaps v0.20, motore semplificato (solo Base), 22 dicembre 2026. Solo le regole, elemento per elemento. I calcoli completi sono nel manuale dei calcoli.</p>
+<div class="box">Etichette: <span class="t S">SCIENTIFICO</span> metodo pubblicato e verificabile · <span class="t A">APPROSSIMAZIONE</span> idea fondata, numeri stimati · <span class="t C">SCELTA</span> decisione di progetto.<br>
+Ordine: prima il rilievo, poi le acque, poi gli abitati, poi la terra aperta e le strade, infine le coperture. Ogni casella mostra la copertura più presente al suo interno.</div>
+
+<h2>Il rilievo (da cui parte tutto)</h2>
+<p class="r"><b>Quota</b><span class="t S">SCIENTIFICO</span> Rilievo satellitare di oggi (Terrarium). Il colore della casella è la quota media.</p>
+<p class="r"><b>Pulizia</b><span class="t A">APPROSSIMAZIONE</span> Le macchie di pochi pixel sono errori dei dati. Si correggono se si staccano dai dintorni più di quanto permette un pendio molto ripido (45° per le macchie piccole, 56° per i blocchi più larghi, fino a circa 240 m). Gli isolotti in mare più piccoli di 2 ettari diventano mare.</p>
+<p class="r"><b>Pendenza</b><span class="t S">SCIENTIFICO</span> Differenza di quota con le celle vicine.</p>
+
+<h2>Acqua</h2>
+<p class="r"><b>Mare</b><span class="t A">APPROSSIMAZIONE</span> Celle a quota 0 o meno collegate al bordo della zona.</p>
+<p class="r"><b>Laghi</b><span class="t A">APPROSSIMAZIONE</span> Superfici perfettamente piatte (l'acqua ha quota costante) di almeno 0,3 km², più basse quasi tutt'intorno.</p>
+<p class="r"><b>Allagato</b><span class="t A">APPROSSIMAZIONE</span> Conche chiuse e fondovalle quasi al livello del fiume (meno di 0,8 m sopra) e quasi piani: diventano acqua. Non esiste più la palude.</p>
+<p class="r"><b>Fiume e Fiumiciattolo</b><span class="t S">SCIENTIFICO</span> L'acqua scende verso la cella vicina più bassa (metodo D8, dopo aver riempito le conche). Un corso d'acqua nasce dove il bacino a monte supera 4,3 km²<span class="t A">soglia stimata</span>. <b>Fiume</b> = navigabile: bacino oltre 3.000 km² e pendenza sotto l'1 per mille<span class="t C">SCELTA</span>. Gli altri sono Fiumiciattoli. La larghezza cresce con la radice del bacino; quando supera la cella, il fiume diventa superficie d'acqua.</p>
+
+<h2>Umidità del suolo (serve alle regole sotto)</h2>
+<p class="r"><b>Quattro classi</b><span class="t A">APPROSSIMAZIONE</span> <b>Allagato</b> (è acqua, sopra) · <b>Umido</b>: meno di 3 m sopra il fiume più vicino (indice HAND) e quasi piano, o in conca · <b>Arido</b>: il 30% più asciutto della zona secondo l'indice TWI (creste, versanti ripidi con poco bacino) · <b>Medio</b>: il resto. HAND e TWI sono indici pubblicati <span class="t S">SCIENTIFICO</span>; le soglie no. «Arido» è relativo alla zona, perché il clima non è tra i dati.</p>
+
+<h2>Città e Villaggio</h2>
+<p class="r"><b>Quanta gente</b><span class="t A">APPROSSIMAZIONE</span> Densità e quota urbana dell'anno 1300 per il tipo di regione dedotto dall'area (tabelle storiche).</p>
+<p class="r"><b>Dove</b><span class="t C">SCELTA</span> Ogni cella ha un punteggio di sito: poco ripida, terra buona vicino, acqua vicina, confluenze e coste, un po' di difesa. I centri vanno sulle celle col punteggio più alto, mai in acqua.</p>
+<p class="r"><b>Quante città</b><span class="t A">APPROSSIMAZIONE</span> La popolazione urbana si divide per rango (la seconda città è metà della prima, la terza un terzo…); è città solo un centro di almeno 2.000 abitanti, ad almeno 10 km da un'altra. Il resto della gente sta in villaggi da circa 180 abitanti.</p>
+<p class="r"><b>Cosa si vede</b><span class="t A">APPROSSIMAZIONE</span> <b>Città</b> dove c'è un centro di almeno 2.000 abitanti. <b>Villaggio</b> dove gli abitanti dei centri nella casella superano 150 per km², cioè circa il triplo della densità rurale medievale più alta: lì la gente è raccolta, non sparsa. Non c'è più una copertura «Abitato»: sotto un villaggio la copertura resta quella vera (di solito Campo). Nel dettaglio fine (L1-L3) è Villaggio una casella coperta per almeno il 40% da edifici OSM vicini a un centro storico.</p>
+
+<h2>Terra aperta: quanta e dove</h2>
+<p class="r"><b>Quanta</b><span class="t A">APPROSSIMAZIONE</span> La quota di terra aperta (non bosco) cresce con la densità di popolazione, secondo una curva tarata su dati storici europei.</p>
+<p class="r"><b>Dove</b><span class="t C">SCELTA</span> Si apre la terra più comoda: poco ripida, fertile (prima l'umidità media, poi l'umido, ultimo l'arido), vicina ai centri in ore di cammino. Si ricalcola insieme alle strade finché smette di cambiare.</p>
+
+<h2>Campo, Frutteto, Prato, Landa</h2>
+<p class="r"><b>Divisione della terra aperta</b><span class="t A">APPROSSIMAZIONE</span> Secondo il regime agrario della regione (mediterraneo, continentale, atlantico, montano): per esempio nel mediterraneo 52% campo, 18% frutteto, 25% prato, 5% landa.</p>
+<ul>
+<li><b>Frutteto</b> (vigne, oliveti, frutteti) <span class="t C">SCELTA</span>: sui versanti al sole (esposti a sud), pendenza tra 2° e 15°, non umidi, i migliori.</li>
+<li><b>Campo</b> <span class="t C">SCELTA</span>: sulla terra aperta migliore rimasta, non umida.</li>
+<li><b>Landa</b> <span class="t C">SCELTA</span>: sulla terra aperta peggiore, non umida.</li>
+<li><b>Prato</b>: tutto il resto della terra aperta (anche l'umido aperto, che dà fieno).</li>
+</ul>
+
+<h2>Bosco</h2>
+<p class="r"><b>Bosco</b><span class="t A">APPROSSIMAZIONE</span> Tutta la terra non aperta, compreso l'umido non aperto (bosco umido).</p>
+<p class="r"><b>Limite del bosco</b><span class="t A">APPROSSIMAZIONE</span> Sopra circa 2.100 m a 46° di latitudine (90 m in meno per ogni grado più a nord) il bosco diventa <b>Prato</b> alpino. Il limite segue la temperatura della stagione vegetativa (Körner e Paulsen, 2004) <span class="t S">SCIENTIFICO</span>; il calo con la latitudine è stimato.</p>
+
+<h2>Roccia</h2>
+<p class="r"><b>Roccia</b><span class="t A">APPROSSIMAZIONE</span> Terra non aperta dove il pendio non trattiene il suolo: oltre 40° ovunque, oltre 30° se il suolo è arido. Gli studi di versante trovano soglie tra circa 29° e 42°, più basse dove è più secco.</p>
+
+<h2>Strada e Sentiero</h2>
+<p class="r"><b>Chi si collega</b><span class="t A">APPROSSIMAZIONE</span> Città e villaggi vicini, secondo il grafo di Gabriel (si collegano due centri se nessun altro sta in mezzo).</p>
+<p class="r"><b>Per dove</b><span class="t S">SCIENTIFICO</span> Il percorso meno faticoso (algoritmo di Dijkstra) su un costo che cresce con la pendenza, l'umido e i fiumi larghi da guadare<span class="t C">pesi scelti</span>.</p>
+<p class="r"><b>Strada o Sentiero</b><span class="t A">APPROSSIMAZIONE</span> Traffico stimato con un modello gravitazionale (abitanti per abitanti, diviso la distanza al quadrato): i collegamenti più trafficati sono <b>Strade</b>, gli altri <b>Sentieri</b>. La quota di strade cresce con la densità e la quota urbana.</p>
+
+<h2>Intralcio e Ostacolo (bordi tra caselle)</h2>
+<p class="r"><b>Pendenza tra caselle</b><span class="t A">APPROSSIMAZIONE</span> Salto di quota media diviso la distanza tra i centri. Dal 20% <b>Intralcio</b> (a piedi si va già a metà velocità, funzione di Tobler); dal 40% <b>Ostacolo</b> (servono le mani o un sentiero). Il segno sta dalla parte alta: i denti dell'Ostacolo e il secondo tratteggio corto dell'Intralcio indicano il basso.</p>
+
+<h2>Spento in questa versione</h2>
+<p class="r">Genius loci (i paesi di oggi che spingono i siti), crisi demografica, landa atlantica, ghiaccio, sabbia, palude. Restano nel ramo «motore-completo» (v0.18).</p>
+</body></html>
