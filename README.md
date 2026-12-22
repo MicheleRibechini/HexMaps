@@ -23,7 +23,7 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/draw.js` | disegno: forme descritte una volta sola e due pennelli, canvas (schermo) e SVG (export) |
 | `js/raster.js` | passi 1-7 come immagini, calcolo dal vivo |
 | `js/places.js` | sfondi e ricerca dei luoghi |
-| `js/detail.js` | dettaglio fine L1-L2 da OpenStreetMap |
+| `js/detail.js` | caselle L1 e L2 su tutta l'area, a blocchi compatti |
 | `js/generate.js` | fasce annidate (`planZone`), motore, passaggio agli esagoni (`hexify`), livelli alti dai figli (`applySource`) |
 | `js/trip.js` | itinerario |
 | `js/legend.js` | legenda |
@@ -74,6 +74,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.31** (22 dic 2026): una mappa ha il livello scelto e tutti quelli sotto, fino a L1, su tutta l'area (fino a L7); i livelli sopra sono la media delle caselle L1. Niente più dieci livelli fissi: solo una zona L1 vale come una L10 centrata lì. Il visualizzatore apre solo i blocchi in vista. Tolta la scelta «Livelli da generare».
 - **v0.30** (22 dic 2026): popolazione e agricoltura da clima e terreno, con una regola uguale ovunque al posto delle tabelle europee. I versanti al sole guardano a nord nell'emisfero sud; il limite del bosco segue la latitudine riga per riga.
 - **v0.29** (22 dic 2026): grandi fiumi a scala mondiale. La stessa regola dei fiumi gira su tutto il pianeta e porta alla zona l'acqua che nasce lontano (Nilo, Danubio, Reno). Le conche si riempiono se arriva troppa acqua. Campi irrigati lungo i grandi fiumi nelle terre secche. Larghezza dei fiumi circa un terzo di prima, secondo la legge tra portata e larghezza. Clima dei tropici interni più caldo e più secco.
 - **v0.28** (22 dic 2026): clima dalla sola geografia. Pioggia e temperatura stimate da latitudine, quota e strada del vento sopra mari e montagne; da lì fiumi, zone umide, bosco, deserti, campi e villaggi. Licenza MIT.

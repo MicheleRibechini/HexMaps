@@ -40,7 +40,7 @@ Per ora si ricostruisce solo con **Base**: anno 1300, con gente e campi dedotti 
 
 ## Leggere la mappa
 
-**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La ricostruzione li riempie tutti e dieci, ma attorno al punto scelto: più il livello è basso, più piccola è l'area coperta. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
+**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Vale fino a L7 (244 milioni di caselle L1, circa un minuto e fino a 2 GB di memoria: meglio dal computer). Da L8 in su le caselle L1 sarebbero miliardi: i livelli bassi coprono solo il centro. Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
 
 **Un canale, un significato.**
 
@@ -69,9 +69,9 @@ La legenda in basso ripete sempre cosa c'è sullo schermo.
 
 Formule, soglie e fonti di ogni regola stanno nel manuale della generazione, tra i documenti del progetto.
 
-## Dettaglio fine L1-L2
+## Le caselle più piccole (L1 e L2)
 
-Il rilievo ha celle da circa 14 m: sotto L3 le regole direbbero sempre la stessa cosa. Il dettaglio fine quindi **non si inventa**: viene dalle forme di OpenStreetMap, filtrate per plausibilità storica. La casella L4 al centro arriva con la ricostruzione; le altre si scaricano da sole scegliendo L1 o L2. Se OpenStreetMap non risponde resta la classe del motore.
+Il rilievo ha celle da circa 14 m: sotto L3 le regole direbbero sempre la stessa cosa. Il dettaglio più fine quindi **non si inventa**: fino alle mappe L6 viene dalle forme di OpenStreetMap, filtrate per plausibilità storica. Possono arrivare dopo la mappa, che allora si aggiorna da sola. Nelle mappe L7 sarebbero troppe, e se OpenStreetMap non risponde non ci sono: lì L1 e L2 vengono dalle sole regole. I livelli sopra sono la media delle caselle L1.
 
 Chiese, castelli, mura e torri entrano sempre; le altre case solo vicino a un abitato del motore; campi e prati solo dove il motore non dice bosco; boschi, rocce e acque sempre, tranne invasi, canali e fossi. Le strade di oggi non si usano. Dove OpenStreetMap non ha forme, L1 ripete la cella del motore.
 

@@ -2,9 +2,9 @@
 (function () {
   "use strict";
   const HM = window.HM, { H, D, $, fmt, esc, st, log, map, redraw, reqRedraw, mpp, autoLevel, autoView, selLevel, curLevel, resLevel, zoneLevel, lvKey, isWater, cellBounds, elevOf,
-    COV, USE, TER, PACE, ROADN, setPalette, STEPS, rasterStep, mapRender, startGen, cancelGen, applySource, autoDetail, scheduleDetail, svgText, trip, tripStart, tripAdd, tripClick, legend, legendNew } = HM;
+    COV, USE, TER, PACE, ROADN, setPalette, STEPS, rasterStep, mapRender, startGen, cancelGen, applySource, openBlock, svgText, trip, tripStart, tripAdd, tripClick, legend, legendNew } = HM;
 
-  const VERSION = "0.30"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
+  const VERSION = "0.31"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
 
   // ---------------------------------------------------------------- livelli
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(l =>
@@ -42,7 +42,7 @@
   function levelUI(L) {
     const key = lvKey(), lock = st.L[key], Ls = selLevel(), R = st.res, view = key == "view";
     [...$("levels").children].forEach(b => { const l = +b.dataset.l; b.classList.toggle("on", l == lock); b.classList.toggle("cur", l == Ls); b.classList.toggle("has", !!R && l >= R.Lmin && l <= R.Lsel); b.classList.toggle("fine", !!R && l > 0 && l < R.Lmin); b.classList.toggle("zone", !!R && !!st.sel && l == st.sel.L); });
-    const small = view && H.lv(Ls).dist / mpp() < 3, t = `${view ? "Caselle" : "Zona"} L${Ls}, ${H.lv(Ls).area}: ${H.lv(Ls).example.toLowerCase()}` + (small ? ". Troppo piccole a questo zoom: avvicinati, o scegli un livello più alto" : "");
+    const small = view && (H.lv(Ls).dist / mpp() < 3 || st.tooMany), t = `${view ? "Caselle" : "Zona"} L${Ls}, ${H.lv(Ls).area}: ${H.lv(Ls).example.toLowerCase()}` + (small ? ". Troppo piccole a questo zoom: avvicinati, o scegli un livello più alto" : "");
     if ($("lvinfo").textContent != t) { $("lvinfo").textContent = t; const k = key + Ls + small; if (lastLvShown && lastLvShown != k) { $("lvinfo").classList.add("flash"); clearTimeout(lvFlash); lvFlash = setTimeout(() => $("lvinfo").classList.remove("flash"), small ? 3000 : 1400); } lastLvShown = k; }
   }
   HM.levelUI = levelUI;
@@ -57,7 +57,7 @@
   const updTpl = () => { const at = st.pin || (touch ? map.getCenter() : st.mouse), on = modeNow() == "carto" || (st.pin && st.pin.zone); st.tpl = on && !st.gridOn && at && !st.trip.pts.length ? tplAt(at.lat, at.lng) : null; };
   // la casella disegnata sotto un punto, al livello mostrato (null fuori dai dati)
   function cellAt(lat, lng) { const R = st.res; if (!R || st.step != 7) return null; const L = curLevel(), [q, r] = H.fromLatLng(L, lat, lng), k = H.key(q, r); let lvd = R.lv[L];
-    if (L < R.Lmin) { const [a, b] = H.ancestor(L, q, r, 4), d = (R.detail || {})[H.id(4, a, b)]; lvd = d && d.lv[L]; } const i = lvd && lvd.idx.get(k); return i === undefined ? null : { L, h: lvd.hexes[i] }; }
+    if (L < R.Lmin) { const [a, b] = H.ancestor(L, q, r, 4); lvd = openBlock(R, a, b, L); } const i = lvd ? lvd.idx.get(k) : undefined; return i === undefined ? null : { L, h: lvd.hexes[i] }; }
   function updHover() { const was = st.hover && st.hover.h; st.hover = null; if (modeNow() == "inspect" && st.mouse && !st.pin && !st.trip.pts.length) { const c = cellAt(st.mouse.lat, st.mouse.lng); if (c) { const e = elevOf(c.L, c.h), s = HM.settle(c.h, c.L);
       st.hover = { ...c, at: H.center(c.L, c.h.q, c.h.r), text: (s ? (s == 2 ? "Città" : "Villaggio") + (c.h.name ? " " + c.h.name : "") + ", " : "") + COV[isWater(c.h) ? (c.h.cnt[9] > c.h.cnt[7] ? 9 : 7) : c.h.cov][0] + (e == null || isWater(c.h) ? "" : ` · ${fmt(e)} m`) }; } }
     return was !== (st.hover && st.hover.h); }
@@ -188,8 +188,8 @@
   // Inquadra la mappa: tutta la mappa calcolata, centrata, al livello piu' fine che li' si legge. Vai al centro: la casella centrale al livello piu' basso che ha dati
   const jump = (move, L) => { map.closePopup(); setStep(7); move(); st.L.view = 0; st.L.view = L || autoView(); if (st.mode == "carto") st.mode = "inspect"; modeUI(); levelChanged(); };
   $("goto").onclick = () => { const R = st.res; if (!R) return; const c = H.center(R.Lsel, R.sel.q, R.sel.r), s = map.getSize(); jump(() => map.fitBounds(cellBounds(R.Lsel, c[0], c[1]), { paddingTopLeft: [20, Math.min(130, s.y * .15)], paddingBottomRight: [Math.min(90, s.x * .1), 20], animate: false })); };
-  $("gocentre").onclick = () => { const R = st.res; if (!R) return; const d = R.detail && R.detail[R.centre], L = d ? Math.max(1, st.plan.Lbot - st.plan.nFine) : R.Lmin, c = H.center(st.sel.L, st.sel.q, st.sel.r); jump(() => map.setView(c, snapZoom(zoomForLevel(L, 90)), { animate: false }), L); st.mouse = map.getCenter(); updHover(); redraw(); }; // la casella centrale resta evidenziata finche' non si muove il mouse
-  const markDirty = e => { if (st.res && e.target.closest("#inmode,#m_base,#m_reg,#m_adv,#knobs,#nlev,#osm,#arch,#year,#kreset")) $("regen").classList.add("dirty"); };
+  $("gocentre").onclick = () => { const R = st.res; if (!R) return; const L = R.fill ? 1 : R.Lmin, c = H.center(st.sel.L, st.sel.q, st.sel.r); jump(() => map.setView(c, snapZoom(zoomForLevel(L, 90)), { animate: false }), L); st.mouse = map.getCenter(); updHover(); redraw(); }; // la casella centrale resta evidenziata finche' non si muove il mouse
+  const markDirty = e => { if (st.res && e.target.closest("#inmode,#m_base,#m_reg,#m_adv,#knobs,#osm,#arch,#year,#kreset")) $("regen").classList.add("dirty"); };
   $("panel").addEventListener("input", markDirty); $("panel").addEventListener("change", markDirty); $("debug").addEventListener("input", markDirty); $("debug").addEventListener("change", markDirty); $("debug").addEventListener("click", e => { if (e.target.closest("#kreset")) markDirty(e); }); $("panel").addEventListener("click", e => { if (e.target.closest("#inmode button")) markDirty(e); });
   // ---------------------------------------------------------------- pannello Debug: tutto cio' che va ancora tarato. Si togliera' nella versione finale
   $("dbgbtn").onclick = () => { $("debug").hidden = !$("debug").hidden; debugInfo(); }; $("dbgclose").onclick = () => { $("debug").hidden = true; };
@@ -232,8 +232,8 @@
   function applyPal() { const name = $("pal").value; st.sepia = name == "seppia"; document.body.classList.toggle("sepia", st.sepia); document.body.classList.toggle("mono", name == "mono"); setPalette(name, st.dark); legendNew(); redraw(); }
 
   // il dettaglio fine (generate.js) si rimanda dopo ogni movimento della mappa e dopo ogni cambio di livello
-  map.on("moveend zoomend", () => { scheduleDetail(); if (st.tpl || touch) { updTpl(); reqRedraw(); } });
-  function levelChanged() { updTpl(); updHover(); redraw(); scheduleDetail(); }
+  map.on("moveend zoomend", () => { if (st.tpl || touch) { updTpl(); reqRedraw(); } });
+  function levelChanged() { updTpl(); updHover(); redraw(); }
   document.addEventListener("click", e => { let b = e.target.closest("[data-rebuild]"); if (b) { const [la, lo] = b.dataset.rebuild.split(",").map(Number); map.closePopup(); rebuild(la, lo, zoneLevel()); return; }
     b = e.target.closest("[data-trip]"); if (b) { const [la, lo] = b.dataset.trip.split(",").map(Number), nm = b.dataset.name || undefined; map.closePopup(); if (st.trip.pts.length) tripAdd(la, lo, nm); else tripStart(la, lo, nm); } });
 
@@ -249,5 +249,5 @@
   modeUI(); if (!st.sel) { modeHint("Per ricostruire una zona passa a Cartografo" + (touch ? "" : " (tasto 2)")); clearTimeout(hintT); hintT = setTimeout(() => $("modehint").hidden = true, 7000); } applyPal(); setColor("elev"); selInfo(); legend(); redraw();
   if (st.sel) { setTimeout(startGen, 300); updHash(); } // un link con la zona la ricostruisce una volta; poi l'indirizzo torna pulito
   Object.assign(HM, { KN, setMode, debugInfo, fitCell, info, selInfo, summary, updTpl, levelChanged, setStep });
-  window.__hexmaps = { st, map, setL, setStep, redraw, H, svgText, autoDetail, trip, rebuild, setMode }; // per le prove automatiche e la console
+  window.__hexmaps = { st, map, setL, setStep, redraw, H, svgText, trip, rebuild, setMode }; // per le prove automatiche e la console
 })();

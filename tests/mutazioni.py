@@ -1,5 +1,5 @@
 """Prova delle prove: `py tests/mutazioni.py`. Mette un errore per volta nel codice (solo nella copia servita al browser, i file non si toccano)
-e controlla che la fotografia della zona di Siena L3 cambi (o un'altra zona, se scritta accanto). Un errore non visto dice che manca una prova.
+e controlla che la fotografia della zona di Siena L6 cambi (o un'altra zona, se scritta accanto). Un errore non visto dice che manca una prova.
 """
 import json, sys
 
@@ -10,12 +10,13 @@ MUTANTI = [
     ("engine.js", "river:4.3", "river:4.6", "soglia dei fiumi"),
     ("engine.js", "Math.min(1.6,Math.cbrt(flow[i]))", "1", "umido che segue il clima"),
     ("climate.js", "lapse: 5.5", "lapse: 6.5", "temperatura con la quota"),
-    ("engine.js", "O.op[i]?0.7:1.3", "O.op[i]?0.72:1.3", "costo delle strade"),
+    ("engine.js", "O.op[i]?0.7:1.3", "O.op[i]?0.72:1.3", "costo delle strade", "brest L8", (48.39, -4.49, 8)),
     ("engine.js", "sum[(r1+1)*W1+c1+1]-sum[r0*W1+c1+1]-sum[(r1+1)*W1+c0]+sum[r0*W1+c0]==0", "true", "percorsi riusati anche se il costo è cambiato"),
-    ("engine.js", "!(z>0&&sea>=18)", "true", "isolotti nella pulizia del rilievo"),
+    ("engine.js", "!(z>0&&sea>=18)", "true", "isolotti nella pulizia del rilievo", "brest L8", (48.39, -4.49, 8)),
     ("grid.js", "oq < bk[1]", "oq > bk[1]", "spareggio tra padri"),
-    ("data.js", "cm, 300, 5000)", "cm, 3000, 5000)", "fiumi in entrata"),
+    ("data.js", "cm, 300, 5000)", "cm, 3000, 5000)", "fiumi in entrata", "brest L8", (48.39, -4.49, 8)),
     ("generate.js", ">= 6) Lmin--", ">= 60) Lmin--", "livello più fine"),
+    ("detail.js", "w[a] += (1 - tx) * (1 - ty)", "w[a] += 0", "bordi morbidi delle caselle L1"),
 ]
 
 if __name__ == "__main__":
@@ -24,7 +25,7 @@ if __name__ == "__main__":
         for f, old, new, what, *where in [("engine.js", "", "", "nessun errore")] + MUTANTI:
             if only and not any(o in what for o in only):
                 continue
-            zone, at = where or ("siena L3", (43.3188, 11.3308, 3)); ref = refs[zone]["caselle"]
+            zone, at = where or ("siena L6", (43.3188, 11.3308, 6)); ref = refs[zone]["caselle"]
             src = (ROOT / "js" / f).read_text(encoding="utf8")
             if old and src.count(old) != 1:
                 print("NO  mutante da aggiornare:", what); missed.append(what); continue

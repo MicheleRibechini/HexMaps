@@ -1,7 +1,8 @@
-// HexMaps: dettaglio fine L1-L2. Sotto il rilievo (celle da 10-15 m) le caselle vengono dalle forme di OpenStreetMap, filtrate dal motore: una casella L4 per volta.
+// HexMaps: le caselle piu' piccole (L1 e L2, 2,56 e 64 m2) su tutta l'area. Si calcolano TUTTE, a blocchi di una casella L4 (15.625 caselle L1), e si tengono compatte: un byte l'una,
+// o un numero solo se il blocco e' tutto uguale. I livelli sopra partono da qui (applySource). Il disegno apre solo i blocchi in vista.
 (function () {
   "use strict";
-  const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, curLevel, visible, viewPad, NC, covOf } = HM;
+  const HM = window.HM, { H, D, NC, covOf } = HM;
   // ---------------------------------------------------------------- forme di OpenStreetMap, filtrate
   // codici: 0-11 le classi di COV; 30 abitato solo vicino al nucleo storico del motore; 31 casa rurale (solo su terra aperta); 20+k aperto, solo se il motore non dice bosco o palude
   function osmCode(t, isLine) {
@@ -24,78 +25,72 @@
     return null;
   }
   const PRIO = c => c >= 20 && c < 30 ? 1 : c == 5 ? 2 : c == 6 || c == 8 || c == 10 || c == 11 ? 3 : c == 30 ? 4 : c == 7 ? 5 : 6;
-  // F: la fascia piu' fine (motore e rilievo). Restituisce le caselle L1-L4 dentro la casella L4 (q4, r4); els = forme OSM (null: solo il motore)
-  function computeDetail(F, q4, r4, els) {
-    const S = F.S, nEls = els ? els.length : 0;
-    const d2 = H.descendants(4, q4, r4, 2), xs = [], ys = [];
-    for (const [q, r] of d2) for (const [a, b] of H.cornersXY(2, q, r)) { xs.push(a); ys.push(b); }
-    const x0 = Math.min(...xs) - 5, x1 = Math.max(...xs) + 5, y0 = Math.min(...ys) - 5, y1 = Math.max(...ys) + 5;
-    const ll = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([a, b]) => H.inv(a, b)), bb = { S: Math.min(...ll.map(p => p[0])), N: Math.max(...ll.map(p => p[0])), W: Math.min(...ll.map(p => p[1])), E: Math.max(...ll.map(p => p[1])) };
-    els = (els || []).filter(e => !e.bounds || (e.bounds.maxlat >= bb.S && e.bounds.minlat <= bb.N && e.bounds.maxlon >= bb.W && e.bounds.minlon <= bb.E));
-    // tela in coordinate di griglia, mezzo metro per pixel; colore = codice, con controllo per scartare i bordi sfumati
-    const res = 0.75, cw = Math.ceil((x1 - x0) / res), ch = Math.ceil((y1 - y0) / res), cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
-    const x = cv.getContext("2d"), toC = (lat, lng) => { const [a, b] = H.fwd(lat, lng); return [(a - x0) / res, (y1 - b) / res]; }, lines = [];
-    const shapes = [];
-    for (const e of els) { const t = e.tags || {};
+  // caselle L1 di un blocco, nell'ordine dei discendenti: 25 di fila fanno una L2, 625 una L3. Gli scarti dal centro sono uguali per ogni blocco (la griglia e' lineare)
+  const OFF = H.descendants(4, 0, 0, 1), NB1 = OFF.length, DX = new Float64Array(NB1), DY = new Float64Array(NB1); let EXT = 0;
+  OFF.forEach(([q, r], i) => { [DX[i], DY[i]] = H.toXY(1, q, r); EXT = Math.max(EXT, Math.abs(DX[i]), Math.abs(DY[i])); }); EXT += 5;
+  const RES = 0.75, SIDE = Math.ceil(2 * EXT / RES); // tela delle forme: 75 cm per pixel, colore = codice, con controllo per scartare i bordi sfumati
+  // la pagina respira tra una fetta e l'altra. MessageChannel e non setTimeout: in una scheda nascosta setTimeout aspetta un secondo ogni volta
+  const chan = new MessageChannel(), waiting = []; chan.port1.onmessage = () => waiting.shift()(); const breathe = () => new Promise(r => { waiting.push(r); chan.port2.postMessage(0); });
+
+  // forme OSM in metri della griglia, in ordine di precedenza, col loro riquadro
+  function readForms(els) { const shapes = [], lines = [];
+    for (const e of els || []) { const t = e.tags || {};
       const rings = e.type == "way" ? (e.geometry ? [e.geometry] : []) : (e.members || []).filter(m => m.geometry && m.role != "inner").map(m => m.geometry);
       for (const g of rings) { const closed = g.length > 3 && g[0].lat == g[g.length - 1].lat && g[0].lon == g[g.length - 1].lon, isLine = !closed || (e.type == "way" && (t.waterway && !t.water && t.waterway != "riverbank" || t.barrier || t.natural == "tree_row"));
         const c = osmCode(t, isLine); if (!c) continue;
-        if (isLine && typeof c[0] == "string") { lines.push({ id: e.type + e.id, k: c[0], ll: g.map(p => [p.lat, p.lon]) }); continue; }
-        shapes.push({ code: c[0], w: c[1], line: isLine, pts: g.map(p => toC(p.lat, p.lon)) }); } }
-    shapes.sort((a, b) => PRIO(a.code) - PRIO(b.code));
-    for (const sh of shapes) { const col = `rgb(${sh.code},${255 - sh.code},77)`; x.beginPath(); sh.pts.forEach(([a, b], j) => j ? x.lineTo(a, b) : x.moveTo(a, b));
-      if (sh.line) { x.lineCap = x.lineJoin = "round"; x.lineWidth = sh.w / res; x.strokeStyle = col; x.stroke(); } else { x.fillStyle = col; x.fill(); } }
-    const img = x.getImageData(0, 0, cw, ch).data;
-    const codeAt = (cx, cy) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 2], [-2, -2]]) { const px = Math.round(cx + dx), py = Math.round(cy + dy); if (px < 0 || py < 0 || px >= cw || py >= ch) continue;
-      const o = (py * cw + px) * 4; if (img[o + 3] < 250) return -1; if (img[o + 2] == 77 && img[o] + img[o + 1] == 255) return img[o]; } return -1; };
-    // base dal motore, e vicinanza al nucleo abitato del motore (200 m)
-    const g = F.A.grid, near = Math.ceil(200 / S.cm), epix = (lat, lng) => { const c = Math.floor(D.lon2px(lng, g.z) - g.px0), r = Math.floor(D.lat2py(lat, g.z) - g.py0); return c >= 0 && r >= 0 && c < S.W && r < S.H ? r * S.W + c : -1; };
-    // base: la classe del motore interpolata tra le 4 celle vicine (bordi morbidi invece di quadrati da 15-60 m)
-    const wsum = new Float32Array(NC), baseAt = (lat, lng) => { const fx = D.lon2px(lng, g.z) - g.px0 - 0.5, fy = D.lat2py(lat, g.z) - g.py0 - 0.5, c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0; wsum.fill(0);
-      for (const [dr, dc, w] of [[0, 0, (1 - tx) * (1 - ty)], [0, 1, tx * (1 - ty)], [1, 0, (1 - tx) * ty], [1, 1, tx * ty]]) { const r = Math.min(S.H - 1, Math.max(0, r0 + dr)), c = Math.min(S.W - 1, Math.max(0, c0 + dc)); wsum[covOf(S, r * S.W + c)] += w; }
-      let b = 1; for (let k = 0; k < NC; k++) if (wsum[k] > wsum[b]) b = k; return b; };
-    const coreCache = new Map(), nearCore = i => { if (coreCache.has(i)) return coreCache.get(i); const r0 = (i / S.W) | 0, c0 = i % S.W; let ok = false;
-      for (let r = Math.max(0, r0 - near); r <= Math.min(S.H - 1, r0 + near) && !ok; r++) for (let c = Math.max(0, c0 - near); c <= Math.min(S.W - 1, c0 + near); c++) if (S.built[r * S.W + c]) { ok = true; break; }
-      coreCache.set(i, ok); return ok; };
-    const lv = {}, d1 = H.descendants(4, q4, r4, 1), hex1 = [], idx1 = new Map(); let osmHit = 0;
-    for (const [q, r] of d1) { const [cx, cy] = H.toXY(1, q, r), [lat, lng] = H.inv(cx, cy), i = epix(lat, lng), base = i >= 0 ? baseAt(lat, lng) : 1, code = codeAt((cx - x0) / res, (y1 - cy) / res);
-      let cl = base; if (code >= 0) { osmHit++;
-        if (code < 20) cl = code; else if (code == 30) cl = i >= 0 && nearCore(i) ? 0 : base; else if (code == 31) cl = base >= 1 && base <= 4 ? 0 : base; else if (code >= 20) cl = base == 5 || base == 6 ? base : code - 20; }
-      const cnt = new Float32Array(NC); cnt[cl] = 1; idx1.set(H.key(q, r), hex1.length); hex1.push({ q, r, cov: cl, cnt, n: 1 }); }
-    lv[1] = { hexes: hex1, idx: idx1 };
-    for (let L = 2; L <= 4; L++) { const prev = lv[L - 1], hexes = [], idx = new Map();
-      for (const h of prev.hexes) { const [q, r] = H.parent(h.q, h.r), k = H.key(q, r); let j = idx.get(k); if (j === undefined) { j = hexes.length; idx.set(k, j); hexes.push({ q, r, cnt: new Float32Array(NC), n: 0 }); } const p = hexes[j]; for (let c = 0; c < NC; c++) p.cnt[c] += h.cnt[c]; p.n += h.n; }
-      for (const h of hexes) { let b = 1; for (let c = 1; c < NC; c++) if (h.cnt[c] > h.cnt[b]) b = c; if (h.cnt[0] >= 0.4 * h.n) b = 0; h.cov = b; }
-      lv[L] = { hexes, idx }; }
-    return { q: q4, r: r4, lv, lines, osm: nEls, hit: osmHit / d1.length };
-  }
-  const inCell = (C, R) => { if (R.Lsel < 4) { const [q, r] = H.ancestor(R.Lsel, R.sel.q, R.sel.r, 4); return q == C.q && r == C.r; } const [q, r] = H.ancestor(4, C.q, C.r, R.Lsel); return q == R.sel.q && r == R.sel.r; };
-  const centreForms = C => { const la = [], lo = [], m = 0.0015; for (const [a, b] of H.corners(4, C.q, C.r)) { la.push(a); lo.push(b); } return D.fine(Math.min(...la) - m, Math.min(...lo) - m, Math.max(...la) + m, Math.max(...lo) + m).catch(() => null); };
-  // dettaglio fine automatico: quando si sceglie L1 o L2, scarica le forme OSM della vista e ridisegna le caselle L4 visibili
-  let fineBusy = false, fineTimer = null;
-  const needDetail = () => st.res && st.step == 7 && curLevel() < st.res.Lmin;
-  async function autoDetail(all, zone) { // zone: la zona scelta dall'utente (puo' essere piu' piccola dell'area calcolata)
-    const R = st.res; if (!R || fineBusy || (!all && !needDetail())) return; R.detail = R.detail || {}; const F = R.fine; // il dettaglio parte dalla fascia piu' fine: fuori di li' il motore non ha dati a questa scala
-    let cand;
-    if (zone) cand = zone.L <= 4 ? [H.ancestor(zone.L, zone.q, zone.r, 4)] : H.descendants(zone.L, zone.q, zone.r, 4);
-    else if (F.Lsel <= 4) cand = [H.ancestor(F.Lsel, F.sel.q, F.sel.r, 4)];
-    else { cand = visible(4, 400); if (!cand) return; cand = cand.filter(([q, r]) => { const [qa, ra] = H.ancestor(4, q, r, F.Lsel); return qa == F.sel.q && ra == F.sel.r; });
-      // troppe caselle L4 in vista (camera lontana con livello fine bloccato): niente download enorme, si chiede di avvicinarsi
-      if (cand.filter(([q, r]) => !R.detail[H.id(4, q, r)]).length > 36) { $("lvinfo").textContent = "Dettaglio fine: avvicinati per scaricarlo (troppa area in vista)."; return; } }
-    const need = cand.filter(([q, r]) => !R.detail[H.id(4, q, r)]);
-    if (!need.length) return;
-    fineBusy = true; busy(true); const b = map.getBounds().pad(0.15), b4 = all || F.Lsel <= 4 ? null : viewPad(4); let els = null;
-    if (!R.fineFail || Date.now() - R.fineFail > 60000) { $("lvinfo").textContent = "Dettaglio fine: scarico le forme di OpenStreetMap…";
-      // riquadro: l'unione delle caselle L4 da calcolare (cosi' una casella non resta mai a meta')
-      const todo = need.filter(([q, r]) => !b4 || b4.contains(H.center(4, q, r))), la = [], lo = []; for (const [q, r] of todo) for (const [p1, p2] of H.corners(4, q, r)) { la.push(p1); lo.push(p2); }
-      const m = 0.0015; try { els = await D.fine(Math.min(...la) - m, Math.min(...lo) - m, Math.max(...la) + m, Math.max(...lo) + m); R.fineFail = 0; } catch (e) { R.fineFail = Date.now(); log("Dettaglio fine: OpenStreetMap non risponde, uso solo il motore (riprovo tra un minuto)."); } }
-    // calcolo a pezzi: una casella L4 per volta, la pagina resta viva e si vede l'avanzamento
-    const t0 = performance.now(); let n = 0; const todo2 = need.filter(([q, r]) => !b4 || b4.contains(H.center(4, q, r)));
-    try { for (const [q, r] of todo2) { if (st.res !== R) break; R.detail[H.id(4, q, r)] = computeDetail(R.fine, q, r, els); n++; $("lvinfo").textContent = `Dettaglio fine: ${n} di ${todo2.length} caselle L4…`; if (n % 2 == 0) { redraw(); await new Promise(r => setTimeout(r, 0)); } } }
-    finally { fineBusy = false; busy(false); } if (n) log(`Dettaglio fine: ${n} caselle L4 ${els ? `con ${fmt(els.length)} forme OSM` : "solo dal motore"} in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
-    redraw(); if (n && !all) setTimeout(autoDetail, 50);
-  }
-  // il dettaglio fine si rimanda di 600 ms dopo l'ultimo movimento o cambio di livello
-  const scheduleDetail = () => { clearTimeout(fineTimer); if (needDetail()) fineTimer = setTimeout(autoDetail, 600); };
-  Object.assign(HM, { computeDetail, inCell, centreForms, autoDetail, scheduleDetail });
+        if (isLine && typeof c[0] == "string") { lines.push({ k: c[0], ll: g.map(p => [p.lat, p.lon]) }); continue; }
+        const s = { code: c[0], w: c[1], line: isLine, pts: g.map(p => H.fwd(p.lat, p.lon)), x0: 1e12, x1: -1e12, y0: 1e12, y1: -1e12 }, m = isLine ? c[1] : 0;
+        for (const [a, b] of s.pts) { s.x0 = Math.min(s.x0, a - m); s.x1 = Math.max(s.x1, a + m); s.y0 = Math.min(s.y0, b - m); s.y1 = Math.max(s.y1, b + m); } shapes.push(s); } }
+    shapes.sort((a, b) => PRIO(a.code) - PRIO(b.code)); return { shapes, lines }; }
+  const blocksOf = F => F.Lsel <= 4 ? [H.ancestor(F.Lsel, F.sel.q, F.sel.r, 4)] : H.descendants(F.Lsel, F.sel.q, F.sel.r, 4);
+
+  // riempie tutta la zona di F (la fascia piu' fine: motore e rilievo). els = forme OSM (null: solo le regole)
+  async function fillFine(F, els, onProg) {
+    const S = F.S, W = S.W, Hh = S.H, g = F.A.grid, cov = new Uint8Array(W * Hh), list = blocksOf(F), blocks = new Map(), { shapes, lines } = readForms(els); let tY = performance.now(), hit = 0;
+    for (let i = 0; i < cov.length; i++) cov[i] = covOf(S, i);
+    // vicinanza al nucleo abitato del motore (200 m): 0 = non ancora guardato
+    const near = Math.ceil(200 / S.cm), core = shapes.length ? new Uint8Array(W * Hh) : null, nearCore = i => { if (core[i]) return core[i] == 2; const r0 = (i / W) | 0, c0 = i % W; let ok = false;
+      for (let r = Math.max(0, r0 - near); r <= Math.min(Hh - 1, r0 + near) && !ok; r++) for (let c = Math.max(0, c0 - near); c <= Math.min(W - 1, c0 + near); c++) if (S.built[r * W + c]) { ok = true; break; }
+      core[i] = ok ? 2 : 1; return ok; };
+    let x = null; if (shapes.length) { const cv = document.createElement("canvas"); cv.width = cv.height = SIDE; x = cv.getContext("2d", { willReadFrequently: true }); x.lineCap = x.lineJoin = "round"; }
+    const w = new Float64Array(NC), out = new Uint8Array(NB1), pix = (a, b) => { const [la, lo] = H.inv(a, b); return [D.lon2px(lo, g.z) - g.px0, D.lat2py(la, g.z) - g.py0]; };
+    for (let k = 0; k < list.length; k++) { const [q, r] = list[k], [cx, cy] = H.toXY(4, q, r), x0 = cx - EXT, y1 = cy + EXT;
+      const mine = shapes.filter(s => s.x1 >= x0 && s.x0 <= cx + EXT && s.y1 >= cy - EXT && s.y0 <= y1); let img = null;
+      if (mine.length) { x.clearRect(0, 0, SIDE, SIDE);
+        for (const s of mine) { const col = `rgb(${s.code},${255 - s.code},77)`; x.beginPath(); s.pts.forEach(([a, b], j) => j ? x.lineTo((a - x0) / RES, (y1 - b) / RES) : x.moveTo((a - x0) / RES, (y1 - b) / RES));
+          if (s.line) { x.lineWidth = s.w / RES; x.strokeStyle = col; x.stroke(); } else { x.fillStyle = col; x.fill(); } }
+        img = x.getImageData(0, 0, SIDE, SIDE).data; }
+      const codeAt = (a, b) => { for (let t = 0; t < 7; t++) { const px = Math.round(a + TRY[t][0]), py = Math.round(b + TRY[t][1]); if (px < 0 || py < 0 || px >= SIDE || py >= SIDE) continue;
+        const o = (py * SIDE + px) * 4; if (img[o + 3] < 250) return -1; if (img[o + 2] == 77 && img[o] + img[o + 1] == 255) return img[o]; } return -1; };
+      // dai metri della griglia alle celle del rilievo: su 200 m il passaggio e' lineare
+      const [fx, fy] = pix(cx, cy), [ex, ey] = pix(cx + 100, cy), [nx, ny] = pix(cx, cy + 100), ax = (ex - fx) / 100, ay = (ey - fy) / 100, bx = (nx - fx) / 100, by = (ny - fy) / 100, cnt = new Uint16Array(25 * NC); let same = true;
+      for (let i = 0; i < NB1; i++) { const px = fx + DX[i] * ax + DY[i] * bx, py = fy + DX[i] * ay + DY[i] * by, at = Math.min(Hh - 1, Math.max(0, Math.floor(py))) * W + Math.min(W - 1, Math.max(0, Math.floor(px)));
+        // la classe del motore tra le 4 celle vicine (bordi morbidi invece di quadrati)
+        const u = px - 0.5, v = py - 0.5, c0 = Math.min(W - 1, Math.max(0, Math.floor(u))), r0 = Math.min(Hh - 1, Math.max(0, Math.floor(v))), c1 = Math.min(W - 1, c0 + 1), r1 = Math.min(Hh - 1, r0 + 1), a = cov[r0 * W + c0], b = cov[r0 * W + c1], c = cov[r1 * W + c0], d = cov[r1 * W + c1]; let cl = a;
+        if (a != b || a != c || a != d) { const tx = u - Math.floor(u), ty = v - Math.floor(v); w[a] = w[b] = w[c] = w[d] = 0; w[a] += (1 - tx) * (1 - ty); w[b] += tx * (1 - ty); w[c] += (1 - tx) * ty; w[d] += tx * ty; if (w[b] > w[cl]) cl = b; if (w[c] > w[cl]) cl = c; if (w[d] > w[cl]) cl = d; }
+        if (img) { const code = codeAt((cx + DX[i] - x0) / RES, (y1 - cy - DY[i]) / RES); if (code >= 0) { hit++;
+          if (code < 20) cl = code; else if (code == 30) cl = nearCore(at) ? 0 : cl; else if (code == 31) cl = cl >= 1 && cl <= 4 ? 0 : cl; else cl = cl == 5 || cl == 6 ? cl : code - 20; } }
+        out[i] = cl; if (cl != out[0]) same = false; cnt[((i / 625) | 0) * NC + cl]++; }
+      blocks.set(H.key(q, r), { q, r, c1: same ? out[0] : out.slice(), cnt });
+      if (performance.now() - tY > 40) { onProg(k / list.length); await breathe(); tY = performance.now(); } }
+    return { blocks, lines, n: list.length * NB1, osm: els ? els.length : 0, hit: hit / (list.length * NB1), open: new Map(), openN: 0 }; }
+  const TRY = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 2], [-2, -2]];
+
+  // quote di copertura di una casella L3 o L4 contate sulle sue caselle L1 (null se fuori dalla zona)
+  function fineCount(R, L, q, r) { if (!R.fill || L < 3 || L > 4) return null; const [a, b] = H.ancestor(L, q, r, 4), k = R.fill.blocks.get(H.key(a, b)); if (!k) return null;
+    const out = new Array(NC).fill(0); if (L == 4) { for (let i = 0; i < k.cnt.length; i++) out[i % NC] += k.cnt[i] / NB1; return out; }
+    const j = H.children(a, b).findIndex(c => c[0] == q && c[1] == r); for (let c = 0; c < NC; c++) out[c] = k.cnt[j * NC + c] / 625; return out; }
+  // le caselle di un blocco a un livello (1, 2 o 3), aperte solo quando servono; oltre 300.000 aperte si chiudono le piu' vecchie
+  const ONE = Array.from({ length: NC }, (_, k) => { const a = new Float32Array(NC); a[k] = 1; return a; });
+  function openBlock(R, q4, r4, L) { const f = R.fill, b = f && f.blocks.get(H.key(q4, r4)); if (!b) return null; const id = L * 8796093022208 + H.key(q4, r4); let lvd = f.open.get(id);
+    if (lvd) { f.open.delete(id); f.open.set(id, lvd); return lvd; }
+    const step = 25 ** (L - 1), at = i => typeof b.c1 == "number" ? b.c1 : b.c1[i], hexes = [], idx = new Map(), k = 5 ** (4 - L); let cells = [[0, 0]]; for (let l = 4; l > L; l--) cells = cells.flatMap(c => H.children(c[0], c[1]));
+    cells.forEach(([dq, dr], i) => { const h = { q: q4 * k + dq, r: r4 * k + dr, n: 1 }; if (L == 1) { h.cov = at(i); h.cnt = ONE[h.cov]; }
+      else { h.cnt = new Float32Array(NC); for (let j = i * step; j < (i + 1) * step; j++) h.cnt[at(j)] += 1 / step; let m = 1; for (let c = 1; c < NC; c++) if (h.cnt[c] > h.cnt[m]) m = c; h.cov = h.cnt[0] >= 0.4 ? 0 : m; }
+      idx.set(H.key(h.q, h.r), i); hexes.push(h); });
+    lvd = { hexes, idx }; f.open.set(id, lvd); f.openN += hexes.length; for (const [i, o] of f.open) { if (f.openN < 300000 || o === lvd) break; f.open.delete(i); f.openN -= o.hexes.length; }
+    return lvd; }
+  // le forme di OpenStreetMap di tutta la zona, in una domanda sola
+  const zoneForms = b => { const m = 0.0015; return D.fine(b.S - m, b.W - m, b.N + m, b.E + m).catch(() => null); };
+  Object.assign(HM, { fillFine, fineCount, openBlock, zoneForms });
 })();

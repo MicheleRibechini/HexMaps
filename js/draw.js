@@ -5,7 +5,7 @@
 // Restano solo sul canvas, perche' dipendono dallo schermo: griglia, sagoma del mouse, bordi delle caselle, pallini, dettaglio fine, percorso.
 (function () {
   "use strict";
-  const HM = window.HM, { H, $, st, geo, border, visible, P, frameOff, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, viewPad, curLevel, resLevel, minVisLevel, mpp, COV, isWater, settle, mono, ink, hexColor } = HM;
+  const HM = window.HM, { H, $, st, geo, border, visible, P, frameOff, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, curLevel, resLevel, minVisLevel, mpp, COV, isWater, settle, mono, ink, hexColor } = HM;
 
   const byElev = () => st.color == "elev"; // colore = quota: sopra vanno i simboli delle coperture e l'acqua
   // ================================================================ FORME (descritte una volta, per tutti i pennelli)
@@ -75,10 +75,11 @@
     for (const h of rest) { if (st.show.towns && settle(h, L)) continue; const b = M.basis(L, h.q, h.r); if (b) GLYPH[h.cov](M, b[0], b[1], st.fit * Math.hypot(b[2], b[3])); } }
   // fiumi: da centro a centro casella lungo la discesa; niente fiumi nell'acqua (v0.21) e verso il mare il fiume si ferma alla costa (meta' tratto)
   function riverSegs(M, L, lvd, thr) { const segs = [];
-    lvd.hexes.forEach((h, i) => { if (h.riv < thr || !h.down || h.cov == 9 || isWater(h)) return;
-      const dn = h.down.ll ? null : lvd.hexes[h.down.i], a = M.center(L, h.q, h.r); let b = dn ? M.center(L, dn.q, dn.r) : M.ll(h.down.ll);
+    const all = lvd.all || lvd.hexes;
+    lvd.hexes.forEach(h => { if (h.riv < thr || !h.down || h.cov == 9 || isWater(h)) return;
+      const dn = h.down.ll ? null : all[h.down.i], a = M.center(L, h.q, h.r); let b = dn ? M.center(L, dn.q, dn.r) : M.ll(h.down.ll);
       if (dn && isWater(dn)) b = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      segs.push({ a, b, nav: !!h.nav, h, dn, ek: dn ? ekey(i, h.down.i) : null }); });
+      segs.push({ a, b, nav: !!h.nav, h, dn, ek: dn ? ekey(lvd.idx.get(H.key(h.q, h.r)), h.down.i) : null }); });
     return segs; }
   // i fiumi casella per casella: ogni affluente entra dal suo lato ed esce da quello della discesa. Il ramo piu' grosso prende lo spessore del tratto a valle
   function riverPieces(M, L, segs) { const d = M.cell(L), out = [], own = new Map(), into = new Map(), mid = s => { const x = s.b[0] - s.a[0], y = s.b[1] - s.a[1], l = Math.hypot(x, y) || 1; return [s.a[0] + x / l * d / 2, s.a[1] + y / l * d / 2]; };
@@ -95,11 +96,11 @@
       if (c.length) M.path(c, { stroke: ink().river, w: bw ? M.line((nav ? .08 : .035) * d, L) : w, cap: "round", join: "round", dash: nav || bw ? null : [w * 2.4, w * 1.9] }); } }
   // due sole classi: strada (c 2-3) continua e sentiero (c 1, solo se acceso e ai livelli piccoli) tratteggiato. Alle scale grandi restano solo
   // le strade piu' importanti. Sullo stesso tratto di un fiume la strada si sposta di lato
-  const roadList = (M, L, lvd) => st.show.roads ? lvd.roads.filter(([a, b, c]) => !(c == 1 && (!st.show.paths || L >= 6)) && !(c == 2 && L >= 7) && (M.on(L, lvd.hexes[a]) || M.on(L, lvd.hexes[b]))) : [];
+  const roadList = (M, L, lvd) => st.show.roads ? lvd.roads.filter(([a, b, c]) => !(c == 1 && (!st.show.paths || L >= 6)) && !(c == 2 && L >= 7) && (lvd.all ? lvd.seen.has(lvd.all[a]) || lvd.seen.has(lvd.all[b]) : M.on(L, lvd.hexes[a]) || M.on(L, lvd.hexes[b]))) : [];
   // in bianco e nero la strada e' la doppia linea delle carte topografiche: corpo bianco tra due righe nere, sempre diritta; agli incroci il corpo resta aperto
   function paintRoads(M, L, lvd, roads, rivE, riv) { const d = M.cell(L), w = M.line(.06 * d, L), cm = { 1: [], 2: [] }, twin = mono() && M.px(L) >= ICON_MIN;
     const arms = new Map(), arm = (h, p, c) => { if (M.on(L, h)) (arms.get(h) || arms.set(h, []).get(h)).push({ p, c }); };
-    for (const [a, b, c] of roads) { const ha = lvd.hexes[a], hb = lvd.hexes[b], p = M.center(L, ha.q, ha.r), q = M.center(L, hb.q, hb.r), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, o = rivE.has(ekey(a, b)) ? w * (twin ? 2.3 : 1.9) : 0, nx = -dy / l * o, ny = dx / l * o, k = c == 1 ? 1 : 2;
+    for (const [a, b, c] of roads) { const ha = (lvd.all || lvd.hexes)[a], hb = (lvd.all || lvd.hexes)[b], p = M.center(L, ha.q, ha.r), q = M.center(L, hb.q, hb.r), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, o = rivE.has(ekey(a, b)) ? w * (twin ? 2.3 : 1.9) : 0, nx = -dy / l * o, ny = dx / l * o, k = c == 1 ? 1 : 2;
       if (!riv) { cm[k].push(["M", p[0] + nx, p[1] + ny], ["L", q[0] + nx, q[1] + ny]); continue; }
       const m = [(p[0] + q[0]) / 2 + nx, (p[1] + q[1]) / 2 + ny]; arm(ha, m, k); arm(hb, m, k); }
     // dentro ogni casella: al centro se e' libera; attorno al simbolo, collegando ogni braccio al successivo; fino alle case se c'e' un abitato. Dove passa anche un fiume il giro e' piu' largo
@@ -123,9 +124,9 @@
   function slopeEdges(M, L, lvd) { const d = H.lv(L).dist, out = [];
     // niente pendenze con l'acqua (mare e laghi non hanno una quota di terra) ne' con caselle parziali al bordo della zona (media falsata)
     const ns = lvd.hexes.map(h => h.n || 0).sort((a, b) => a - b), full = 0.6 * (ns[Math.floor(ns.length * 0.75)] || 0), wet = h => (h.cnt[7] + h.cnt[9]) / (h.n || 1) >= 0.3;
-    lvd.hexes.forEach((h, i) => { if (!M.on(L, h) || wet(h) || h.n < full) return;
-      H.EDGE_NB.forEach(([dq, dr], k) => { const j = lvd.idx.get(H.key(h.q + dq, h.r + dr)); if (j === undefined) return; const o = lvd.hexes[j]; // un lato una volta: dalla casella alta
-        if (o.elev >= h.elev || wet(o) || o.n < full) return; const c = SLOPE.findIndex(v => (h.elev - o.elev) / d >= v); if (c >= 0) out.push({ h, o, k, c, ek: ekey(i, j) }); }); });
+    lvd.hexes.forEach(h => { if (!M.on(L, h) || wet(h) || h.n < full) return;
+      H.EDGE_NB.forEach(([dq, dr], k) => { const j = lvd.idx.get(H.key(h.q + dq, h.r + dr)); if (j === undefined) return; const o = (lvd.all || lvd.hexes)[j]; // un lato una volta: dalla casella alta
+        if (o.elev >= h.elev || wet(o) || o.n < full) return; const c = SLOPE.findIndex(v => (h.elev - o.elev) / d >= v); if (c >= 0) out.push({ h, o, k, c, ek: ekey(lvd.idx.get(H.key(h.q, h.r)), j) }); }); });
     return out; }
   function paintSlopes(M, L, edges) { const d = M.cell(L), cm = [[], []];
     for (const { h, k, c } of edges) { const p = M.corners(L, h.q, h.r); cm[c].push(["M", ...p[k]], ["L", ...p[(k + 1) % 6]]); }
@@ -211,7 +212,8 @@
   }
   // l'intera scena della mappa a esagoni per l'export: stesso ordine di disegno dello schermo (caselle, acqua, icone, fiumi, strade, abitati)
   function sceneSvg() {
-    const R = st.res, L = resLevel(), lvd = R.lv[L], dist = H.lv(L).dist, M = svgMedium(L, lvd), hs = lvd.hexes;
+    const R = st.res; let L = resLevel(); while (R.lv[L].hexes.length > MAXVIS) L++; // un file con centinaia di migliaia di caselle non si apre
+    const lvd = R.lv[L], dist = H.lv(L).dist, M = svgMedium(L, lvd), hs = lvd.hexes;
     M.out.push(`<g stroke="${mono() ? "#000" : "#fff"}" stroke-opacity="${mono() ? ".22" : ".6"}" stroke-width="${M.n(dist * 0.012)}">`); paintFills(M, L, hs); M.out.push("</g>");
     paintScene(M, L, lvd, hs);
     return { L, body: M.out.join("\n"), vw: M.n(M.w), vh: M.n(M.hh), w: M.w, hh: M.hh };
@@ -230,9 +232,13 @@
     for (const h of lvd.hexes) { if (h.cov == 7 || h.cov == 9 || (h.cnt && isWater(h))) continue; const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const c = COV[h.cov][1]; (by.get(c) || by.set(c, []).get(c)).push(PC(g)); }
     for (const [c, list] of by) { x.fillStyle = c; x.beginPath(); for (const p of list) { x.moveTo(p.x + r, p.y); x.arc(p.x, p.y, r, 0, 7); } x.fill(); } }
   // ---------------------------------------------------------------- disegno del risultato (canvas)
+  // di un livello con tante caselle (una L7 ha 390.625 L3) si guardano solo quelle in vista. all = tutte, per chi le cerca per numero (fiumi, strade)
+  const MAXVIS = 40000, tooMany = () => { st.tooMany = true; return null; };
+  function crop(lvd, L) { if (lvd.hexes.length < 20000) return lvd; const v = visible(L, MAXVIS); if (!v) return tooMany();
+    const hexes = []; for (const [q, r] of v) { const i = lvd.idx.get(H.key(q, r)); if (i !== undefined) hexes.push(lvd.hexes[i]); } return { ...lvd, hexes, all: lvd.hexes, seen: new Set(hexes) }; }
   function drawResult(x, s) {
-    const R = st.res, L = curLevel(); if (L < R.Lmin) { drawDetail(x, L); return; } if (L > R.Lsel) return; // solo il livello scelto: se non c'e', niente al suo posto
-    const lvd = R.lv[L], mg = 1.3 * H.lv(L).dist / mpp() + 20, M = canvasMedium(x, mg), vis = lvd.hexes.filter(h => M.on(L, h));
+    const R = st.res, L = curLevel(); st.tooMany = false; if (L < R.Lmin) { drawDetail(x, L); return; } if (L > R.Lsel) return; // solo il livello scelto: se non c'e', niente al suo posto
+    const lvd = crop(R.lv[L], L); if (!lvd) return; const mg = 1.3 * H.lv(L).dist / mpp() + 20, M = canvasMedium(x, mg), vis = lvd.hexes.filter(h => M.on(L, h));
     // riempimenti raggruppati per colore: un solo fill per colore invece di uno per casella
     paintFills(M, L, vis);
     // bordi delle caselle solo se le caselle sono abbastanza grandi: sotto gli 8 px la mappa si legge come un mosaico
@@ -240,27 +246,28 @@
     paintScene(M, L, lvd, vis);
   }
   const hexLines = (x, L, hs) => { x.lineWidth = 0.5; x.strokeStyle = byElev() ? ink().edge : "rgba(255,255,255,.5)"; x.beginPath(); for (const h of hs) halfHex(x, geo(L, h.q, h.r)); x.stroke(); };
-  // dettaglio fine sotto il livello piu' fine del motore (L1-L2, i dati stanno in generate.js): le caselle L4 gia' calcolate e in vista
+  // sotto il livello piu' fine del motore (L1-L2) le caselle stanno in blocchi compatti (detail.js): si aprono solo quelli in vista
   function drawDetail(x, L) {
-    const mg = 1.3 * H.lv(L).dist / mpp() + 20, v4 = viewPad(4), M = canvasMedium(x, mg), plain = byElev();
-    const seen = new Set(), F = st.res.fine;
-    for (const d of Object.values(st.res.detail || {})) { const lvd = d.lv[L]; if (!lvd) continue; const c = H.center(4, d.q, d.r); if (!v4.contains(c)) continue;
-      const small = F.Lsel < 4 && L < F.Lsel, inZone = h => { const [a, b] = H.ancestor(L, h.q, h.r, F.Lsel); return a == F.sel.q && b == F.sel.r; }, hs = lvd.hexes.filter(h => M.on(L, h) && (!small || inZone(h)));
-      paintFills(M, L, hs);
-      if (M.px(L) >= 8) hexLines(x, L, hs);
-      if (plain) { waterFill(M, L, hs.filter(h => h.cov == 7 || h.cov == 9)); if (M.px(L) >= ICON_MIN) paintIcons(M, { hexes: hs }, L); else M.dots(L, hs); }
-      if (st.show.hedges) for (const l of d.lines) { if (seen.has(l.id)) continue; seen.add(l.id); x.beginPath(); l.ll.forEach((p, j) => { const pp = P(p); j ? x.lineTo(pp.x, pp.y) : x.moveTo(pp.x, pp.y); });
-        if (l.k == "siepe") { x.setLineDash([2, 3]); x.lineWidth = 3; x.strokeStyle = "#1d5a2a"; } else { x.setLineDash([]); x.lineWidth = 4; x.strokeStyle = "#4a4038"; } x.stroke(); x.setLineDash([]); } }
+    const R = st.res, F = R.fine; if (!R.fill) return; const seen = visible(L, MAXVIS), row = new Map(); if (!seen) { tooMany(); return; }
+    for (const [q, r] of seen) { const w = row.get(r); if (w) { w[0] = Math.min(w[0], q); w[1] = Math.max(w[1], q); } else row.set(r, [q, q]); } // per ogni riga, da dove a dove si vede
+    const mg = 1.3 * H.lv(L).dist / mpp() + 20, M = canvasMedium(x, mg), plain = byElev(), small = F.Lsel < 4 && L < F.Lsel, all = [], inZone = h => { const [a, b] = H.ancestor(L, h.q, h.r, F.Lsel); return a == F.sel.q && b == F.sel.r; };
+    for (const [q, r] of visible(4, 1e5) || []) { const lvd = HM.openBlock(R, q, r, L); if (lvd) for (const h of lvd.hexes) { const w = row.get(h.r); if (w && h.q >= w[0] && h.q <= w[1] && M.on(L, h) && (!small || inZone(h))) all.push(h); } }
+    paintFills(M, L, all);
+    if (M.px(L) >= 8) hexLines(x, L, all);
+    if (plain) { waterFill(M, L, all.filter(h => h.cov == 7 || h.cov == 9)); if (M.px(L) >= ICON_MIN) paintIcons(M, { hexes: all }, L); else M.dots(L, all); }
+    if (st.show.towns) paintTowns(M, L, { hexes: all });
+    if (st.show.hedges) for (const l of R.fill.lines) { x.beginPath(); l.ll.forEach((p, j) => { const pp = P(p); j ? x.lineTo(pp.x, pp.y) : x.moveTo(pp.x, pp.y); });
+      if (l.k == "siepe") { x.setLineDash([2, 3]); x.lineWidth = 3; x.strokeStyle = "#1d5a2a"; } else { x.setLineDash([]); x.lineWidth = 4; x.strokeStyle = "#4a4038"; } x.stroke(); x.setLineDash([]); }
   }
 
   // ---------------------------------------------------------------- il disegno completo, a ogni mossa della mappa
   function draw(x, s, light) {
     x.clearRect(0, 0, s.x, s.y); HM.frame();
     const L = curLevel(), gInk = HM.baseKey() == "sat" && !(st.res && st.step == 7) ? "rgba(245,245,245," : "rgba(15,15,15,";
-    if (!light) HM.levelUI(L);
     // 1. risultato storico a esagoni
     if (st.res && st.step == 7) { const keep = light && OC && OC.width == x.canvas.width && OC.height == x.canvas.height, oc = offCanvas(x), ox = oc.getContext("2d"); if (!keep) { ox.setTransform(1, 0, 0, 1, 0, 0); ox.clearRect(0, 0, oc.width, oc.height); ox.setTransform(x.getTransform());
       drawResult(ox, s); HM.legend(); } x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = st.opacity; x.drawImage(oc, 0, 0); x.restore(); }
+    if (!light) HM.levelUI(L); // dopo il disegno: sa se le caselle in vista erano troppe
     // 2. griglia: caselle del livello corrente e confini esatti dei loro padri
     if (st.gridOn) {
       const L = Math.max(curLevel(), minVisLevel()), vis = visible(L, 9000); // la griglia vuota resta leggibile anche da lontano

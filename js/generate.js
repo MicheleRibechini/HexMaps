@@ -1,9 +1,9 @@
 // HexMaps: generazione. Decide le caselle da riempire (planZone), scarica il rilievo, fa girare il motore (Web Worker), passa agli esagoni (hexify) e ricava
-// i livelli alti dai bassi (applySource). Il dettaglio fine L1-L2 da OpenStreetMap sta in detail.js.
+// i livelli alti dai bassi (applySource). Le caselle L1 e L2 le riempie detail.js.
 // Il disegno dei risultati e' in draw.js e raster.js; qui i dati e i passi del calcolo. I comandi dell'interfaccia (selInfo, fitCell...) si chiamano tramite HM.
 (function () {
   "use strict";
-  const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, autoView, NC, covOf, terOf, liveLayer, rasterOf, COV, computeDetail, inCell, centreForms, autoDetail } = HM;
+  const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, autoView, NC, covOf, terOf, liveLayer, rasterOf, COV, fillFine, fineCount, zoneForms } = HM;
   const fitCell = (...a) => HM.fitCell(...a), selInfo = () => HM.selInfo(), summary = () => HM.summary(), trip = () => HM.trip(), updTpl = () => HM.updTpl(), levelChanged = () => HM.levelChanged(), setStep = (...a) => HM.setStep(...a);
   // archetipo dedotto dall'area (ipotesi): quota e pendenza per la montagna, posizione per le facciate climatiche
   function guessArch(A, lat, lng) {
@@ -41,21 +41,19 @@
   function setProg(p) { const b = $("go"); b.hidden = false; b.classList.add("running"); b.style.setProperty("--p", p + "%"); b.disabled = false; b.textContent = `Ricostruendo… ${Math.round(p)}%  ·  Annulla`; }
   function endProg() { const b = $("go"); b.classList.remove("running"); setTimeout(selInfo, 0); }
   function cancelGen() { dropLive(); const t = st.gen; if (!t) return; t.dead = true; if (t.kill) t.kill(); st.gen = null; endProg(); busy(false); log("Ricostruzione annullata."); }
-  // PRIMA LE CASELLE, POI I DATI (v0.24). Dalla zona scelta si ricava, per ogni livello, l'insieme delle caselle da riempire: la casella che contiene la zona (o, se la
-  // zona e' piu' grande, quella al suo centro) con tutte le sue discendenti. Poi si riempiono i livelli dal piu' basso al piu' alto.
-  // Un rilievo solo regge 4 livelli (ogni livello in piu' chiede 25 volte i pixel: 10 livelli sarebbero 235.000 celle per lato), percio' il calcolo si fa a FASCE
-  // annidate, ognuna col suo rilievo: per una zona L6, L3-L6 sulla zona, poi L6-L9 e L7-L10 attorno. L1-L2 stanno sotto il rilievo (celle da 10-15 m): li da' il
-  // dettaglio fine di OpenStreetMap, subito per la casella L4 al centro, per le altre quando ci si avvicina (una zona L6 intera sarebbero 9,8 milioni di caselle L1)
-  const SPAN = 3; // livelli sotto la casella piu' grande di una fascia
-  function planZone(sel, N) { const c = H.center(sel.L, sel.q, sel.r), cm13 = 156543.034 * Math.cos(c[0] * Math.PI / 180) / 8192;
-    let floor = 1; while (floor < 10 && H.lv(floor).areaM2 / (cm13 * cm13) < 6) floor++;
-    const Lbot = Math.min(10, Math.max(floor, sel.L - N + 1)), Ltop = Math.min(10, Math.max(sel.L, Lbot + N - 1));
+  // PRIMA LE CASELLE, POI I DATI (v0.24). La mappa ha il livello scelto e tutti quelli sotto, fino a L1, su tutta l'area (v0.31): L1 si calcola per intero e i livelli
+  // sopra ne sono la media. Si puo' fare fino a L7 (244 milioni di caselle L1). Da L8 in su sarebbero miliardi: il calcolo si fa a FASCE annidate attorno al centro,
+  // ognuna col suo rilievo, e L1 copre solo la fascia piu' piccola. Una casella L1 da sola non e' una mappa: vale come una mappa L10 centrata li'
+  const FULL = 7, SPAN = 3; // zona piu' grande coperta per intero; livelli sotto la casella piu' grande di una fascia
+  function planZone(sel) { const c = H.center(sel.L, sel.q, sel.r), cm13 = 156543.034 * Math.cos(c[0] * Math.PI / 180) / 8192;
+    let floor = 1; while (floor < 10 && H.lv(floor).areaM2 / (cm13 * cm13) < 6) floor++; // il livello piu' fine che il rilievo regge: L3 o L4, sotto riempie detail.js
+    const full = sel.L > 1 && sel.L <= FULL, Lbot = Math.min(10, floor), Ltop = sel.L == 1 ? 10 : Math.max(sel.L, Lbot);
     // la casella di livello T che contiene la zona, o quella al suo centro se la zona e' piu' grande
     const cell = T => { if (T >= sel.L) { const [q, r] = H.ancestor(sel.L, sel.q, sel.r, T); return { L: T, q, r }; } const k = 5 ** (sel.L - T); return { L: T, q: sel.q * k, r: sel.r * k }; };
-    const bands = []; for (let b = Lbot; ; b += SPAN) { const t = Math.min(Ltop, b + SPAN); bands.push({ top: cell(t), bot: Math.min(b, Math.max(Lbot, t - SPAN)) }); if (t >= Ltop) break; }
-    const nFine = Math.max(0, Math.min(N - (Ltop - Lbot + 1), Lbot - 1)), sets = []; // L1-L2
-    for (let L = Lbot - nFine; L <= Ltop; L++) { const top = L < Lbot ? cell(4) : [...bands].reverse().find(b => b.bot <= L && L <= b.top.L).top; sets.push({ L, top, n: 25 ** (top.L - L) }); }
-    return { N, Lbot: Math.min(Lbot, Ltop), Ltop, bands, sets, nFine, centre: cell(4), top: bands[0].top, main: Math.max(0, bands.findIndex(b => b.top.L >= sel.L)) }; }
+    const bands = full ? [{ top: cell(Ltop), bot: Lbot }] : []; for (let b = Lbot; !full; b += SPAN) { const t = Math.min(Ltop, b + SPAN); bands.push({ top: cell(t), bot: Math.min(b, Math.max(Lbot, t - SPAN)) }); if (t >= Ltop) break; }
+    const nFine = Lbot <= 4 ? Lbot - 1 : 0, sets = [];
+    for (let L = Lbot - nFine; L <= Ltop; L++) { const top = L < Lbot ? bands[0].top : [...bands].reverse().find(b => b.bot <= L && L <= b.top.L).top; sets.push({ L, top, n: 25 ** (top.L - L) }); }
+    return { full, Lbot, Ltop, bands, sets, nFine, top: bands[0].top, main: Math.max(0, bands.findIndex(b => b.top.L >= sel.L)) }; }
   // unisce le fasce in una mappa sola: per ogni livello vale la fascia che copre piu' terreno. main = la fascia della zona (passi 1-7, riepilogo), fine = la piu' fine (dettaglio)
   function mergeBands(bands, info) { const by = [...bands].sort((a, b) => b.Lsel - a.Lsel), lv = {}; for (const b of by) for (let L = b.Lmin; L <= b.Lsel; L++) if (!lv[L]) { lv[L] = b.lv[L]; lv[L].band = b; }
     const top = by[0], fine = by[by.length - 1], main = bands[Math.min(info.mainAt, bands.length - 1)];
@@ -74,14 +72,14 @@
     h.pace = f(7) + f(9) >= 0.5 || f(10) >= 0.5 ? "ostacolo" : h.road >= 2 ? "normale" : (h.slope >= 45 || f(8) >= 0.5) ? "ostacolo" : (h.slope >= 20 || closed >= 0.5) ? "lenta" : "normale"; }
   function applySource(R) { if (!R) return; R.cmp = [];
     for (let L = R.Lmin; L <= R.Lsel; L++) for (const h of R.lv[L].hexes) if (h.rel) { Object.assign(h, h.rel); h.rel = null; }
-    if (st.src != "figli") return; const C = R.detail && R.centre && R.detail[R.centre];
-    for (let L = R.Lmin; L <= R.Lsel; L++) { const lvd = R.lv[L], low = R.lv[L - 1], cmp = { L, n: 0, cov: 0, elev: 0, slope: 0, of: lvd.hexes.length };
+    if (st.src != "figli") return; 
+    for (let L = R.Lmin; L <= R.Lsel; L++) { const lvd = R.lv[L], low = R.lv[L - 1], buf = new Float32Array(lvd.hexes.length * NC), cmp = { L, n: 0, cov: 0, elev: 0, slope: 0, of: lvd.hexes.length };
       for (const h of lvd.hexes) { let cnt = null, o = {};
-        if (L == R.Lmin) { const d = C && C.lv[L], i = d && d.idx.get(H.key(h.q, h.r)); if (i === undefined || !d) continue; cnt = Array.from(d.hexes[i].cnt, v => v / d.hexes[i].n); } // L1-L2 del centro: solo la copertura
+        if (L == R.Lmin) { cnt = fineCount(R, L, h.q, h.r); if (!cnt) continue; } // dalle caselle L1: solo la copertura
         else { const kids = H.children(h.q, h.r).map(([q, r]) => low.hexes[low.idx.get(H.key(q, r))]); if (kids.some(k => !k || !k.n)) continue; if (low.band === lvd.band && !kids.some(k => k.rel)) continue; // stessa fascia: la casella e' gia' la somma dei figli
           cnt = new Array(NC).fill(0); o = { elev: 0, slope: 0, pop: 0, town: undefined, townPop: undefined, name: undefined }; let np = -1;
           for (const k of kids) { for (let c = 0; c < NC; c++) cnt[c] += k.cnt[c] / k.n / 25; o.elev += k.elev / 25; o.slope += k.slope / 25; o.pop += k.pop || 0; if (k.town) { o.town = true; if (!(o.townPop >= k.townPop)) { o.townPop = k.townPop; o.name = k.name; np = 1e18; } } else if (k.name && (k.pop || 0) > np) { np = k.pop || 0; o.name = k.name; } } }
-        h.rel = {}; for (const k of KEEP) h.rel[k] = h[k]; h.cnt = Float32Array.from(cnt, v => v * h.n); Object.assign(h, o); classify(h);
+        h.rel = {}; for (const k of KEEP) h.rel[k] = h[k]; const at = cmp.n * NC; for (let c = 0; c < NC; c++) buf[at + c] = cnt[c] * h.n; h.cnt = buf.subarray(at, at + NC); Object.assign(h, o); classify(h);
         cmp.n++; if (h.cov != h.rel.cov) cmp.cov++; cmp.elev += Math.abs(h.elev - h.rel.elev); cmp.slope += h.slope - h.rel.slope; }
       if (cmp.n) { cmp.elev /= cmp.n; cmp.slope /= cmp.n; R.cmp.push(cmp); } } }
   // il contorno esatto di una casella (unione dei discendenti) sporge fino al 25% oltre l'esagono regolare
@@ -92,7 +90,7 @@
   const dropLive = () => { if (st.live) { st.live.remove(); st.live = null; } };
   async function startGen() {
     if (!st.sel || st.gen) return; const tok = st.gen = { dead: false, t0: performance.now(), moved: false };
-    const P = st.plan = planZone(st.sel, Math.max(1, Math.min(10, +$("nlev").value || 10))), nb = P.bands.length; let bi = 0, autoV = st.L.view;
+    const P = st.plan = planZone(st.sel), nb = P.bands.length; let bi = 0, autoV = st.L.view;
     // il livello mostrato segue il calcolo finche' l'utente non ne sceglie uno
     const showLevel = () => { if (st.L.view != autoV) return; st.L.view = 0; st.L.view = autoV = autoView(); };
     const prog = p => setProg((bi + p / 100) / nb * 100);
@@ -105,11 +103,12 @@
     try {
       const sel = st.sel, bands = [], c = H.center(sel.L, sel.q, sel.r), year = st.inMode == "base" ? 1300 : +$("year").value; let T = null, arch = "";
       lg(`${P.sets.length} livelli da riempire, dal più basso: ` + P.sets.map(s => `L${s.L} ${fmt(s.n)}`).join(", ") + ` caselle. Fasce di calcolo: ${P.bands.map(b => `L${b.bot}-L${b.top.L}`).join(", ")}.`);
-      // le forme di OpenStreetMap per la casella L4 al centro (L1-L2) si chiedono subito e arrivano mentre il motore lavora
-      const C = P.nFine ? P.centre : null, forms = C ? centreForms(C) : null;
+      // le forme di OpenStreetMap si chiedono subito e arrivano mentre il motore lavora. Fino a L6: una L7 sarebbero centinaia di MB, li' valgono solo le regole
+      const forms = P.nFine && P.top.L <= 6 ? zoneForms(bboxOf(P.top)) : null;
+      const fill = async (R, els) => { const t = performance.now(), f = await fillFine(R, els, k => { chk(); $("status") && ($("status").textContent = `Caselle L1: ${fmt(k * 100)}%`); }); lg(`L1: ${fmt(f.n)} caselle${els ? ` con ${fmt(els.length)} forme di OpenStreetMap` : " dalle sole regole"}, in ${((performance.now() - t) / 1000).toFixed(1)} s.`); return f; };
       for (const band of P.bands) {
         const { top, bot } = band; if (bi) { frameCell(top); lg(`Area L${top.L} (${H.lv(top.L).area})…`); }
-        const cmWant = Math.sqrt(H.lv(bot).areaM2 / 6), need = Math.ceil(Math.sqrt(H.lv(top.L).areaM2 * 1.5) / cmWant), maxPx = Math.max(900, Math.min(2400, need));
+        const cmWant = Math.sqrt(H.lv(bot).areaM2 / 6), need = Math.ceil(Math.sqrt(H.lv(top.L).areaM2 * 1.5) / cmWant), maxPx = P.full && top.L == FULL ? 3400 : Math.max(900, Math.min(2400, need));
         // il rilievo si disegna un pezzo per volta, mentre arriva
         let live = null; const onTile = (G, tx, ty) => { if (tok.dead) return; if (!live) { dropLive(); live = st.live = liveLayer(boundsOf(G, G.w, G.h), G.w, G.h, st.opacity); } live.push("tile", { img: reliefImg(G, tx, ty, 256), tx: Math.max(0, tx), ty: Math.max(0, ty) }); };
         // localita' OSM: servivano solo al genius loci (spento dalla v0.19). Non si chiedono in Base: era il passo che poteva durare un minuto
@@ -128,19 +127,18 @@
         const t1 = performance.now(); live.now("base", { img: rasterOf(5, S, null) });
         const R = await hexify(S, A, top, S.T, bot, live, f => { chk(); prog(88 + 12 * f); }); chk();
         lg(`Esagoni L${R.Lmin}-L${top.L} in ${((performance.now() - t1) / 1000).toFixed(1)} s.`); if (R.Lmin > bot) lg(`Nota: il rilievo scaricato non basta per L${bot}; qui il livello più fine è L${R.Lmin}.`);
-        const first = !bands.length, detail = first ? {} : st.res.detail; bands.push(R);
-        // L1-L2 del centro: appena il motore sa cosa c'e' attorno. Se OpenStreetMap non ha ancora risposto si usa il motore, e le forme si aggiungono all'arrivo
-        if (first && C && inCell(C, R)) { const els = await Promise.race([forms, new Promise(r => setTimeout(r, 1500, undefined))]); chk(); detail[H.id(4, C.q, C.r)] = computeDetail(R, C.q, C.r, els); tok.late = !els; lg(`L1-L2 al centro: ${els ? `${fmt(els.length)} forme di OpenStreetMap` : els === null ? "solo dal motore, OpenStreetMap non risponde" : "per ora solo dal motore, OpenStreetMap non ha ancora risposto"}.`); }
-        st.res = mergeBands(bands, { year, arch, detail, centre: C && H.id(4, C.q, C.r), mainAt: P.main }); tok.res = st.res; applySource(st.res);
+        const first = !bands.length; let fillF = first ? null : st.res.fill; bands.push(R);
+        // L1-L2 su tutta la fascia. Se OpenStreetMap non ha ancora risposto si usano le regole, e le forme si aggiungono all'arrivo
+        if (first && P.nFine) { const els = forms ? await Promise.race([forms, new Promise(r => setTimeout(r, 1500, undefined))]) : null; chk(); tok.late = els === undefined; if (forms && els === null) lg("OpenStreetMap non risponde: L1 e L2 vengono dalle sole regole."); fillF = await fill(R, els || null); chk(); }
+        st.res = mergeBands(bands, { year, arch, fill: fillF, mainAt: P.main }); tok.res = st.res; applySource(st.res);
         dropLive(); $("result").hidden = $("resbar").hidden = $("diary").hidden = false; $("regen").classList.remove("dirty"); summary(); showLevel(); setStep(7); bi++; prog(0);
       }
       if (st.trip.pts.length > 1) trip();
       { const m = st.res.main, h = m.lv[m.Lsel].hexes[0], mx = Math.max(...h.cnt) / (h.n || 1); if (mx > 0.95) lg(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
-      if (tok.late) { const R = st.res; forms.then(els => { if (!els || st.res !== R) return; R.detail[R.centre] = computeDetail(R.fine, C.q, C.r, els); applySource(R); HM.debugInfo(); redraw(); log(`L1-L2 al centro: aggiunte ${fmt(els.length)} forme di OpenStreetMap.`); }); }
+if (tok.late) { const R = st.res; forms.then(async els => { if (st.res !== R) return; if (!els) { log("OpenStreetMap non risponde: L1 e L2 restano dalle sole regole."); return; } const f = await fillFine(R.fine, els, () => { if (st.res !== R) throw new Error("annullato"); }); if (st.res !== R) return; R.fill = f; applySource(R); HM.debugInfo(); redraw(); log(`L1-L2: aggiunte ${fmt(els.length)} forme di OpenStreetMap.`); }).catch(e => { if (e.message != "annullato") console.error(e); }); }
       // fine: la camera torna sulla zona (se l'utente non l'ha mossa), il livello e' il piu' fine che li' si legge, e il cursore passa a Ispeziona se l'utente non ha scelto altro
       if (!tok.moved) fitCell(sel.L, c[0], c[1], false); showLevel(); if (!tok.modeSet) HM.setMode("inspect");
-      levelChanged(); updTpl(); selInfo(); HM.debugInfo(); lg(`Fatto: da L${st.res.Lmin - (C ? P.nFine : 0)} a L${st.res.Lsel}. Shift + rotella o la scala a destra cambiano il livello mostrato.`);
-      if (sel.L <= 5) setTimeout(() => autoDetail(true, sel), 400); // zona piccola: il dettaglio fine si fa subito su tutta la zona
+      levelChanged(); updTpl(); selInfo(); HM.debugInfo(); lg(`Fatto: da L${st.res.Lmin - (st.res.fill ? P.nFine : 0)} a L${st.res.Lsel}. Shift + rotella o la scala a destra cambiano il livello mostrato.`);
     } catch (e) { if (!tok.dead) dropLive(); if (tok.dead || e.message == "annullato") return; lg("Errore: " + e.message); console.error(e); }
     finally { if (st.gen === tok) { st.gen = null; endProg(); busy(false); } }
   }
@@ -191,7 +189,7 @@
       for (let i = 0; i < N; i++) { const h = pix[i]; if (h < 0) continue; cnt[h * NC + covOf(S, i)]++; if (S.bridge[i]) brg[h] = 1; tot[h]++; el[h] += S.A.dem[i]; sl[h] += Math.tan(S.slope[i] * Math.PI / 180) * 100;
         if (S.road[i] > road[h]) road[h] = S.road[i]; if (S.stream[i] && !S.sea[i]) { const a = S.acc[i] * S.ckm; if (a > riv[h]) { riv[h] = a; rivPix[h] = i; } } if (S.nav[i] && S.stream[i]) nav[h] = 1; }
       hexes.forEach((h, j) => {
-        const t = tot[j] || 1; h.n = tot[j]; h.cnt = cnt.slice(j * NC, j * NC + NC); h.bridge = brg[j]; h.elev = el[j] / t; h.slope = sl[j] / t; h.road = road[j]; h.riv = riv[j]; h.nav = nav[j];
+        const t = tot[j] || 1; h.n = tot[j]; h.cnt = cnt.subarray(j * NC, j * NC + NC); h.bridge = brg[j]; h.elev = el[j] / t; h.slope = sl[j] / t; h.road = road[j]; h.riv = riv[j]; h.nav = nav[j];
         eMin = Math.min(eMin, h.elev); eMax = Math.max(eMax, h.elev);
         classify(h);
         // fiume: si segue l'acqua dal punto di bacino massimo fino a uscire dalla casella
@@ -212,6 +210,7 @@
       for (const [a, b, c] of lv[L].roads) { if (c > hexes[a].road) hexes[a].road = c; if (c > hexes[b].road) hexes[b].road = c; }
       hexes.forEach(h => { if (h.road >= 2 && h.pace == "lenta") h.pace = "normale"; });
     }
+    for (let L = Lmin + 1; L <= sel.L; L++) lv[L].pix = null; // servivano solo qui
     return { S, A, T, sel, Lmin, Lsel: sel.L, lv, eMin, eMax };
   }
 

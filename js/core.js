@@ -33,7 +33,7 @@
   function autoLevel() { const m = mpp(), s = map.getSize(), lim = 0.85 * Math.min(s.x, s.y); let L = 1; for (const l of H.LEVELS) if (l.dist * 1.16 / m <= lim) L = Math.max(L, l.L); return L; }
   const minVisLevel = () => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < 3) l++; return l; };
   // «A» sulla mappa pronta: il livello piu' fine le cui caselle sono grandi abbastanza da leggerne i simboli (20 px)
-  const autoView = () => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < 20) l++; return st.res ? Math.max(st.res.detail ? 1 : st.res.Lmin, Math.min(st.res.Lsel, l)) : l; };
+  const autoView = () => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < 20) l++; return st.res ? Math.max(st.res.fill ? 1 : st.res.Lmin, Math.min(st.res.Lsel, l)) : l; };
   const zoneLevel = () => st.L.zone || autoLevel(); // taglia della zona da ricostruire, da L1 a L10
   const viewLevel = () => st.L.view || autoView();
   // la scala a destra e Shift + rotella muovono uno dei due livelli: la zona finche' si sceglie dove ricostruire, le caselle quando c'e' una mappa da leggere
@@ -41,7 +41,7 @@
   const selLevel = () => lvKey() == "zone" ? zoneLevel() : viewLevel();
   // UN LIVELLO SOLO SULLO SCHERMO (v0.24): si disegnano solo i dati del livello scelto. Prima, dove mancavano o erano illeggibili, si vedevano quelli di altri livelli
   const curLevel = () => st.res ? viewLevel() : selLevel();
-  // livello delle caselle del risultato (motore). Sotto Lmin (L1-L2) i dati sono nel dettaglio fine (R.detail)
+  // livello delle caselle del risultato (motore). Sotto Lmin (L1-L2) i dati sono nei blocchi compatti (R.fill)
   function resLevel() { const R = st.res; return Math.min(R.Lsel, Math.max(R.Lmin, curLevel())); }
 
   // ---------------------------------------------------------------- geometria delle caselle in coordinate geografiche
@@ -93,7 +93,6 @@
   // sistema di riferimento di una casella sullo schermo: centro, vettore verso est lungo 1 casella, vettore verso nord lungo 1 casella.
   // Simboli e tratteggi si disegnano qui dentro: seguono la casella anche dove la proiezione la ingrandisce o la gira (lontano dal centro)
   function basis(g) { proj(g); if (g.bad) return null; const v = g.p6, c = g.pc; return [c[0] - OX, c[1] - OY, (v[5][0] + v[0][0]) - 2 * c[0], (v[5][1] + v[0][1]) - 2 * c[1], (v[1][0] - c[0]) * Math.sqrt(3), (v[1][1] - c[1]) * Math.sqrt(3)]; }
-  function viewPad(L) { const w = map.getSize().x * mpp(); return map.getBounds().pad(0.1 + 1.2 * H.lv(L).dist / Math.max(1, w)); }
   function cellBounds(Lt, lat, lng) { const [q, r] = H.fromLatLng(Lt, lat, lng), la = [], lo = [], Ld = Math.max(1, Lt - 2);
     for (const [a, b] of (Lt > 1 ? H.descendants(Lt, q, r, Ld) : [[q, r]])) for (const [p1, p2] of H.corners(Lt > 1 ? Ld : Lt, a, b)) { la.push(p1); lo.push(p2); }
     return L.latLngBounds([Math.min(...la), Math.min(...lo)], [Math.max(...la), Math.max(...lo)]); }
@@ -125,6 +124,6 @@
   const ptName = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
   window.HM = { H, D, $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, lvKey,
-    geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, viewPad, cellBounds,
+    geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, cellBounds,
     COV, USE, NC, covOf, TER, terOf, ROADN, PACE, isWater, settle, elevOf, parseCoord, ptName };
 })();

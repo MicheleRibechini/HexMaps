@@ -6,7 +6,7 @@
 <title>HexMaps · mappe storiche a esagoni frattali</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Spectral:ital,wght@0,500;1,400;1,500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=0.30">
+<link rel="stylesheet" href="css/app.css?v=0.31">
 </head>
 <body class="nopanel">
 <div id="map"></div>
@@ -80,7 +80,7 @@
     </div>
     <div id="log"></div>
     <h3>Impostazioni</h3>
-    <p class="note" id="detailinfo">Il dettaglio fine (L1-L2) è automatico: scegliendo L1 o L2 si scaricano le forme di OpenStreetMap della vista.</p>
+    <p class="note" id="detailinfo">Fino a L7 le caselle L1 coprono tutta l'area. Fino a L6 usano anche le forme di OpenStreetMap, quando risponde.</p>
   </details>
 </aside>
 
@@ -88,8 +88,6 @@
   <h2>Debug</h2>
   <p class="note">Prove e regolazioni ancora da decidere. Il pannello sparirà nella versione finale.</p>
   <h3>Livelli</h3>
-  <label for="nlev">Livelli da generare (dalla prossima ricostruzione)</label>
-  <select id="nlev"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option selected>10</option></select>
   <label>Prova A/B: da dove vengono i livelli alti</label>
   <div class="seg" id="dbgsrc"><button data-v="rilievo">A · Dal rilievo</button><button data-v="figli">B · Media dei figli</button></div>
   <div class="note" id="dbgcmp"></div>
@@ -113,20 +111,20 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" integrity="sha512-vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==" crossorigin="anonymous"></script>
-<script src="js/grid.js?v=0.30"></script>
-<script src="js/engine.js?v=0.30"></script>
-<script src="js/data.js?v=0.30"></script>
-<script src="js/climate.js?v=0.30"></script>
-<script src="js/core.js?v=0.30"></script>
-<script src="js/palette.js?v=0.30"></script>
-<script src="js/draw.js?v=0.30"></script>
-<script src="js/raster.js?v=0.30"></script>
-<script src="js/places.js?v=0.30"></script>
-<script src="js/detail.js?v=0.30"></script>
-<script src="js/generate.js?v=0.30"></script>
-<script src="js/trip.js?v=0.30"></script>
-<script src="js/legend.js?v=0.30"></script>
-<script src="js/export.js?v=0.30"></script>
-<script src="js/app.js?v=0.30"></script>
+<script src="js/grid.js?v=0.31"></script>
+<script src="js/engine.js?v=0.31"></script>
+<script src="js/data.js?v=0.31"></script>
+<script src="js/climate.js?v=0.31"></script>
+<script src="js/core.js?v=0.31"></script>
+<script src="js/palette.js?v=0.31"></script>
+<script src="js/draw.js?v=0.31"></script>
+<script src="js/raster.js?v=0.31"></script>
+<script src="js/places.js?v=0.31"></script>
+<script src="js/detail.js?v=0.31"></script>
+<script src="js/generate.js?v=0.31"></script>
+<script src="js/trip.js?v=0.31"></script>
+<script src="js/legend.js?v=0.31"></script>
+<script src="js/export.js?v=0.31"></script>
+<script src="js/app.js?v=0.31"></script>
 </body>
 </html>

@@ -20,10 +20,10 @@
     im.onload = () => { const cv = document.createElement("canvas"), k = 2400 / Math.max(im.width, im.height); cv.width = im.width * k; cv.height = im.height * k; const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
       save(cv, name); };
     im.src = u; };
-  // ---------------------------------------------------------------- esportazione GeoJSON (tutti i livelli generati)
+  // ---------------------------------------------------------------- esportazione GeoJSON (i livelli fino a 60.000 caselle: oltre, il file non si apre)
   $("export").onclick = () => {
     if (!st.res) return; const R = st.res, feats = [];
-    for (let L = R.Lmin; L <= R.Lsel; L++) for (const h of R.lv[L].hexes) { const v = geo(L, h.q, h.r).v.map(([la, lo]) => [+lo.toFixed(6), +la.toFixed(6)]); v.push(v[0]); const t = h.n || 1;
+    for (let L = R.Lmin; L <= R.Lsel; L++) if (R.lv[L].hexes.length <= 60000) for (const h of R.lv[L].hexes) { const v = geo(L, h.q, h.r).v.map(([la, lo]) => [+lo.toFixed(6), +la.toFixed(6)]); v.push(v[0]); const t = h.n || 1;
       feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [v] }, properties: { id: H.id(L, h.q, h.r), livello: L, padre: L < 10 ? H.id(L + 1, ...H.parent(h.q, h.r)) : null, terreno: TER[h.ter][0], copertura: COV[h.cov][0], quote_copertura: Object.fromEntries(COV.map((c, k) => [c[0], +(h.cnt[k] / t * 100).toFixed(1)]).filter(e => e[1] > 0)), ponte: !!h.bridge, quota_m: Math.round(h.elev), pendenza_pct: +h.slope.toFixed(1), marcia: h.pace, strada: ROADN[h.road], fiume_bacino_km2: Math.round(h.riv), navigabile: !!h.nav, abitanti: Math.round(h.pop || 0), citta: !!h.town, nome: h.name || "" } }); }
     const meta = { zona: H.id(R.sel.L, R.sel.q, R.sel.r), centro_griglia: H.origin(), anno: R.year, archetipo: R.arch, parametri: R.T, griglia: "HexMaps: Lambert azimutale equivalente (GRS80) centrata su centro_griglia, esagoni a punta in alto, 25 figli per padre", generato: new Date().toISOString() };
     const blob = new Blob([JSON.stringify({ type: "FeatureCollection", hexmaps: meta, features: feats })], { type: "application/geo+json" });

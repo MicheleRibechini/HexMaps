@@ -55,7 +55,7 @@ def desktop(b, url):
     pg.mouse.move(850, 520); pg.wait_for_timeout(300); ok("casella sotto il mouse", J("!!(__hexmaps.st.hover&&__hexmaps.st.hover.text)"), J("__hexmaps.st.hover&&__hexmaps.st.hover.text") or ""); shot("ispeziona")
     pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("Ispeziona: scheda della casella", "Copertura" in popup() and "Ricostruisci" not in popup())
     key("Escape"); key("2"); J("__hexmaps.setL(7)"); key("3"); v = J("({...__hexmaps.st.L})"); ok("livello della zona e della vista separati", v["zone"] == 7 and v["view"] != 7)
-    key("2"); pg.wait_for_timeout(200); pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("avviso: scarta la mappa attuale", "scarta la mappa attuale" in popup()); key("Escape"); key("3")
+    key("2"); pg.wait_for_timeout(400); pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("avviso: scarta la mappa attuale", "scarta la mappa attuale" in popup()); key("Escape"); key("3"); pg.wait_for_timeout(400)  # la scheda sfuma: finché c'è, prende lei il mouse
     # trascinare = mano, in ogni modalita'
     for m in ("2", "3"):
         key(m); pg.mouse.move(900, 500); pg.wait_for_timeout(150); c0 = J("__hexmaps.map.getCenter().lng"); pg.mouse.down(); pg.mouse.move(800, 520, steps=6); pg.wait_for_timeout(60); hand = J("document.body.classList.contains('m-explore')&&!__hexmaps.st.tpl&&!__hexmaps.st.hover")
@@ -102,11 +102,11 @@ def phone(b, url, p):
     pg = page(ctx, url, 2000); J = pg.evaluate; J("__hexmaps.map.setView([43.3188,11.3308],13,{animate:false})"); pg.tap("#modes [data-m=carto]"); pg.wait_for_timeout(400); ok("telefono: Cartografo con sagoma", J("!!__hexmaps.st.tpl"))
     J("__hexmaps.setL(5)"); pg.touchscreen.tap(200, 500); pg.wait_for_timeout(600); ok("telefono: tocco apre la scheda", "Ricostruisci" in J("document.querySelector('.leaflet-popup')?.innerText||''")); pg.screenshot(path=OUT / "telefono-scheda.png")
     J("__hexmaps.rebuild(43.3188,11.3308,5)"); finish(pg); pg.screenshot(path=OUT / "telefono.png")
-    cov = J("()=>{const d=Object.values(__hexmaps.st.res.detail||{})[0];return d?[...new Set(d.lv[1].hexes.map(h=>h.cov))]:[]}"); ok("dettaglio L1 da OpenStreetMap: bosco e acqua (forme finte)", len(cov) > 2, str(cov))
+    cov = J("()=>{const R=__hexmaps.st.res,b=R.fill.blocks.values().next().value;return R.fill.osm?[...new Set(HM.openBlock(R,0,0,1).hexes.map(h=>h.cov))]:[]}"); ok("dettaglio L1 da OpenStreetMap: bosco e acqua (forme finte)", len(cov) > 2, str(cov))
     J("()=>{__hexmaps.map.closePopup();__hexmaps.setL(1);HM.fitCell(3,43.3188,11.3308,false)}"); pg.wait_for_timeout(800); pg.screenshot(path=OUT / "telefono-L1.png"); ctx.close()
 
 
-HEALTH = """()=>{const R=__hexmaps.st.res;if(!R)return 'nessuna mappa';for(const L in R.lv)for(const h of R.lv[L].hexes){if(h.n>0&&!isFinite(h.elev))return 'quota non valida a L'+L;if(!(h.cov>=0&&h.cov<12))return 'copertura non valida a L'+L}return Object.keys(R.lv).length<7?'pochi livelli':''}"""
+HEALTH = """()=>{const R=__hexmaps.st.res;if(!R)return 'nessuna mappa';for(const L in R.lv)for(const h of R.lv[L].hexes){if(h.n>0&&!isFinite(h.elev))return 'quota non valida a L'+L;if(!(h.cov>=0&&h.cov<12))return 'copertura non valida a L'+L}const z=__hexmaps.st.sel.L,top=z==1?10:Math.max(z,R.Lmin);return R.Lsel!=top?'livello più alto L'+R.Lsel:!R.fill?'senza L1':''}"""
 LAST = "document.getElementById('log').textContent.trim().split('\\n').pop()"
 
 
@@ -116,12 +116,30 @@ def extremes(b, url):
     for name, la, lo, L in (("oceano", 30, -40, 6), ("antimeridiano", -16.8, 179.98, 6), ("Svalbard", 78.2, 15.6, 6), ("Antartide", -78, 160, 6), ("mar Morto", 31.5, 35.45, 6), ("equatore", -.2, -78.5, 7), ("zona L1", *SIENA, 1), ("zona L10", *SIENA, 10)):
         J("()=>{__hexmaps.st.res=null}"); J("([a,o,L])=>__hexmaps.rebuild(a,o,L)", [la, lo, L]); finish(pg, 0); why = J(HEALTH); ok("zona estrema: " + name, not why, why and why + " · " + J(LAST))
     COVAT = "([a,o,L])=>{const H=HM.H,[q,r]=H.fromLatLng(L,a,o),h=__hexmaps.st.res.lv[L].hexes.find(x=>x.q==q&&x.r==r);return HM.COV[h.cov][0]}"
-    for name, la, lo, L, want in (("mar Morto: acqua chiusa, non mare", 31.5, 35.48, 5, ["Acqua"]), ("Gerico a -250 m: terra", 31.86, 35.48, 5, ["Campo", "Prato", "Bosco", "Frutteto", "Landa", "Roccia"]), ("Marmara: mare", 40.7, 28, 7, ["Mare"]), ("Garda: lago, non mare", 45.6, 10.68, 5, ["Acqua"]), ("Sahara: suolo nudo", 25, 10, 6, ["Roccia"]), ("Budapest: il Danubio c'e'", 47.5, 19.045, 4, ["Acqua"]), ("Nilo a sud del Cairo: campi nella piana", 29.9, 31.26, 6, ["Campo", "Prato", "Frutteto"]), ("Amazzonia: niente deserto", -3.3, -62.9, 6, ["Bosco", "Acqua", "Campo", "Prato"])):
+    for name, la, lo, L, want in (("mar Morto: acqua chiusa, non mare", 31.5, 35.48, 5, ["Acqua"]), ("Gerico a -250 m: terra", 31.86, 35.48, 5, ["Campo", "Prato", "Bosco", "Frutteto", "Landa", "Roccia"]), ("Marmara: mare", 40.7, 28, 6, ["Mare"]), ("Garda: lago, non mare", 45.6, 10.68, 5, ["Acqua"]), ("Sahara: suolo nudo", 25, 10, 6, ["Roccia"]), ("Budapest: il Danubio c'e'", 47.5, 19.045, 4, ["Acqua"]), ("Nilo a sud del Cairo: campi nella piana", 29.9, 31.26, 6, ["Campo", "Prato", "Frutteto"]), ("Amazzonia: niente deserto", -3.3, -62.9, 6, ["Bosco", "Acqua", "Campo", "Prato"])):
         J("([a,o])=>__hexmaps.rebuild(a,o,6)", [la, lo]); finish(pg, 0); got = J(COVAT, [la, lo, L]); ok(name, got in want, got)
     J("()=>{__hexmaps.st.res=null}"); J("__hexmaps.rebuild(89.5,0,6)"); finish(pg, 0); ok("al polo lo dice", "85°" in J(LAST), J(LAST))
     m = []
     for _ in range(8): J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg, 0); m.append(J("performance.memory.usedJSHeapSize/1e6|0"))
     ok("la memoria non cresce a ogni calcolo", min(m[-3:]) < 2 * max(min(m[:3]), 250), str(m) + " MB"); ctx.close()
+
+
+FULL = """()=>{const R=__hexmaps.st.res,H=HM.H,z=R.Lsel,out={};let n=0,bad=0;for(const b of R.fill.blocks.values())n+=typeof b.c1=='number'?15625:b.c1.length;
+  out['L1 copre tutta la zona']=n==25**(z-1);out['ogni livello completo']=[3,4,5,6,7].filter(L=>L<=z).every(L=>R.lv[L].hexes.length==25**(z-L));
+  const near=(a,b)=>Math.abs(a-b)<1e-3;for(const h of R.lv[3].hexes.filter((h,i)=>i%997==0)){const [a,b]=H.ancestor(3,h.q,h.r,4),s=new Array(12).fill(0);for(const k of HM.openBlock(R,a,b,1).hexes){const p=H.ancestor(1,k.q,k.r,3);if(p[0]==h.q&&p[1]==h.r)s[k.cov]+=1/625}if(!s.every((v,c)=>near(v,h.cnt[c]/h.n)))bad++}
+  for(let L=4;L<=z;L++){const h=R.lv[L].hexes[0],k=H.children(h.q,h.r).map(([q,r])=>R.lv[L-1].hexes[R.lv[L-1].idx.get(H.key(q,r))]);for(let c=0;c<12;c++)if(!near(h.cnt[c]/h.n,k.reduce((t,o)=>t+o.cnt[c]/o.n/25,0)))bad++}
+  out['ogni livello è la media di quello sotto']=!bad;return out}"""
+
+
+def whole(b, url):
+    """Mappa completa fino a L1 su tutta l'area (v0.31), senza OpenStreetMap."""
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}); ctx.route("**/*interpreter*", lambda r: r.abort()); pg = page(ctx, url); J = pg.evaluate
+    for L in (6, 7):
+        J("L=>__hexmaps.rebuild(43.3188,11.3308,L)", L); finish(pg)
+        for k, v in J(FULL).items(): ok(f"L{L}: {k}", v)
+        ms = J("z=>{const o=[];for(let V=1;V<=z;V++){__hexmaps.setL(V);HM.fitCell(Math.min(10,V+2),43.32,11.33,false);HM.redraw();const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}", L); ok(f"L{L}: ridisegno sotto 250 ms a ogni livello", max(ms) < 250, str(ms))
+        J("()=>{__hexmaps.setL(1);HM.fitCell(7,43.32,11.33,false)}"); pg.wait_for_timeout(300); ok(f"L{L}: da lontano dice di avvicinarsi", "avvicinati" in J("document.getElementById('lvinfo').textContent"))
+    ctx.close()
 
 
 def failures(b, url):
@@ -146,7 +164,7 @@ def access(b, url):
 
 if __name__ == "__main__":
     with browser() as (b, url, p):
-        desktop(b, url); phone(b, url, p); access(b, url); failures(b, url); extremes(b, url)
+        desktop(b, url); phone(b, url, p); access(b, url); failures(b, url); whole(b, url); extremes(b, url)
         ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, (ROOT / "index.html").as_uri()); J = pg.evaluate; J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg); ok("aperta da file, senza server", J("!!__hexmaps.st.res"))
         J("document.getElementById('how').click()"); pg.wait_for_timeout(500); ok("guida da file", J("document.querySelectorAll('#howto h2').length") > 3)
     print("immagini in", OUT); print("TUTTO OK" if not bad else f"{len(bad)} NO: " + "; ".join(bad)); sys.exit(1 if bad else 0)
