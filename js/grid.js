@@ -84,6 +84,5 @@
   function descendants(L, q, r, L2) { let cur = [[q, r]]; for (let k = L; k > L2; k--) { const nx = []; for (const [a_, b_] of cur) for (const c of children(a_, b_)) nx.push(c); cur = nx; } return cur; }
   const id = (L, q, r) => `L${L}:${q}:${r}`;
   const key = (q, r) => (q + 2097152) * 4194304 + (r + 2097152); // chiave numerica per le mappe
-  G.HexGrid = { setOrigin, origin: () => ORIGIN, isWorld: () => ORIGIN[0] == WORLD[0] && ORIGIN[1] == WORLD[1], WORLD, fwd, inv, LEVELS, lv, toXY, fromXY, fromLatLng, center, corners, cornersXY, NB, EDGE_NB, parent, children, ancestor, descendants, id, key, OFFS, round, dist2 };
-  if (typeof module !== "undefined") module.exports = G.HexGrid;
-})(typeof window !== "undefined" ? window : globalThis);
+  G.HexGrid = { setOrigin, origin: () => ORIGIN, fwd, inv, LEVELS, lv, toXY, fromXY, fromLatLng, center, corners, cornersXY, NB, EDGE_NB, parent, children, ancestor, descendants, id, key, round };
+})(window);

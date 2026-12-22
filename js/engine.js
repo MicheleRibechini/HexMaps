@@ -4,9 +4,6 @@
 function HM_ENGINE(){
 const OPEN_CURVE=[[0,.10],[5,.15],[15,.30],[30,.50],[60,.67],[120,.80]];
 const REGIME={atlantico:[.50,0,.30,.20],continentale:[.68,.04,.25,.03],mediterraneo:[.52,.18,.25,.05],montano:[.30,.02,.63,.05]};
-const PAL=["#7a2e2e","#e6d47e","#a77cc9","#a9d27c","#c79aa3","#2f6b3a","#5fa89c","#3b6fb5","#9a9a9a"];
-const NAMES=["Insediamento","Seminativo","Coltura permanente","Prato e pascolo","Landa","Bosco","Palude","Acqua","Roccia"];
-const T5=[0,1,1,2,2,3,4,4,2],PAL5=["#7a2e2e","#e6d47e","#cfe0a0","#2f6b3a","#4f86c6"],N5=["Abitato","Coltivo","Aperto","Bosco","Palude e acqua"];
 // Archetipi regionali: densita' (ab/km2) per anno, tasso urbano (centri sopra ~2.000 ab), regime. Ordini di grandezza, ipotesi da verificare.
 const ARCH={
  nordovest:{n:"Pianura cerealicola nord-occidentale (Francia nord, Inghilterra sud)",r:"continentale",d:[[800,10],[1000,15],[1200,28],[1300,40],[1348,42],[1400,25],[1450,22],[1500,30],[1600,38],[1700,42],[1800,55],[1850,62]],u:[[800,3],[1000,4],[1300,12],[1500,12],[1700,13],[1850,18]]},
@@ -21,14 +18,28 @@ function archRow(id,year){const A=ARCH[id],d=interp(A.d,year),u=interp(A.u,year)
   let peak=0;for(const[y,v]of A.d)if(y<=year)peak=Math.max(peak,v);const crisi=d<peak*0.92;
   return{d:Math.round(d),u:Math.round(u),r:A.r,f:crisi?"crisi":"crescita",p:Math.round(peak)}}
 const quota=d=>interp(OPEN_CURVE,d);
-class Heap{constructor(){this.k=[];this.v=[]}push(key,v){const k=this.k,a=this.v;let i=k.length;k.push(key);a.push(v);while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];a[i]=a[p];i=p}k[i]=key;a[i]=v}
- pop(){const k=this.k,a=this.v,top=a[0],tk=k[0];const lk=k.pop(),lv=a.pop();if(k.length){let i=0;const n=k.length;while(true){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]<k[c])c++;if(k[c]>=lk)break;k[i]=k[c];a[i]=a[c];i=c}k[i]=lk;a[i]=lv}this.lastKey=tk;return top}get size(){return this.k.length}}
+// coda di priorita' (mucchio binario) su vettori tipizzati: chiavi numeriche, valori interi. A parita' di chiave l'ordine e' sempre lo stesso
+class Heap{constructor(cap=1024){this.k=new Float64Array(cap);this.v=new Int32Array(cap);this.size=0;this.lastKey=0}
+ push(key,val){let i=this.size++;if(i==this.k.length){const k2=new Float64Array(2*i),v2=new Int32Array(2*i);k2.set(this.k);v2.set(this.v);this.k=k2;this.v=v2}
+  const k=this.k,a=this.v;while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];a[i]=a[p];i=p}k[i]=key;a[i]=val}
+ pop(){const k=this.k,a=this.v,top=a[0],n=--this.size,lk=k[n],lv=a[n];this.lastKey=k[0];if(n){let i=0;while(true){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]<k[c])c++;if(k[c]>=lk)break;k[i]=k[c];a[i]=a[c];i=c}k[i]=lk;a[i]=lv}return top}
+ clear(){this.size=0}}
+// indici ordinati per valore (Float32Array), a parita' per indice: ordinamento per cifre sui bit del numero, molto piu' veloce di sort con una funzione.
+// idx: solo questi indici, gia' in ordine crescente (se manca, tutti)
+function sortIdx(val,asc,idx){const n=idx?idx.length:val.length,bits=new Uint32Array(val.length);{const f=new Float32Array(bits.buffer);for(let i=0;i<f.length;i++)f[i]=val[i]+0} // -0 e 0 sono pari
+ let a=idx?Uint32Array.from(idx):new Uint32Array(n).map((_,i)=>i),b=new Uint32Array(n);const flip=asc?0:0xffffffff;
+ for(let i=0;i<bits.length;i++){const u=bits[i];bits[i]=((u>>>31?~u:u|0x80000000)^flip)>>>0}
+ for(const sh of[0,11,22]){const cnt=new Uint32Array(2049);for(let i=0;i<n;i++)cnt[((bits[a[i]]>>>sh)&2047)+1]++;for(let k=0;k<2048;k++)cnt[k+1]+=cnt[k];for(let i=0;i<n;i++){const j=a[i];b[cnt[(bits[j]>>>sh)&2047]++]=j}[a,b]=[b,a]}
+ return a}
 const DR=[-1,-1,-1,0,0,1,1,1],DC=[-1,0,1,-1,1,-1,0,1],DD=[1.414,1,1.414,1,1,1.414,1,1.414];
 function boxBlur(src,w,h,r){r=Math.round(r);if(r<1)return Float32Array.from(src);const t=new Float32Array(w*h),o=new Float32Array(w*h);
   for(let y=0;y<h;y++){let s=0;const b=y*w;for(let x=-r;x<=r;x++)s+=src[b+Math.min(w-1,Math.max(0,x))];for(let x=0;x<w;x++){t[b+x]=s/(2*r+1);s+=src[b+Math.min(w-1,x+r+1)]-src[b+Math.max(0,x-r)]}}
   for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(h-1,Math.max(0,y))*w+x];for(let y=0;y<h;y++){o[y*w+x]=s/(2*r+1);s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]}}return o}
 function gauss(src,w,h,sigma){const r=Math.max(1,Math.round(Math.sqrt(12*sigma*sigma/3+1)/2));let a=src;for(let i=0;i<3;i++)a=boxBlur(a,w,h,r);return a}
-function topK(score,mask,k,asc){const idx=[];for(let i=0;i<score.length;i++)if(mask[i])idx.push(i);idx.sort((a,b)=>asc?score[a]-score[b]||a-b:score[b]-score[a]||a-b);return idx.slice(0,Math.max(0,k))}
+function topK(score,mask,k,asc){const idx=[];for(let i=0;i<score.length;i++)if(mask[i])idx.push(i);return sortIdx(score,asc,idx).subarray(0,Math.max(0,k))}
+// minimo o massimo su una finestra di 2r+1 valori lungo una riga (van Herk): il costo non dipende dal raggio. Fuori dal bordo non c'e' niente
+function slide(a,n,r,mx){const w=2*r+1,m=Math.ceil((n+2*r)/w)*w,p=new Float32Array(m).fill(mx?-Infinity:Infinity),g=new Float32Array(m),h=new Float32Array(m),op=mx?Math.max:Math.min;for(let i=0;i<n;i++)p[i+r]=a[i];
+ for(let i=0;i<m;i++)g[i]=i%w?op(g[i-1],p[i]):p[i];for(let i=m-1;i>=0;i--)h[i]=(i+1)%w?op(h[i+1],p[i]):p[i];for(let i=0;i<n;i++)a[i]=op(h[i],g[i+2*r])}
 // distanza approssimata (chamfer 3-4) in celle dalle celle di una maschera
 function distT(mask,W,H){const N=W*H,d=new Float32Array(N);for(let i=0;i<N;i++)d[i]=mask[i]?0:1e9;
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let v=d[i];if(c>0)v=Math.min(v,d[i-1]+1);if(r>0){v=Math.min(v,d[i-W]+1);if(c>0)v=Math.min(v,d[i-W-1]+1.414);if(c<W-1)v=Math.min(v,d[i-W+1]+1.414)}d[i]=v}
@@ -39,8 +50,8 @@ function hydroCore(dem,W,H,noSeed,tick){const N=W*H,f=new Float32Array(dem),done
   let np=0;while(hp.size){if(tick&&(++np&2047)==0)tick(done);const i=hp.pop(),z=hp.lastKey,r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(done[j])continue;done[j]=1;let nz=dem[j];if(nz<=z)nz=z+0.002;f[j]=nz;hp.push(nz,j)}}
   const recv=new Int32Array(N).fill(-1);
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let best=0,b=-1;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const s=(f[i]-f[rr*W+cc])/DD[k];if(s>best){best=s;b=rr*W+cc}}recv[i]=b}
-  const order=new Uint32Array(N);for(let i=0;i<N;i++)order[i]=i;order.sort((a,b)=>f[b]-f[a]||a-b);return{f,recv,order}}
-// ---------- il generatore. A: {w,h,cm,dem,crop:[r0,r1,c0,c1],inflow:[[i,km2]],places:[{x,y,cls,name}]}. T: parametri.
+  return{f,recv,order:sortIdx(f,false)}}
+// ---------- il generatore. A: {w,h,cm,dem,inflow:[[i,km2]],places:[{x,y,cls,name}]}. T: parametri.
 // Manopole (pannello Avanzato). Valori predefiniti = regole come scritte; tutte ipotesi da tarare.
 const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1};
 // log: testo; snap: fotografia di un passo finito; live(tipo, dati): stato PARZIALE del calcolo, mandato mentre il ciclo gira (v0.23)
@@ -55,16 +66,17 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   // in una finestra quasi tutta mare, prende il valore della mediana. Due passate, per le macchie di 2-3 pixel. Le cime vere sono larghe: restano
   {const tol=Math.max(40,2*cm),win=new Float32Array(25);let fixed=0;
    for(let pass=0;pass<2;pass++){const src=dem.slice();
-    for(let r=0;r<H;r++){if(due())live("row",{f:(pass*H+r)/(2*H)});for(let c=0;c<W;c++){let n=0,sea=0;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const v=src[rr*W+Math.min(W-1,Math.max(0,c+dx))];win[n++]=v;if(v<=0)sea++}}
-     const med=win.subarray(0,n).sort()[n>>1],i=r*W+c,z=src[i];
+    for(let r=0;r<H;r++){if(due())live("row",{f:(pass*H+r)/(2*H)});for(let c=0;c<W;c++){let n=0,sea=0,lo=Infinity,hi=-Infinity;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const v=src[rr*W+Math.min(W-1,Math.max(0,c+dx))];win[n++]=v;if(v<=0)sea++;if(v<lo)lo=v;if(v>hi)hi=v}}
+     const i=r*W+c,z=src[i];if(z-lo<=tol&&hi-z<=tol&&!(z>0&&sea>=18))continue; // la mediana sta tra minimo e massimo: qui non puo' staccarsi
+     const med=win.subarray(0,n).sort()[n>>1];
      if(Math.abs(z-med)>tol||(z>0&&sea>=18&&z-med>5)){dem[i]=med;fixed++}}}}
    // macchie piu' larghe: ad alto zoom il rilievo e' ricampionato da dati a 30-90 m, e una macchia di un pixel d'origine diventa un blocco di 3-8 celle.
    // Apertura morfologica (minimo poi massimo su un quadrato di lato ~240 m): toglie tutto cio' che e' piu' stretto. Si corregge solo dove la
    // differenza supera quella di un pendio di 56° (1,5 × raggio): le cime vere sono piu' larghe e meno ripide. Stessa cosa per i buchi (chiusura)
    const rr=Math.max(2,Math.min(10,Math.round(120/cm))),tol2=Math.max(60,1.5*rr*cm);
-   const filt=(src,mx)=>{const o=new Float32Array(N),t=new Float32Array(N);
-     for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=src[r*W+c];for(let d=-rr;d<=rr;d++){const x=c+d;if(x<0||x>=W)continue;const u=src[r*W+x];if(mx?u>v:u<v)v=u}t[r*W+c]=v}
-     for(let r=0;r<H;r++)for(let c=0;c<W;c++){let v=t[r*W+c];for(let d=-rr;d<=rr;d++){const y=r+d;if(y<0||y>=H)continue;const u=t[y*W+c];if(mx?u>v:u<v)v=u}o[r*W+c]=v}return o};
+   const filt=(src,mx)=>{const o=new Float32Array(N),col=new Float32Array(H);
+     for(let r=0;r<H;r++){const row=src.slice(r*W,(r+1)*W);slide(row,W,rr,mx);o.set(row,r*W)}
+     for(let c=0;c<W;c++){for(let r=0;r<H;r++)col[r]=o[r*W+c];slide(col,H,rr,mx);for(let r=0;r<H;r++)o[r*W+c]=col[r]}return o};
    const op=filt(filt(dem,0),1),cl=filt(filt(dem,1),0);let blob=0;
    for(let i=0;i<N;i++){if(dem[i]-op[i]>tol2){dem[i]=op[i];blob++}else if(cl[i]-dem[i]>tol2){dem[i]=cl[i];blob++}}
    fixed+=blob;
@@ -118,9 +130,9 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   // per la falda vicina alla superficie. 0 arido = TWI sotto il 30° percentile della zona (asciutto RELATIVO: il clima non e' nei dati);
   // 1 medio = il resto; 2 umido = falda vicina (HAND < 3 m e quasi piano, o conca); 3 allagato = gia' trasformato in acqua sopra
   const twi=new Float32Array(N);for(let i=0;i<N;i++)twi[i]=Math.log(acc[i]*cm/(Math.tan(slope[i]*Math.PI/180)+0.001));
-  const ts=[];for(let i=0;i<N;i+=5)ts.push(twi[i]);ts.sort((a,b)=>a-b);
-  const pct=v=>{let lo=0,hi=ts.length;while(lo<hi){const m=(lo+hi)>>1;if(ts[m]<v)lo=m+1;else hi=m}return lo/ts.length};
-  const hum=new Uint8Array(N);for(let i=0;i<N;i++)hum[i]=!land[i]?(core[i]?3:1):wet[i]?2:pct(twi[i])<0.3?0:1;
+  const ts=new Float32Array(Math.ceil(N/5));for(let i=0,k=0;i<N;i+=5)ts[k++]=twi[i];ts.sort();
+  let m30=0;while(m30/ts.length<0.3)m30++;const dry=ts[m30-1]; // arido: meno del 30% del campione sta sotto
+  const hum=new Uint8Array(N);for(let i=0;i<N;i++)hum[i]=!land[i]?(core[i]?3:1):wet[i]?2:dry<twi[i]?1:0;
   // fertilita' per classe (ipotesi): arido 0,75, medio 1, umido 0,6 (suoli pesanti, ristagno); lisciata a scala di campo
   const HF=[0.75,1,0.6,0];let moist=new Float32Array(N);for(let i=0;i<N;i++)moist[i]=HF[hum[i]];
   moist=gauss(moist,W,H,Math.max(1,400/cm));
@@ -158,42 +170,49 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   for(const c of cand){if(towns.length>=nT)break;if(towns.every(t=>Math.hypot(t.r-c.r,t.c-c.c)>=minD)){c.town=true;towns.push(c)}}
   let Hn=0;for(let k=1;k<=towns.length;k++)Hn+=1/k;towns.forEach((t,k)=>t.pop=Pu/Hn/(k+1));
   const rur=cand.filter(c=>!c.town),rw=rur.map(c=>c.sc*(c.loci=="hamlet"?0.3:1)),rs=rw.reduce((a,b)=>a+b,0)||1;rur.forEach((c,k)=>c.pop=Pr*rw[k]/rs);
-  if(!towns.length)Object.assign(S,{noTowns:true});
-  let nodes=cand.map(c=>({x:c.c,y:c.r,r:c.r,c:c.c,cls:c.town?"town":(c.loci=="hamlet"?"hamlet":"village"),pop:c.pop,sc:c.sc,name:c.name,cs:farm[c.i]}));
-  const deserted=[]; // villaggi abbandonati della crisi: la crisi e' spenta dalla v0.19 (resta nel ramo motore-completo)
+  const nodes=cand.map(c=>({x:c.c,y:c.r,r:c.r,c:c.c,cls:c.town?"town":(c.loci=="hamlet"?"hamlet":"village"),pop:c.pop,name:c.name}));
   // ===== 3-4. APERTURA (a fatica) e STRADE, in ciclo: apri, traccia le strade, riapri con le strade
   const baseCost=new Float32Array(N);for(let i=0;i<N;i++)baseCost[i]=1+((Math.tan(slope[i]*Math.PI/180)*100/8)**2)*0.5+(wet[i]?2:0)+(acc[i]*ckm>=130?6:0)+(land[i]?0:80);
   const popr=new Float32Array(N);for(const n of nodes)popr[n.r*W+n.c]+=n.pop;
   const g1=gauss(popr,W,H,1500/cm),g2=gauss(popr,W,H,6000/cm);
-  const dij=(cf)=>{const d=new Float64Array(N).fill(Infinity),hq=new Heap();for(const n of nodes){const i=n.r*W+n.c;d[i]=0;hq.push(0,i)}
-    let np=0;while(hq.size){if((++np&2047)==0&&due())frame("reach",i=>d[i]<Infinity&&land[i]?1:0);const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*cf(i,j);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
-  const de=dij(()=>1);let nland=0;for(let i=0;i<N;i++)nland+=land[i];const qa=quota(T.d),nopen=Math.floor(qa*nland);
-  const openPass=(cost)=>{const dc=dij((i,j)=>(cost[i]+cost[j])/2),pot=new Float32Array(N);
+  // distanza dal centro abitato piu' vicino: in linea d'aria (senza costo) o a fatica (costo medio tra le due celle, per la distanza)
+  const dij=cost=>{const d=new Float64Array(N).fill(Infinity),hq=new Heap(4096);for(const n of nodes){const i=n.r*W+n.c;d[i]=0;hq.push(0,i)}
+    let np=0;while(hq.size){if((++np&2047)==0&&due())frame("reach",i=>d[i]<Infinity&&land[i]?1:0);const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W,ci=cost?cost[i]:0;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*(cost?(ci+cost[j])/2:1);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
+  const de=dij(null);let nland=0;for(let i=0;i<N;i++)nland+=land[i];const qa=quota(T.d),nopen=Math.floor(qa*nland);
+  const openPass=(cost)=>{const dc=dij(cost),pot=new Float32Array(N);
     for(let i=0;i<N;i++)pot[i]=(g1[i]+0.15*g2[i])*Math.exp(-Math.max(0,dc[i]-de[i])*cm/(K.fatica*1000));
-    const lv=[];for(let i=0;i<N;i+=7)if(land[i])lv.push(pot[i]);lv.sort((a,b)=>a-b);const p99=lv[Math.floor(lv.length*0.99)]||1;
+    const lv=Float32Array.from(pot.filter((_,i)=>i%7==0&&land[i])).sort();const p99=lv[Math.floor(lv.length*0.99)]||1;
     const score=new Float32Array(N);for(let i=0;i<N;i++)score[i]=Math.exp(-((slope[i]/8)**2))*Math.sqrt(Math.max(0,pot[i]/p99))*land[i]*(core[i]?0:(wet[i]?0.9:moist[i]));
-    const ord=new Uint32Array(N);for(let i=0;i<N;i++)ord[i]=i;ord.sort((a,b)=>score[b]-score[a]||a-b);const rank=new Uint32Array(N);for(let k=0;k<N;k++)rank[ord[k]]=k;
+    const ord=sortIdx(score,false),rank=new Uint32Array(N);for(let k=0;k<N;k++)rank[ord[k]]=k;
     const op=new Uint8Array(N);for(let i=0;i<N;i++)op[i]=(rank[i]<nopen&&land[i]&&!core[i])?1:0;return{op,rank,score}};
-  snap(2,{site,land,nodes,deserted});
+  snap(2,{site,land,nodes});
   log("Apertura 1");let O=openPass(baseCost);
   log("Strade");
   const RN=nodes.filter(n=>n.cls!="hamlet");
-  const buildRoads=(O)=>{const road=new Uint8Array(N),bridge=new Uint8Array(N),roadStats={edges:0,roads:0};let paths=[];
+  // i collegamenti (grafo di Gabriel sulla triangolazione di Delaunay) dipendono solo dai centri: si calcolano una volta
+  const edges=[];
   if(RN.length>2&&typeof d3!="undefined"){
-    const cost2=new Float32Array(N);for(let i=0;i<N;i++)cost2[i]=baseCost[i]*(O.op[i]?0.7:1.3);   // si passa meglio nell'aperto
-    const del=d3.Delaunay.from(RN,n=>n.x,n=>n.y),{triangles:t,halfedges:he}=del,edges=[];
+    const del=d3.Delaunay.from(RN,n=>n.x,n=>n.y),{triangles:t,halfedges:he}=del;
     const inC=(a,b,p)=>{const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,rr=((a.x-b.x)**2+(a.y-b.y)**2)/4;return (p.x-mx)**2+(p.y-my)**2<rr*0.998};
     for(let e=0;e<t.length;e++){if(he[e]>=0&&he[e]<e)continue;const a=t[e],b=t[e%3==2?e-2:e+1],o1=t[e%3==0?e+2:e-1];let ok=!inC(RN[a],RN[b],RN[o1]);
-      if(ok&&he[e]>=0){const e2=he[e],o2=t[e2%3==0?e2+2:e2-1];ok=!inC(RN[a],RN[b],RN[o2])}if(ok)edges.push([a,b])}
+      if(ok&&he[e]>=0){const e2=he[e],o2=t[e2%3==0?e2+2:e2-1];ok=!inC(RN[a],RN[b],RN[o2])}if(ok)edges.push([a,b])}}
+  // un percorso si ricalcola solo se nel suo riquadro e' cambiato almeno un costo dal giro prima (somme cumulate delle celle cambiate): negli ultimi giri quasi nessuno
+  let cost0=null,paths0=null;const h2=new Heap(4096);let dist=new Float64Array(0),prev=new Int32Array(0);
+  const buildRoads=(O)=>{const road=new Uint8Array(N),bridge=new Uint8Array(N),roadStats={edges:0,roads:0};let paths=[];
+  if(edges.length){
+    const cost2=new Float32Array(N);for(let i=0;i<N;i++)cost2[i]=baseCost[i]*(O.op[i]?0.7:1.3);   // si passa meglio nell'aperto
+    let sum=null;const W1=W+1;if(cost0){sum=new Uint32Array(W1*(H+1));for(let r=0;r<H;r++){let s=0;for(let c=0;c<W;c++){const i=r*W+c;if(cost2[i]!=cost0[i])s++;sum[(r+1)*W1+c+1]=sum[r*W1+c+1]+s}}}
     let fresh=[],first=true;const flush=()=>{live("roads",{first,lines:fresh});fresh=[];first=false};
-    for(const[a,b]of edges){if(due())flush();const A_=RN[a],B_=RN[b],m=15,r0=Math.max(0,Math.min(A_.r,B_.r)-m),r1=Math.min(H-1,Math.max(A_.r,B_.r)+m),c0=Math.max(0,Math.min(A_.c,B_.c)-m),c1=Math.min(W-1,Math.max(A_.c,B_.c)+m);
-      const ww=c1-c0+1,hh=r1-r0+1,dist=new Float64Array(ww*hh).fill(Infinity),prev=new Int32Array(ww*hh).fill(-1),h2=new Heap();
+    for(let ei=0;ei<edges.length;ei++){const[a,b]=edges[ei];if(due())flush();const A_=RN[a],B_=RN[b],m=15,r0=Math.max(0,Math.min(A_.r,B_.r)-m),r1=Math.min(H-1,Math.max(A_.r,B_.r)+m),c0=Math.max(0,Math.min(A_.c,B_.c)-m),c1=Math.min(W-1,Math.max(A_.c,B_.c)+m);
+      const L=Math.hypot(A_.x-B_.x,A_.y-B_.y)*cm/1000,w=A_.pop*B_.pop/(1+L)**2;
+      if(sum&&sum[(r1+1)*W1+c1+1]-sum[r0*W1+c1+1]-sum[(r1+1)*W1+c0]+sum[r0*W1+c0]==0){const o=paths0[ei];paths.push({w,p:o.p,L,c:o.c,a,b});fresh.push(Int32Array.from(o.p));continue}
+      const ww=c1-c0+1,hh=r1-r0+1,sz=ww*hh;if(dist.length<sz){dist=new Float64Array(2*sz);prev=new Int32Array(2*sz)}dist.fill(Infinity,0,sz);prev.fill(-1,0,sz);h2.clear();
       const s0=(A_.r-r0)*ww+(A_.c-c0),tg=(B_.r-r0)*ww+(B_.c-c0);dist[s0]=0;h2.push(0,s0);
       while(h2.size){const i=h2.pop(),dk=h2.lastKey;if(dk>dist[i])continue;if(i==tg)break;const r=(i/ww)|0,c=i%ww,ci=cost2[(r+r0)*W+c+c0];
         for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=hh||cc>=ww)continue;const j=rr*ww+cc,nd_=dk+DD[k]*(ci+cost2[(rr+r0)*W+cc+c0])/2;if(nd_<dist[j]){dist[j]=nd_;prev[j]=i;h2.push(nd_,j)}}}
       const p=[];let i=tg;while(i>=0){p.push(((i/ww)|0)+r0,(i%ww)+c0);if(i==s0)break;i=prev[i]}
-      const L=Math.hypot(A_.x-B_.x,A_.y-B_.y)*cm/1000;paths.push({w:A_.pop*B_.pop/(1+L)**2,p,L,c:dist[tg],a,b});fresh.push(Int32Array.from(p))}
-    flush();
+      paths.push({w,p,L,c:dist[tg],a,b});fresh.push(Int32Array.from(p))}
+    flush();cost0=cost2;paths0=paths;
     // investimento: si costruisce una strada solo dove il traffico la ripaga. Quota di collegamenti che diventano strade
     // cresce con densita' e citta' (ipotesi); il resto sono sentieri
     const share=Math.min(0.9,Math.max(0.05,K.roads*Math.min(0.6,Math.max(0.12,0.08+T.d/150+T.u/80))));
@@ -233,19 +252,16 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   // (la soglia di copertura vegetale scende nei versanti piu' secchi). L'umido non aperto resta bosco (bosco umido): niente piu' palude
   // LIMITE DEL BOSCO (v0.19, approssimazione di un fatto misurato: Koerner e Paulsen 2004, isoterma ~6,4 °C della stagione vegetativa):
   // ~2.100 m nelle Alpi a 46°N, ~90 m in meno per grado di latitudine. Sopra, il bosco lascia il posto al prato alpino
-  const tree=Math.max(0,2100-90*(Math.abs(T.lat||46)-46));S.treeline=tree;
+  const tree=Math.max(0,2100-90*(Math.abs(T.lat||46)-46));
   for(let i=0;i<N;i++){if(cls[i]==5&&dem[i]>tree)cls[i]=3;if(land[i]&&!op[i]&&(slope[i]>40||(hum[i]==0&&slope[i]>30)))cls[i]=8;if(!land[i])cls[i]=7}
   cover();
   // superficie costruita dei centri (v0.20): non e' piu' una copertura (la copertura resta quella sotto), serve al dettaglio fine e alle statistiche
   const built=new Uint8Array(N);
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)built[y*W+x]=1}}
-  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,deserted,hum,built,rank,nland,qa,cls,road,bridge,site,roadStats,paths,moist,sea});
-  const[r0,r1,c0,c1]=A.crop,cnt=new Array(11).fill(0);let tot=0;
-  for(let r=Math.max(0,r0);r<Math.min(H,r1);r++)for(let c=Math.max(0,c0);c<Math.min(W,c1);c++){cnt[cls[r*W+c]]++;tot++}
-  S.frac=cnt.map(x=>x/tot*100);S.km2=tot*ckm;return S;
+  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,hum,built,rank,nland,qa,cls,road,bridge,site,roadStats,paths,sea});
+  return S;
 }
-if(typeof module!="undefined")module.exports={generate,hydroCore,archRow,ARCH,Heap};
-return {OPEN_CURVE,REGIME,PAL,NAMES,T5,PAL5,N5,ARCH,interp,archRow,quota,Heap,KNOBS,generate,hydroCore};
+return {ARCH,archRow,Heap,KNOBS,generate,hydroCore};
 }
 if(typeof window!=="undefined")Object.assign(window,HM_ENGINE());

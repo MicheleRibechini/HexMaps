@@ -1,0 +1,114 @@
+"""Prove automatiche: `py tests/prove.py`. Griglia, motore, uso da PC, telefono, apertura da file. Circa due minuti.
+
+Ogni riga e' OK o NO; se c'e' un NO o un errore della pagina, esce con errore. Le immagini vanno in una cartella temporanea (la stampa alla fine).
+"""
+import json, sys
+
+from comune import OUT, ROOT, SIENA, browser, finish
+
+bad = []
+
+
+def ok(name, v, note=""):
+    print("OK " if v else "NO ", name, note, flush=True)
+    if not v:
+        bad.append(name)
+
+
+def page(ctx, url, wait=1500):
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: ok("errore della pagina: " + e.stack[:300], False)); pg.goto(url); pg.wait_for_timeout(wait)
+    return pg
+
+
+GRID = """()=>{const H=HexGrid,out={};H.setOrigin(43.3188,11.3308);
+  out['25 figli, tutti con il padre giusto']=[[0,0],[7,-3],[-12,5]].every(([q,r])=>{const c=H.children(q,r);return c.length==25&&c.every(([a,b])=>{const p=H.parent(a,b);return p[0]==q&&p[1]==r})});
+  let n=0;const seen=new Set();for(const [q,r] of H.descendants(7,0,0,4)){n++;seen.add(H.key(q,r))}out['15.625 discendenti, nessuno doppio']=n==15625&&seen.size==15625;
+  out['antenato di ogni discendente']=H.descendants(6,2,-1,4).every(([q,r])=>{const a=H.ancestor(4,q,r,6);return a[0]==2&&a[1]==-1});
+  out['centro e ritorno, tutti i livelli']=H.LEVELS.every(({L})=>[[0,0],[1,2],[-3,1]].every(([q,r])=>{if(L==10&&(q||r))return true;const c=H.center(L,q,r),b=H.fromLatLng(L,c[0],c[1]);return b[0]==q&&b[1]==r}));
+  out['ogni livello 25 volte il precedente']=H.LEVELS.every((l,i,a)=>!i||Math.abs(l.areaM2/a[i-1].areaM2-25)<1e-9);return out}"""
+ENGINE = """()=>{const E=HM_ENGINE(),out={},h=new E.Heap(4),v=[];let s=7;for(let i=0;i<3000;i++){s=(s*16807)%2147483647;h.push(s%500,i)}let last=-1,good=true;while(h.size){const i=h.pop();if(h.lastKey<last)good=false;last=h.lastKey;v.push(i)}
+  out['coda di priorità in ordine, niente perso']=good&&new Set(v).size==3000;return out}"""
+
+
+def desktop(b, url):
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}, accept_downloads=True); pg = page(ctx, url); J = pg.evaluate
+    st = lambda k: J("__hexmaps.st." + k); mode = lambda: st("mode"); popup = lambda: J("document.querySelector('.leaflet-popup')?.innerText||''")
+    key = pg.keyboard.press; shot = lambda n: pg.screenshot(path=OUT / f"{n}.png")
+    for r in (J(GRID), J(ENGINE)):
+        for k, v in r.items(): ok(k, v)
+    J("location.reload()"); pg.wait_for_timeout(1500)
+    # modalita'
+    ok("parte in Esplora", mode() == "explore"); pg.mouse.move(800, 500); pg.wait_for_timeout(150); ok("Esplora: niente sagoma", not st("tpl"))
+    pg.mouse.click(800, 500); pg.wait_for_timeout(200); ok("Esplora: clic niente", not popup())
+    pg.mouse.dblclick(800, 500); pg.wait_for_timeout(300); ok("Esplora: doppio clic niente", not J("!!__hexmaps.st.gen"))
+    key("3"); ok("Ispeziona senza mappa rifiutata", mode() == "explore" and not J("document.getElementById('modehint').hidden"))
+    pg.click("#paneltab"); pg.wait_for_timeout(500); pg.click("#go"); ok("Ricostruisci senza zona apre Cartografo", mode() == "carto")
+    J("__hexmaps.map.setView([43.32,11.33],12,{animate:false});__hexmaps.setL(5)"); pg.mouse.move(900, 500); pg.wait_for_timeout(200); ok("Cartografo: sagoma", J("!!__hexmaps.st.tpl"))
+    pg.keyboard.down("Space"); pg.wait_for_timeout(100); ok("barra spaziatrice: mano", J("document.body.classList.contains('m-explore')&&!__hexmaps.st.tpl")); c0 = J("__hexmaps.map.getCenter().lat")
+    pg.mouse.down(); pg.mouse.move(900, 600, steps=5); pg.mouse.up(); pg.keyboard.up("Space"); pg.wait_for_timeout(300)
+    ok("trascinata, poi torna Cartografo", J("__hexmaps.map.getCenter().lat") != c0 and J("document.body.classList.contains('m-carto')"))
+    pg.mouse.click(900, 500); pg.wait_for_timeout(400); ok("Cartografo: scheda con Ricostruisci", "Ricostruisci (L5" in popup())
+    key("Escape"); pg.wait_for_timeout(300); ok("Esc toglie la sagoma", mode() == "carto" and not J("!!__hexmaps.st.pin")); key("Escape"); ok("Esc di nuovo: Esplora", mode() == "explore")
+    # calcolo e ispezione
+    key("2"); pg.wait_for_timeout(300); pg.mouse.dblclick(900, 500); pg.wait_for_timeout(300); ok("doppio clic calcola", J("!!__hexmaps.st.gen")); finish(pg)
+    ok("a fine calcolo Ispeziona, zona L5", mode() == "inspect" and st("sel.L") == 5)
+    pg.mouse.move(850, 520); pg.wait_for_timeout(300); ok("casella sotto il mouse", J("!!(__hexmaps.st.hover&&__hexmaps.st.hover.text)"), J("__hexmaps.st.hover&&__hexmaps.st.hover.text") or ""); shot("ispeziona")
+    pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("Ispeziona: scheda della casella", "Copertura" in popup() and "Ricostruisci" not in popup())
+    key("Escape"); key("2"); J("__hexmaps.setL(7)"); key("3"); v = J("({...__hexmaps.st.L})"); ok("livello della zona e della vista separati", v["zone"] == 7 and v["view"] != 7)
+    key("2"); pg.wait_for_timeout(200); pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("avviso: scarta la mappa attuale", "scarta la mappa attuale" in popup()); key("Escape"); key("3")
+    # trascinare = mano, in ogni modalita'
+    for m in ("2", "3"):
+        key(m); pg.mouse.move(900, 500); pg.wait_for_timeout(150); c0 = J("__hexmaps.map.getCenter().lng"); pg.mouse.down(); pg.mouse.move(800, 520, steps=6); pg.wait_for_timeout(60); hand = J("document.body.classList.contains('m-explore')&&!__hexmaps.st.tpl&&!__hexmaps.st.hover")
+        pg.mouse.up(); pg.wait_for_timeout(250); ok(f"modalità {m}: trascinare è la mano, senza schede", hand and c0 != J("__hexmaps.map.getCenter().lng") and not popup())
+    # zoom senza spegnere la mappa
+    J("""()=>{const m=__hexmaps.map,c=document.querySelector('.hexcanvas');window.__f=[];const tick=()=>{__f.push([getComputedStyle(c).display,m._animatingZoom?1:0]);window.__r=requestAnimationFrame(tick)};tick()}""")
+    for _ in range(3): pg.mouse.wheel(0, -240); pg.wait_for_timeout(120)
+    pg.wait_for_timeout(900); f = J("(cancelAnimationFrame(__r),__f)"); ok("mappa accesa durante lo zoom", any(x[1] for x in f) and all(x[0] != "none" for x in f))
+    # livelli, colori, Debug, legenda, guida
+    ms = J("""()=>{const o=[];for(let L=1;L<=10;L++){__hexmaps.setL(L);HM.fitCell(Math.min(10,L+2),43.32,11.33,false);const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}"""); ok("ridisegno sotto 150 ms a ogni livello", max(ms) < 150, str(ms))
+    for p in ("attuale", "classica", "seppia", "mono"):
+        J("p=>{const s=document.getElementById('pal');s.value=p;s.dispatchEvent(new Event('change'));__hexmaps.setL(6);HM.fitCell(7,43.32,11.33,false)}", p); pg.wait_for_timeout(500); shot("colori-" + p)
+    ok("niente curve di livello", J("!document.querySelector('[data-k=contour]')&&!document.getElementById('dbgshade')"))
+    leg = [];
+    for c in ("cov", "slope", "pace", "elev"):
+        J("c=>document.querySelector(`[data-c=${c}]`).click()", c); pg.wait_for_timeout(100); leg.append(J("document.getElementById('legend').innerText")); shot("vista-" + c)
+    ok("la legenda segue il colore", len(set(leg)) == 4)
+    pg.click("#dbgbtn"); pg.wait_for_timeout(300); a = J("document.getElementById('dbgcmp').textContent"); pg.click("#dbgsrc [data-v=rilievo]"); pg.wait_for_timeout(300); c = J("document.getElementById('dbgcmp').textContent"); pg.click("#dbgsrc [data-v=figli]"); pg.wait_for_timeout(300)
+    ok("Debug: livelli dai figli o dal rilievo", a != c and J("document.getElementById('dbgcmp').textContent") == a); shot("debug"); pg.click("#dbgclose")
+    J("document.getElementById('how').click()"); pg.wait_for_timeout(600); ok("la guida si carica", J("document.querySelectorAll('#howto h2').length") > 3); shot("guida"); J("document.getElementById('howclose').click()")
+    for i in range(8): J("i=>__hexmaps.setStep(i)", i)
+    ok("gli otto passi si aprono", st("step") == 7)
+    # viaggio
+    J("()=>{const s=__hexmaps.st,h=s.res.lv[3].hexes.filter(h=>h.pace!='ostacolo');__hexmaps.setL(3);s.trip.pts=[h[0],h[h.length-1]].map(h=>({ll:__hexmaps.H.center(3,h.q,h.r),name:'x'}));__hexmaps.trip()}"); pg.wait_for_timeout(200)
+    ok("percorso sulle caselle", J("__hexmaps.st.route.legs[0].kind") == "storica" and J("__hexmaps.st.route.legs[0].hours") > 0, J("document.getElementById('routeinfo').innerText").replace("\n", " ")[:90]); shot("viaggio"); J("document.getElementById('tclose').click()")
+    # esportazioni
+    for i, end in (("exsvg", b"</svg>"), ("expng", b"\x82"), ("export", b"}")):
+        with pg.expect_download(timeout=20000) as d: pg.click("#" + i)
+        f = OUT / d.value.suggested_filename; d.value.save_as(f); ok("scarica " + f.name, f.read_bytes().rstrip().endswith(end))
+    # cambio di modalita' e annullamento durante il calcolo
+    J("__hexmaps.rebuild(43.32,11.33,5)"); pg.wait_for_timeout(500); key("1"); finish(pg); ok("scelta durante il calcolo rispettata", mode() == "explore")
+    J("__hexmaps.rebuild(43.32,11.33,8)"); pg.wait_for_timeout(1500); pg.click("#go"); pg.wait_for_timeout(500); ok("Annulla ferma il calcolo", not J("!!__hexmaps.st.gen"))
+    # ricerca (risposta finta: i nomi vengono da fuori e non devono diventare codice)
+    pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps([{"lat": "43.3", "lon": "11.3", "name": "<img src=x onerror=window.__xss=1>", "display_name": "Prova, <b>Siena</b>, Italia", "boundingbox": ["43.2", "43.4", "11.2", "11.4"]}])))
+    pg.fill("#search", "prova"); pg.wait_for_timeout(900); ok("ricerca: un risultato, testo e non codice", J("document.querySelectorAll('#results .sr').length==1&&!document.querySelector('#results img,#results b')"))
+    pg.click("#results .sr"); pg.wait_for_timeout(700); ok("il luogo scelto apre la sua scheda", "<img" in popup() and not J("window.__xss")); ctx.close()
+
+
+def phone(b, url, p):
+    d = dict(p.devices["Pixel 7"]); d.pop("default_browser_type", None); ctx = b.new_context(**d); la, lo = SIENA; f = lambda a, c: {"lat": la + a, "lon": lo + c}
+    ways = [("landuse", "forest", [f(-.0008, -.001), f(-.0008, 0), f(.0008, 0), f(.0008, -.001), f(-.0008, -.001)]), ("natural", "water", [f(0, .0002), f(0, .0008), f(.0006, .0008), f(.0006, .0002), f(0, .0002)]), ("highway", "track", [f(-.001, -.001), f(.001, .001)])]
+    body = json.dumps({"elements": [{"type": "way", "id": i, "tags": {k: v}, "geometry": g} for i, (k, v, g) in enumerate(ways)]})
+    ctx.route("**/api/interpreter**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=body))
+    pg = page(ctx, url, 2000); J = pg.evaluate; J("__hexmaps.map.setView([43.3188,11.3308],13,{animate:false})"); pg.tap("#modes [data-m=carto]"); pg.wait_for_timeout(400); ok("telefono: Cartografo con sagoma", J("!!__hexmaps.st.tpl"))
+    J("__hexmaps.setL(5)"); pg.touchscreen.tap(200, 500); pg.wait_for_timeout(600); ok("telefono: tocco apre la scheda", "Ricostruisci" in J("document.querySelector('.leaflet-popup')?.innerText||''")); pg.screenshot(path=OUT / "telefono-scheda.png")
+    J("__hexmaps.rebuild(43.3188,11.3308,5)"); finish(pg); pg.screenshot(path=OUT / "telefono.png")
+    cov = J("()=>{const d=Object.values(__hexmaps.st.res.detail||{})[0];return d?[...new Set(d.lv[1].hexes.map(h=>h.cov))]:[]}"); ok("dettaglio L1 da OpenStreetMap: bosco e acqua (forme finte)", len(cov) > 2, str(cov))
+    J("()=>{__hexmaps.map.closePopup();__hexmaps.setL(1);HM.fitCell(3,43.3188,11.3308,false)}"); pg.wait_for_timeout(800); pg.screenshot(path=OUT / "telefono-L1.png"); ctx.close()
+
+
+if __name__ == "__main__":
+    with browser() as (b, url, p):
+        desktop(b, url); phone(b, url, p)
+        ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, (ROOT / "index.html").as_uri()); J = pg.evaluate; J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg); ok("aperta da file, senza server", J("!!__hexmaps.st.res"))
+        J("document.getElementById('how').click()"); pg.wait_for_timeout(500); ok("guida da file", J("document.querySelectorAll('#howto h2').length") > 3)
+    print("immagini in", OUT); print("TUTTO OK" if not bad else f"{len(bad)} NO: " + "; ".join(bad)); sys.exit(1 if bad else 0)

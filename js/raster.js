@@ -2,14 +2,14 @@
 // Non sono la mappa a esagoni (quella e' in draw.js): qui si costruiscono immagini dai dati del motore (S), e il calcolo dal vivo (liveLayer).
 (function () {
   "use strict";
-  const HM = window.HM, { H, D, st, map, COV, NC, covOf } = HM;
+  const HM = window.HM, { st, map, COV, NC, covOf } = HM;
   // ---------------------------------------------------------------- passaggi (immagini sul posto)
   const STEPS = [
     ["1 Partenza", "Rilievo di oggi e, se attive, località OSM (punti neri)."],
-    ["2 Acque", "Fiumi solo dall'altimetria. Blu scuro navigabile, verde acqua umido, verde scuro palude."],
+    ["2 Acque", "Fiumi solo dall'altimetria. Blu scuro navigabile, verde acqua umido, verde scuro allagato (diventa acqua)."],
     ["3 Insediamenti", "Punteggio di sito (chiaro = migliore). Città in rosso, villaggi in bruno."],
     ["4 Dove si apre", "Ordine in cui si apre la terra: giallo per primo, viola resta bosco."],
-    ["5 Copertura", "Campi, colture, prati, landa, bosco, palude."],
+    ["5 Copertura", "Campi, frutteti, prati, landa, bosco, roccia, acqua."],
     ["6 Strade", "Strade tra città, strade e ponti (rosso). Sulla mappa finale diventano tutte «strada»."],
     ["7 Mappa", "La mappa storica disegnata come una carta."],
     ["8 Esagoni", "La mappa storica a esagoni. Clic su una casella per i dettagli."]];
@@ -61,8 +61,7 @@
       Dt[o] = col[0]; Dt[o + 1] = col[1]; Dt[o + 2] = col[2]; Dt[o + 3] = !pix || pix[i] >= 0 ? 255 : 70; }
     const t = document.createElement("canvas"); t.width = W; t.height = Hh; t.getContext("2d").putImageData(im, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, W * sc, Hh * sc);
     if (step == 0) { x.fillStyle = "#000"; for (const p of S.A.places || []) { x.beginPath(); x.arc(p.x * sc, p.y * sc, (p.cls == "city" ? 4 : p.cls == "town" ? 3 : p.cls == "village" ? 1.8 : 1) * sc / 1.5 + 0.5, 0, 7); x.fill(); } }
-    if (step == 2) { for (const n of S.nodes) { x.beginPath(); x.arc((n.x + .5) * sc, (n.y + .5) * sc, Math.max(1.2, Math.sqrt(n.pop) / 9) * sc / 1.5, 0, 7); x.fillStyle = n.cls == "town" ? "rgba(190,30,30,.9)" : "rgba(122,46,46,.65)"; x.fill(); }
-      x.strokeStyle = "#000"; x.lineWidth = 1.2; for (const n of S.deserted) { const px = (n.x + .5) * sc, py = (n.y + .5) * sc; x.beginPath(); x.moveTo(px - 3, py - 3); x.lineTo(px + 3, py + 3); x.moveTo(px + 3, py - 3); x.lineTo(px - 3, py + 3); x.stroke(); } }
+    if (step == 2) for (const n of S.nodes) { x.beginPath(); x.arc((n.x + .5) * sc, (n.y + .5) * sc, Math.max(1.2, Math.sqrt(n.pop) / 9) * sc / 1.5, 0, 7); x.fillStyle = n.cls == "town" ? "rgba(190,30,30,.9)" : "rgba(122,46,46,.65)"; x.fill(); }
     if (step == 1 || step == 5) arrows(S, x, sc);
     return cv;
   }
@@ -120,5 +119,5 @@
       x.lineWidth = 3 * k; x.strokeStyle = "rgba(255,255,255,.85)"; x.strokeText(n.name, a, py); x.fillStyle = "#222"; x.fillText(n.name, a, py); }
     return cv.toDataURL("image/png");
   }
-  Object.assign(HM, { STEPS, liveLayer, shade, rasterStep, rasterOf, mapRender, MPAL, hx });
+  Object.assign(HM, { STEPS, liveLayer, rasterStep, rasterOf, mapRender, MPAL });
 })();

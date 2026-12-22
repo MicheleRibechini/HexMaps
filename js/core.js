@@ -7,9 +7,10 @@
   const st = {
     mode: "explore", // modalita' del cursore (v0.24): explore (mano), carto (penna), inspect (lente)
     L: { zone: 0, view: 0 }, // due livelli scelti, uno per mestiere: taglia della zona (Cartografo) e livello delle caselle (Ispeziona). 0 = «A», segue lo zoom
-    src: "figli", shade: true, fit: 0.22, // prove del pannello Debug: da dove vengono i livelli alti, quota in grigi, raggio dei simboli
-    yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7, style: "B",
-    view: "cov", show: { rivers: true, roads: true, paths: true, towns: true, slope: true, contour: true, hedges: false }, color: "elev", pal: "mono", sepia: false, route: null, trip: { pts: [] }, opacity: 1,
+    src: "figli", fit: 0.22, // pannello Debug: da dove vengono i livelli alti, raggio dei simboli
+    yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7,
+    color: "elev", // cosa dice il colore delle caselle: elev (quota), cov (copertura), slope (pendenza media), pace (marcia)
+    show: { rivers: true, roads: true, paths: true, towns: true, slope: true, hedges: false }, pal: "mono", sepia: false, route: null, trip: { pts: [] }, opacity: 1,
     live: null, overlay: null // il calcolo dal vivo (generazione) e il passo mostrato (interfaccia)
   };
   const log = t => { const el = $("log"); el.textContent += t + "\n"; el.scrollTop = 1e9; const s_ = document.getElementById("status"); if (s_) s_.textContent = t.trim(); };
@@ -88,8 +89,6 @@
       x.moveTo(a[0] - OX, a[1] - OY); x.lineTo(a[0] + dx - OX, a[1] + dy - OY); x.moveTo(b[0] - OX, b[1] - OY); x.lineTo(b[0] - dx - OX, b[1] - dy - OY); } }
   function halfHex(x, g) { proj(g); if (g.bad) return; const v = g.vs ? g.pv : g.p6, n = v.length, h = n / 2; x.moveTo(v[0][0] - OX, v[0][1] - OY); for (let k = 1; k <= h; k++) x.lineTo(v[k % n][0] - OX, v[k % n][1] - OY); }
   function regionMask(g) { if (g.rm === undefined) { const pa = H.parent(g.q, g.r); g.rm = 0; for (let k = 0; k < 6; k++) { const [dq, dr] = H.EDGE_NB[k], pb = H.parent(g.q + dq, g.r + dr); if (pb[0] != pa[0] || pb[1] != pa[1]) g.rm |= 1 << k; } } return g.rm; }
-  // contorno dell'esagono in pixel dello schermo, per ritagliare le righe dei campi; null per le caselle agli antipodi
-  function hexPts(g) { proj(g); if (g.bad) return null; return g.pv.map(p => [p[0] - OX, p[1] - OY]); }
   const frameOff = () => [OX, OY];
   // sistema di riferimento di una casella sullo schermo: centro, vettore verso est lungo 1 casella, vettore verso nord lungo 1 casella.
   // Simboli e tratteggi si disegnano qui dentro: seguono la casella anche dove la proiezione la ingrandisce o la gira (lontano dal centro)
@@ -119,7 +118,13 @@
   const SETTLE_D = 150;
   function settle(h, L) { if (h.town) return 2; if (h.pop && h.pop / (H.lv(L).areaM2 / 1e6) >= SETTLE_D) return 1; if (h.cnt && h.n && h.cnt[0] >= 0.4 * h.n) return 1; return 0; }
 
-  window.HM = { H, D, $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, viewLevel, lvKey,
-    geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, hexPts, basis, viewPad, cellBounds,
-    COV, USE, NC, covOf, TER, terOf, ROADN, PACE, isWater, settle, SETTLE_D };
+  // quota di una casella: sotto il rilievo (L1-L2) e' quella della casella piu' fine del motore che la contiene
+  function elevOf(L, h) { const R = st.res; if (h.elev !== undefined) return h.elev; const [q, r] = H.ancestor(L, h.q, h.r, R.Lmin), i = R.lv[R.Lmin].idx.get(H.key(q, r)); return h.elev = i === undefined ? null : R.lv[R.Lmin].hexes[i].elev; }
+  // coordinate scritte a mano («43,32 11,33»), e il nome di un punto che non ne ha
+  function parseCoord(t) { const m = String(t).trim().match(/^(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)$/); if (!m) return null; const a = +m[1].replace(",", "."), b = +m[2].replace(",", "."); return Math.abs(a) <= 85 && Math.abs(b) <= 180 ? [a, b] : null; }
+  const ptName = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+  window.HM = { H, D, $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, lvKey,
+    geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, viewPad, cellBounds,
+    COV, USE, NC, covOf, TER, terOf, ROADN, PACE, isWater, settle, elevOf, parseCoord, ptName };
 })();
