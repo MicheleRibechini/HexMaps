@@ -7,16 +7,16 @@ from comune import ROOT, browser, finish
 from fotografia import HEX, REF, fp
 
 MUTANTI = [
-    ("engine.js", "river:4.3", "river:4.6", "soglia dei fiumi"),
-    ("engine.js", "Math.min(1.6,Math.cbrt(flow[i]))", "1", "umido che segue il clima"),
+    ("engine.js", "river: 4.3", "river: 4.6", "soglia dei fiumi"),
+    ("engine-land.js", "Math.min(1.6, Math.cbrt(flow[i]))", "1", "umido che segue il clima"),
     ("climate.js", "lapse: 5.5", "lapse: 6.5", "temperatura con la quota"),
-    ("engine.js", "O.op[i]?0.7:1.3", "O.op[i]?0.72:1.3", "costo delle strade", "brest L8", (48.39, -4.49, 8)),
-    ("engine.js", "(cost?(ci+cost[j])/2:1)", "(cost?cost[j]:1)", "fatica tra due celle"),
-    ("engine.js", "sum[(r1+1)*W1+c1+1]-sum[r0*W1+c1+1]-sum[(r1+1)*W1+c0]+sum[r0*W1+c0]==0", "true", "percorsi riusati anche se il costo è cambiato"),
-    ("engine.js", "!(z>0&&sea>=18)", "true", "isolotti nella pulizia del rilievo", "brest L8", (48.39, -4.49, 8)),
+    ("engine-people.js", "op[i] ? 0.7 : 1.3", "op[i] ? 0.72 : 1.3", "costo delle strade", "brest L8", (48.39, -4.49, 8)),
+    ("engine-people.js", "(cost ? (ci + cost[j]) / 2 : 1)", "(cost ? cost[j] : 1)", "fatica tra due celle"),
+    ("engine-people.js", "changed(box) == 0", "true", "percorsi riusati anche se il costo è cambiato"),
+    ("engine-land.js", "!(z > 0 && sea >= 18)", "true", "isolotti nella pulizia del rilievo", "brest L8", (48.39, -4.49, 8)),
     ("grid.js", "oq < bk[1]", "oq > bk[1]", "spareggio tra padri"),
-    ("data.js", "cm, 300, 5000)", "cm, 3000, 5000)", "fiumi in entrata", "brest L8", (48.39, -4.49, 8)),
-    ("generate.js", ">= 6) Lmin--", ">= 60) Lmin--", "livello più fine"),
+    ("area.js", "A.cm, 300, 5000)", "A.cm, 3000, 5000)", "fiumi in entrata", "brest L8", (48.39, -4.49, 8)),
+    ("levels.js", ">= 6) Lmin--", ">= 60) Lmin--", "livello più fine"),
     ("detail.js", "w[a] += (1 - tx) * (1 - ty)", "w[a] += 0", "bordi morbidi delle caselle L1"),
 ]
 

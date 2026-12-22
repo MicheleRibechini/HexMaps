@@ -55,11 +55,11 @@ version = re.search(r'const VERSION = "([\d.]+)"', JS["app.js"])[1]
 ok("versione uguale ovunque", [v for v in set(re.findall(r"\?v=([\d.]+)", PAGE)) if v != version] + ([] if f"**v{version}**" in read("README.md") else ["manca nel README"]))
 ok("guida rigenerata", [] if build.guide() == read("js/guide.js") else ["lancia tools/build.py"])
 ok("link dei documenti", [f"{d}: {u}" for d in ("README.md", "COME-FUNZIONA.md") for u in re.findall(r"\]\((?!https?:|#)([^)]+)\)", read(d)) if not (ROOT / u).exists()])
-ok("file del README esistenti e completi", [f for f in re.findall(r"^\| `((?:js|css)/[\w.]+)`", read("README.md"), re.M) if not (ROOT / f).exists()] + [f"{n} non descritto" for n in JS if f"`js/{n}`" not in read("README.md")])
+ok("file del README esistenti e completi", [f for f in re.findall(r"^\| `((?:js|css)/[\w.-]+)`", read("README.md"), re.M) if not (ROOT / f).exists()] + [f"{n} non descritto" for n in JS if f"`js/{n}`" not in read("README.md")])
 ok("testi in UTF-8 e righe LF nel repo", [l.split()[-1] for l in subprocess.run(["git", "ls-files", "--eol"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines() if l.startswith(("i/crlf", "i/mixed"))])
 
 # avvisi: debito, non errore
-long = {f: sum(len(l) > 200 for l in s.split("\n")) for f, s in JS.items()}
-print("AVVISO righe oltre 200 caratteri:", sum(long.values()), "·", ", ".join(f"{f} {n}" for f, n in sorted(long.items(), key=lambda x: -x[1])[:5]))
+long = {f: sum(len(l) > 160 for l in s.split("\n")) for f, s in JS.items()}
+print("AVVISO righe oltre 160 caratteri:", sum(long.values()), "·", ", ".join(f"{f} {n}" for f, n in sorted(long.items(), key=lambda x: -x[1])[:5]))
 print("AVVISO file oltre 30 KB:", ", ".join(f"{f} {len(s.encode()) // 1024}" for f, s in JS.items() if len(s.encode()) > 30720) or "nessuno")
 print("TUTTO OK" if not bad else f"{len(bad)} NO"); sys.exit(1 if bad else 0)

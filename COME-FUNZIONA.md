@@ -34,9 +34,9 @@ Il calcolo gira in background e si vede mentre procede: il rilievo che arriva, i
 
 - **Inquadra la mappa**: tutta la mappa, al livello che a quello zoom si legge.
 - **Vai al centro**: la casella centrale, al livello più basso che ha dati.
-- **Ricostruisci di nuovo** (si evidenzia se cambi i parametri) e **Scarta la mappa**.
+- **Ricostruisci di nuovo** (si evidenzia se cambi un valore in Debug) e **Scarta la mappa**.
 
-Per ora si ricostruisce solo con **Base**: anno 1300, con gente e campi dedotti da clima e terreno. *Semplice* (regione e anno) e *Avanzato* (tutti i parametri) si vedono ma sono bloccati.
+La mappa racconta l'anno 1300, con gente e campi dedotti da clima e terreno. Le regole sono le stesse ovunque.
 
 ## Leggere la mappa
 

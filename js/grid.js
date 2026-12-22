@@ -65,9 +65,14 @@
   // vicini nell'ordine dei lati: il lato k va dal vertice k al vertice k+1
   const NB = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
   const EDGE_NB = (() => { // per ogni lato, il vicino che lo condivide
-    const out = []; for (let k = 0; k < 6; k++) { const mx = (HEXA[k][0] + HEXA[(k + 1) % 6][0]) / 2, my = (HEXA[k][1] + HEXA[(k + 1) % 6][1]) / 2;
-      let best = 0, bd = -9; NB.forEach(([dq, dr], j) => { const x = SQ3 * (dq + dr / 2), y = 1.5 * dr, d = (x * mx + y * my); if (d > bd) { bd = d; best = j; } }); out.push(NB[best]); }
-    return out; })();
+    const out = [];
+    for (let k = 0; k < 6; k++) {
+      const mx = (HEXA[k][0] + HEXA[(k + 1) % 6][0]) / 2, my = (HEXA[k][1] + HEXA[(k + 1) % 6][1]) / 2; let best = 0, bd = -9;
+      NB.forEach(([dq, dr], j) => { const d = SQ3 * (dq + dr / 2) * mx + 1.5 * dr * my; if (d > bd) { bd = d; best = j; } });
+      out.push(NB[best]);
+    }
+    return out;
+  })();
   const dist2 = (q, r) => q * q + q * r + r * r;
   // ---------- annidamento: padre e 25 figli
   function parent(q, r) {
@@ -78,11 +83,18 @@
     }
     return [bQ, bR];
   }
-  const OFFS = (() => { const o = []; for (let dq = -4; dq <= 4; dq++) for (let dr = -4; dr <= 4; dr++) { const [Q, R] = parent(dq, dr); if (Q === 0 && R === 0) o.push([dq, dr]); } return o; })();
+  const OFFS = []; for (let dq = -4; dq <= 4; dq++) for (let dr = -4; dr <= 4; dr++) { const [Q, R] = parent(dq, dr); if (Q === 0 && R === 0) OFFS.push([dq, dr]); }
   const children = (q, r) => OFFS.map(([dq, dr]) => [5 * q + dq, 5 * r + dr]);
   function ancestor(L, q, r, L2) { while (L < L2) { [q, r] = parent(q, r); L++; } return [q, r]; }
-  function descendants(L, q, r, L2) { let cur = [[q, r]]; for (let k = L; k > L2; k--) { const nx = []; for (const [a_, b_] of cur) for (const c of children(a_, b_)) nx.push(c); cur = nx; } return cur; }
+  function descendants(L, q, r, L2) {
+    let cur = [[q, r]];
+    for (let k = L; k > L2; k--) { const nx = []; for (const [a_, b_] of cur) for (const c of children(a_, b_)) nx.push(c); cur = nx; }
+    return cur;
+  }
   const id = (L, q, r) => `L${L}:${q}:${r}`;
   const key = (q, r) => (q + 2097152) * 4194304 + (r + 2097152); // chiave numerica per le mappe
-  G.HexGrid = { setOrigin, origin: () => ORIGIN, fwd, inv, LEVELS, lv, toXY, fromXY, fromLatLng, center, corners, cornersXY, NB, EDGE_NB, parent, children, ancestor, descendants, id, key, round };
+  G.HexGrid = {
+    setOrigin, origin: () => ORIGIN, fwd, inv, LEVELS, lv, toXY, fromXY, fromLatLng, center, corners, cornersXY, NB, EDGE_NB,
+    parent, children, ancestor, descendants, id, key, round
+  };
 })(window);

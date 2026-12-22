@@ -2,7 +2,7 @@
 
 py tests/fotografia.py                 confronta le caselle con tests/riferimento.json
 py tests/fotografia.py --riferimento   riscrive il riferimento (solo quando le mappe devono cambiare davvero)
-py tests/fotografia.py --salva a.json  salva tutte le impronte, anche SVG, pixel e itinerario; due file si confrontano con --diff a.json b.json
+py tests/fotografia.py --salva a.json  salva tutte le impronte, anche SVG, pixel, passi, legende e itinerario; due file si confrontano con --diff a.json b.json
 
 Overpass e' bloccato: le sue risposte cambiano nel tempo. Le impronte dei pixel dipendono dai caratteri del PC, quindi valgono solo sullo stesso PC.
 """
@@ -41,7 +41,11 @@ def shoot(full):
                 for V in range(1, 11):
                     J("([L,a,o])=>{__hexmaps.setMode('explore');__hexmaps.setL(L);HM.fitCell(Math.min(10,L+1),a,o,false)}", [V, la, lo]); pg.wait_for_timeout(120)
                     d[f"pixel L{V}"] = fp(J("document.querySelector('.hexcanvas').toDataURL()"))
-                d["itinerario"] = fp(J(TRIP, [la, lo, L]))
+                for k in range(7):
+                    d[f"passo {k + 1}"] = fp(J("k=>k<6?HM.rasterStep(k):HM.mapRender()", k))
+                for c in ("elev", "cov", "slope", "pace"):
+                    d[f"legenda {c}"] = fp(J("c=>{HM.st.color=c;HM.legendNew();return document.getElementById('legend').innerHTML}", c))
+                J("()=>{HM.st.color='elev';HM.legendNew()}"); d["itinerario"] = fp(J(TRIP, [la, lo, L]))
             print(f"{name}: {sec} s, {d['caselle']}", flush=True)
     return out
 

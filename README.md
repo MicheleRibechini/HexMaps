@@ -15,24 +15,37 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | File | Contenuto |
 |:--|:--|
 | `js/grid.js` | griglia frattale: proiezione, livelli, padri e figli, id |
-| `js/engine.js` | motore delle regole, tutto dentro `HM_ENGINE()` perché giri in un Web Worker |
+| `js/engine-base.js` | motore, attrezzi: code, ordinamenti, sfocatura, distanze, idrologia di base |
+| `js/engine-land.js` | motore, terra: pulizia del rilievo, pendenze, acque |
+| `js/engine-people.js` | motore, gente: popolazione, insediamenti, apertura della terra, strade |
+| `js/engine.js` | motore, regia: coperture, costruito, ordine dei passi, manopole (`KNOBS`). I quattro file si uniscono in un testo solo (`engineSource`) che gira in un Web Worker |
 | `js/data.js` | rilievo Terrarium e domande a Overpass |
+| `js/area.js` | l'area da calcolare: rilievo, clima, conche, fiumi che entrano da fuori (`loadArea`) |
 | `js/climate.js` | clima stimato da latitudine, quota e strada del vento |
 | `js/core.js` | stato (`st`), mappa Leaflet, livelli, geometria delle caselle, classi di copertura e terreno |
 | `js/palette.js` | tavolozze per quota, grigi, inchiostri, filtro seppia, colore di una casella |
-| `js/draw.js` | disegno: forme descritte una volta sola e due pennelli, canvas (schermo) e SVG (export) |
-| `js/raster.js` | passi 1-7 come immagini, calcolo dal vivo |
+| `js/shapes.js` | le forme della mappa, descritte una volta sola: simboli, trame, fiumi, strade, pendenze, scena |
+| `js/brushes.js` | i due pennelli che le dipingono: canvas (schermo) e SVG (export) |
+| `js/draw.js` | disegno sullo schermo: caselle in vista, griglia, sagoma del mouse, attesa, percorso |
+| `js/raster.js` | passi 1-7 come immagini |
+| `js/live.js` | calcolo dal vivo sopra la mappa |
 | `js/places.js` | sfondi e ricerca dei luoghi |
 | `js/detail.js` | caselle L1 e L2 su tutta l'area, a blocchi compatti |
-| `js/generate.js` | fasce annidate (`planZone`), motore, passaggio agli esagoni (`hexify`), livelli alti dai figli (`applySource`) |
+| `js/worker.js` | avvio del motore nel Web Worker |
+| `js/levels.js` | fasce annidate (`planZone`), passaggio agli esagoni (`hexify`), livelli alti dai figli (`applySource`) |
+| `js/generate.js` | la generazione, dall'inizio alla fine: avanzamento, annulla |
 | `js/trip.js` | itinerario |
 | `js/legend.js` | legenda |
 | `js/export.js` | SVG, PNG, GeoJSON |
-| `js/app.js` | interfaccia: modalità del cursore, clic e schede, pannello, Debug, avvio, versione |
+| `js/zone.js` | la zona da ricostruire: scelta, Ricostruisci e Annulla, menu del clic destro, link a una zona |
+| `js/panel.js` | pannello: passi, colori, segni, Debug |
+| `js/card.js` | scheda di una casella, e la riga accanto al mouse |
+| `js/cursor.js` | scala dei livelli, modalità del cursore, tastiera, rotella, inquadrature |
+| `js/app.js` | avvio, versione, guida |
 | `js/guide.js` | la guida, **generata** da `COME-FUNZIONA.md`: non si modifica a mano |
 | `css/app.css` | stile |
 
-Un simbolo si cambia nella funzione della sua classe in `GLYPH` (`draw.js`), una trama in `TEX`, i colori in `palette.js`: schermo e SVG usano gli stessi.
+Un simbolo si cambia nella funzione della sua classe in `GLYPH` (`shapes.js`), una trama in `TEX`, i colori in `palette.js`: schermo e SVG usano gli stessi.
 
 ## Fare una build
 
@@ -74,6 +87,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.33** (22 dic 2026): tolte le modalità *Semplice* e *Avanzato*, che erano già bloccate, con il loro codice e le tabelle europee (archetipi, regimi agrari, frazioni, crisi); resta una regola sola, uguale ovunque. I nomi dei luoghi li dava solo *Avanzato*: spariscono anche dal GeoJSON (`archetipo`, `nome`). Il motore di prima resta nel ramo `motore-completo`. Manutenzione dei file di codice: i quattro più grandi divisi per mestiere, righe corte. Corretto un errore vecchio: a L1, sui confini tra forme di OpenStreetMap sovrapposte, qualche casella prendeva una classe sbagliata o inesistente. Per il resto mappe e immagini identiche alla v0.32.
 - **v0.32** (22 dic 2026): manutenzione, stesse mappe. Una mappa L7 occupa circa il 40% di memoria in meno e la libera quando si scarta; motore un po' più veloce (code a secchi per le distanze). Corretti: abitanti del riepilogo contati anche sul mare, larghezza della mappa sbagliata di pochi pixel dopo l'apertura del pannello, legenda e fonti sovrapposte sul telefono. Risultati della ricerca raggiungibili da tastiera. Fonti del rilievo e di OpenStreetMap citate sulla mappa e nei file SVG e GeoJSON.
 - **v0.31** (22 dic 2026): una mappa ha il livello scelto e tutti quelli sotto, fino a L1, su tutta l'area (fino a L7); i livelli sopra sono la media delle caselle L1. Niente più dieci livelli fissi: solo una zona L1 vale come una L10 centrata lì. Il visualizzatore apre solo i blocchi in vista. Tolta la scelta «Livelli da generare».
 - **v0.30** (22 dic 2026): popolazione e agricoltura da clima e terreno, con una regola uguale ovunque al posto delle tabelle europee. I versanti al sole guardano a nord nell'emisfero sud; il limite del bosco segue la latitudine riga per riga.

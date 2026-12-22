@@ -6,7 +6,7 @@
 <title>HexMaps · mappe storiche a esagoni frattali</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Spectral:ital,wght@0,500;1,400;1,500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=0.32">
+<link rel="stylesheet" href="css/app.css?v=0.33">
 </head>
 <body class="nopanel">
 <div id="map"></div>
@@ -37,24 +37,6 @@
     <div class="g2"><button id="regen" title="Rifà la mappa della stessa zona con le opzioni attuali">Ricostruisci di nuovo</button><button id="discard" title="Toglie la mappa e il contorno della zona">Scarta la mappa</button></div>
   </div>
 
-  <h2>Regole della ricostruzione</h2>
-  <div class="seg" id="inmode"><button data-m="base">Base</button><button data-m="reg">Semplice</button><button data-m="adv">Avanzato</button></div>
-  <p class="note" id="m_base">Anno 1300, gente e campi dedotti da clima e terreno.</p>
-  <div id="m_reg">
-    <label for="arch">Regione</label><select id="arch"></select>
-    <label for="year"><span class="row"><span>Anno</span><b id="yearv"></b></span></label>
-    <input id="year" type="range" min="800" max="1850" step="10" value="1300">
-    <p class="note" id="archnote"></p>
-  </div>
-  <div id="m_adv">
-    <div class="g2"><div><label for="dens">Densità ab/km²</label><input id="dens" type="number" min="1" max="150" step="1"></div>
-      <div><label for="urb">% in città</label><input id="urb" type="number" min="0" max="40" step="1"></div></div>
-    <div class="g2"><div><label for="regime">Regime</label><select id="regime"><option value="atlantico">Atlantico</option><option value="continentale">Continentale</option><option value="mediterraneo">Mediterraneo</option><option value="montano">Montano</option></select></div>
-      <div><label for="fase">Fase</label><select id="fase"><option value="crescita">Crescita</option><option value="crisi">Crisi</option></select></div></div>
-    <label for="prima">Densità prima della crisi</label><input id="prima" type="number" min="1" max="150" step="1">
-    <label class="chk"><input type="checkbox" id="osm" checked> Località e segni storici da OSM</label>
-  </div>
-
   <div id="result" hidden>
     <div id="viewopts">
       <h2>Visualizzazione</h2>
@@ -63,7 +45,7 @@
       <select id="pal" title="Tavolozza della carta"><option value="mono">Bianco e nero, solo forme (carta topografica)</option><option value="attuale">Tavolozza naturale (verde e ocra)</option><option value="classica">Tavolozza classica (azzurro, verde, marrone)</option><option value="seppia">Tavolozza seppia (dal giallo carta al marrone inchiostro)</option></select>
       <div class="tech"><span>Viste tecniche</span><button class="chip" data-c="slope" title="Colore = pendenza media (Piano, Colle, Monte, Dirupo)">Pendenza</button><button class="chip" data-c="pace" title="Colore = velocità di marcia a piedi">Marcia</button></div>
       <p class="q">Linee e segni</p>
-      <div class="chips" id="lines"><button class="chip" data-k="rivers">Fiumi</button><button class="chip" data-k="paths">Sentieri</button><button class="chip" data-k="roads">Strade</button><button class="chip" data-k="slope">Pendenze</button><button class="chip" data-k="towns">Abitati e nomi</button><button class="chip" data-k="hedges" title="Nel dettaglio fine sotto L4, da OpenStreetMap">Siepi e mura</button></div>
+      <div class="chips" id="lines"><button class="chip" data-k="rivers">Fiumi</button><button class="chip" data-k="paths">Sentieri</button><button class="chip" data-k="roads">Strade</button><button class="chip" data-k="slope">Pendenze</button><button class="chip" data-k="towns">Abitati</button><button class="chip" data-k="hedges" title="Nel dettaglio fine sotto L4, da OpenStreetMap">Siepi e mura</button></div>
     </div>
     <div class="g3"><button id="export" title="Caselle e dati dei livelli fino a 60.000 caselle, da L3 in su">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
   </div>
@@ -111,20 +93,33 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" integrity="sha512-vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==" crossorigin="anonymous"></script>
-<script src="js/grid.js?v=0.32"></script>
-<script src="js/engine.js?v=0.32"></script>
-<script src="js/data.js?v=0.32"></script>
-<script src="js/climate.js?v=0.32"></script>
-<script src="js/core.js?v=0.32"></script>
-<script src="js/palette.js?v=0.32"></script>
-<script src="js/draw.js?v=0.32"></script>
-<script src="js/raster.js?v=0.32"></script>
-<script src="js/places.js?v=0.32"></script>
-<script src="js/detail.js?v=0.32"></script>
-<script src="js/generate.js?v=0.32"></script>
-<script src="js/trip.js?v=0.32"></script>
-<script src="js/legend.js?v=0.32"></script>
-<script src="js/export.js?v=0.32"></script>
-<script src="js/app.js?v=0.32"></script>
+<script src="js/grid.js?v=0.33"></script>
+<script src="js/engine-base.js?v=0.33"></script>
+<script src="js/engine-land.js?v=0.33"></script>
+<script src="js/engine-people.js?v=0.33"></script>
+<script src="js/engine.js?v=0.33"></script>
+<script src="js/data.js?v=0.33"></script>
+<script src="js/area.js?v=0.33"></script>
+<script src="js/climate.js?v=0.33"></script>
+<script src="js/core.js?v=0.33"></script>
+<script src="js/palette.js?v=0.33"></script>
+<script src="js/shapes.js?v=0.33"></script>
+<script src="js/brushes.js?v=0.33"></script>
+<script src="js/draw.js?v=0.33"></script>
+<script src="js/raster.js?v=0.33"></script>
+<script src="js/live.js?v=0.33"></script>
+<script src="js/places.js?v=0.33"></script>
+<script src="js/detail.js?v=0.33"></script>
+<script src="js/worker.js?v=0.33"></script>
+<script src="js/levels.js?v=0.33"></script>
+<script src="js/generate.js?v=0.33"></script>
+<script src="js/trip.js?v=0.33"></script>
+<script src="js/legend.js?v=0.33"></script>
+<script src="js/export.js?v=0.33"></script>
+<script src="js/zone.js?v=0.33"></script>
+<script src="js/panel.js?v=0.33"></script>
+<script src="js/card.js?v=0.33"></script>
+<script src="js/cursor.js?v=0.33"></script>
+<script src="js/app.js?v=0.33"></script>
 </body>
 </html>

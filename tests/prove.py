@@ -2,7 +2,7 @@
 
 Ogni riga e' OK o NO; se c'e' un NO o un errore della pagina, esce con errore. Le immagini vanno in una cartella temporanea (la stampa alla fine).
 """
-import json, sys
+import math, json, sys
 
 from comune import OUT, ROOT, SIENA, browser, finish
 
@@ -167,6 +167,21 @@ CONTRAST = """()=>{const lum=c=>{const v=c.map(x=>{x/=255;return x<=.03928?x/12.
   for(const [a,b] of [['--ink','--pan'],['--ink','--pan2'],['--mut','--pan'],['--mut','--pan2'],['--acc-ink','--acc']]){const x=lum(v(a)),y=lum(v(b)),k=(Math.max(x,y)+.05)/(Math.min(x,y)+.05);if(k<4.5)out.push(a+' su '+b+' '+k.toFixed(1))}return out}"""
 
 
+def overlaps(b, url):
+    """Forme di OpenStreetMap una sull'altra: sui confini nessuna classe inventata (fino alla v0.32 uscivano, da colori mescolati)."""
+    def way(tags, lat, lon, size, turn):
+        ring = [(lat + size * math.sin(turn + k * math.pi / 2), lon + size * math.cos(turn + k * math.pi / 2)) for k in range(5)]
+        return {"type": "way", "tags": tags, "geometry": [{"lat": a, "lon": o} for a, o in ring]}
+    kinds = [{"natural": "wood"}, {"building": "church"}, {"building": "farm"}, {"natural": "water"}, {"building": "yes"}, {"natural": "scree"}, {"landuse": "meadow"}]
+    forms = [way(t, 43.3188 + .0004 * i, 11.3308 + .0003 * i, .001 - .0001 * i, .3 * i) for i, t in enumerate(kinds)]
+    head, body = {"Access-Control-Allow-Origin": "*"}, json.dumps({"elements": forms})
+    ctx = b.new_context(viewport={"width": 1500, "height": 950})
+    ctx.route("**/*interpreter*", lambda r: r.fulfill(status=200, content_type="application/json", headers=head, body=body))
+    pg = page(ctx, url); pg.evaluate("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg)
+    hit, seen = pg.evaluate("(()=>{const f=__hexmaps.st.res.fill,s=new Set();for(const b of f.blocks.values())typeof b.c1=='number'?s.add(b.c1):b.c1.forEach(c=>s.add(c));return [f.hit,[...s].sort()]})()")
+    ok("forme sovrapposte: solo classi vere", hit > .1 and set(seen) <= {0, 1, 2, 3, 4, 5, 7, 8, 9}, f"{hit:.2f} {seen}"); ctx.close()
+
+
 def access(b, url):
     ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, url); J = pg.evaluate; J("document.body.classList.contains('nopanel')&&document.getElementById('paneltab').click()")
     v = J("[...document.querySelectorAll('button,input,select')].filter(e=>!(e.textContent.trim()||e.title||e.ariaLabel||e.placeholder||(e.labels&&e.labels.length))).map(e=>e.id||e.outerHTML.slice(0,60))"); ok("ogni comando ha un nome", not v, str(v or ""))
@@ -176,7 +191,7 @@ def access(b, url):
 
 if __name__ == "__main__":
     with browser() as (b, url, p):
-        desktop(b, url); phone(b, url, p); access(b, url); failures(b, url); whole(b, url); extremes(b, url)
+        desktop(b, url); phone(b, url, p); access(b, url); failures(b, url); overlaps(b, url); whole(b, url); extremes(b, url)
         ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, (ROOT / "index.html").as_uri()); J = pg.evaluate; J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg); ok("aperta da file, senza server", J("!!__hexmaps.st.res"))
         J("document.getElementById('how').click()"); pg.wait_for_timeout(500); ok("guida da file", J("document.querySelectorAll('#howto h2').length") > 3)
     print("immagini in", OUT); print("TUTTO OK" if not bad else f"{len(bad)} NO: " + "; ".join(bad)); sys.exit(1 if bad else 0)
