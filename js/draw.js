@@ -41,7 +41,10 @@
   // toni di grigio per copertura, solo quando le caselle sono troppo piccole per un simbolo (retino, dal piu' chiaro al piu' scuro)
   const TONE = { 0: "#000", 1: "#e2e2e2", 2: "#c4c4c4", 3: "#f6f6f6", 4: "#d2d2d2", 5: "#5a5a5a", 6: "#aaa", 7: "#9a9a9a", 8: "#7c7c7c", 9: "#9a9a9a" };
   // acqua: il colore resta quello della quota (il mare, che quota non ha, un grigio azzurro chiaro); sopra va il tratteggio blu
-  function hexColorB(h) { if (mono()) return "#fff"; const t = h.n || 1; if (h.cnt[9] / t >= 0.5) return "#dde7ee";
+  // bianco e nero, prova B (v0.25): la casella si scurisce con la quota. Scala assoluta (stessa quota, stesso grigio in ogni mappa); si ferma a un grigio medio, cosi' i segni neri restano leggibili
+  const SHADE = [[0, 255], [100, 246], [250, 234], [500, 217], [1000, 191], [1700, 163], [2500, 140]];
+  function greyOf(e) { let k = 0; while (k < SHADE.length - 2 && e > SHADE[k + 1][0]) k++; const [a, u] = SHADE[k], [b, v] = SHADE[k + 1], g = Math.round((u + (v - u) * Math.max(0, Math.min(1, (e - a) / (b - a)))) / 3) * 3; return `rgb(${g},${g},${g})`; }
+  function hexColorB(h) { if (mono()) return st.shade && !(h.cnt[9] / (h.n || 1) >= .5) ? greyOf(h.elev) : "#fff"; const t = h.n || 1; if (h.cnt[9] / t >= 0.5) return "#dde7ee";
     return rgb(hypso(h.elev)); }
   function hexColor(h, L) {
     if (st.style == "B" && st.view == "cov") return hexColorB(h);
@@ -50,9 +53,9 @@
     if (st.view == "ter") return TER[h.ter][1];
     return COV[h.cov][1];
   }
-  const hexColorD = (h, L) => { if (st.style != "B") return COV[h.cov][1]; if (mono()) return "#fff"; if (h.cov == 9) return "#dde7ee";
+  const hexColorD = (h, L) => { if (st.style != "B") return COV[h.cov][1]; if (mono() && (!st.shade || h.cov == 9)) return "#fff"; if (h.cov == 9) return "#dde7ee";
     if (h.elev === undefined) { const R = st.res, Lm = R.Lmin, [q, r] = L < Lm ? H.ancestor(L, h.q, h.r, Lm) : [h.q, h.r], i = R.lv[Lm].idx.get(H.key(q, r)); h.elev = i === undefined ? 0 : R.lv[Lm].hexes[i].elev; }
-    return rgb(hypso(h.elev)); };
+    return mono() ? greyOf(h.elev) : rgb(hypso(h.elev)); };
 
   // ================================================================ FORME (descritte una volta, per tutti i pennelli)
   // Un percorso e' una lista di comandi: ["M",x,y] ["L",x,y] ["Q",cx,cy,x,y] ["O",x,y,r] (cerchio) ["R",x,y,larg,alt] ["Z"]; lo stile e' {fill, stroke, w, dash, cap, join}.
@@ -70,28 +73,26 @@
     for (let k = 0; k < 6; k++) { const nx = Math.cos(k * Math.PI / 3), ny = Math.sin(k * Math.PI / 3), d0 = x1 * nx + y1 * ny - .5, d1 = x2 * nx + y2 * ny - .5; if (d0 > 0 && d1 > 0) return; if (d0 > 0) a = Math.max(a, d0 / (d0 - d1)); else if (d1 > 0) b = Math.min(b, d0 / (d0 - d1)); }
     if (b - a > 1e-6) out.push([x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b]); }
   const TEX = {
-    // acqua: righe a zigzag
-    water: { w: .03, segs: (() => { const o = [], q = .125, am = .03; for (let r = -3; r <= 3; r++) for (let j = -5; j < 5; j++) { const y = r * ROW / 4, z = i => y + (i % 2 ? am : -am); clip(j * q, z(j), (j + 1) * q, z(j + 1), o); } return o; })() },
-    // campi, prova A «solchi»: strisce verticali di solchi obliqui (45°), con una capezzagna vuota tra una striscia e l'altra. La salita vale due passi e un terzo, cosi' i solchi di due strisce vicine non si allineano mai
-    solchi: { w: .022, segs: (() => { const o = [], cw = .25, g = .05, sp = ROW / 10, rise = .2; for (let c = -3; c < 3; c++) for (let k = -10; k <= 10; k++) { const x = c * cw, y = k * sp; clip(x + g / 2, y - rise / 2, x + cw - g / 2, y + rise / 2, o); } return o; })() },
-    // campi, prova B «trama»: appezzamenti a scacchiera, arati una volta in orizzontale e una in verticale
-    trama: { w: .022, segs: (() => { const o = [], bw = .25, bh = ROW / 4, n = 4, m = .02; for (let c = -3; c < 3; c++) for (let r = -3; r < 3; r++) for (let k = 0; k < n; k++) { const x = c * bw, y = r * bh, t = (k + .5) / n;
-      if ((c + r) & 1) clip(x + t * bw, y + m, x + t * bw, y + bh - m, o); else clip(x + m, y + t * bh, x + bw - m, y + t * bh, o); } return o; })() } };
+    // acqua: due righe a zigzag per fila (v0.25: la meta' di prima, piu' larghe)
+    water: { w: .042, segs: (() => { const o = [], q = .125, am = .045; for (let r = -2; r <= 2; r++) for (let j = -5; j < 5; j++) { const y = r * ROW / 2, z = i => y + (i % 2 ? am : -am); clip(j * q, z(j), (j + 1) * q, z(j + 1), o); } return o; })() },
+    // campi: strisce di solchi obliqui con una capezzagna vuota tra l'una e l'altra. Tutto ruotato di 30° (v0.25; dritto sembrava artificiale) e con la meta' dei solchi: a 30° il
+    // reticolo delle caselle si ripete ogni ROW di traverso e ogni mezza casella di lungo, quindi strisce larghe ROW/2 e passo 1/6 continuano senza salti da una casella all'altra
+    solchi: { w: .034, segs: (() => { const o = [], C = ROW, S = .5, cw = ROW / 2, g = .09, sp = 1 / 6, rise = .22, p = (u, v) => [u * C - v * S, u * S + v * C]; for (let c = -2; c < 2; c++) for (let k = -6; k <= 6; k++) clip(...p(c * cw + g / 2, k * sp - rise / 2), ...p((c + 1) * cw - g / 2, k * sp + rise / 2), o); return o; })() } };
   // abitati: stesso ingombro, forme diverse. Citta' = torre tra due case; Villaggio = una casa
-  const TOWN = [[-.9, .55], [-.9, -.05], [-.62, -.34], [-.34, -.05], [-.34, -.5], [0, -.98], [.34, -.5], [.34, -.05], [.62, -.34], [.9, -.05], [.9, .55]], HOUSE = [[-.6, .72], [-.6, -.08], [0, -.78], [.6, -.08], [.6, .72]];
+  const TOWN = [[-.9, .76], [-.9, .16], [-.62, -.13], [-.34, .16], [-.34, -.29], [0, -.77], [.34, -.29], [.34, .16], [.62, -.13], [.9, .16], [.9, .76]], HOUSE = [[-.6, .75], [-.6, -.05], [0, -.75], [.6, -.05], [.6, .75]];
   const house = (M, c, y, s, town) => M.path(poly(c, y, s, town ? TOWN : HOUSE), { fill: town ? ink().city : ink().vil });
-  // icone per classe di copertura (una funzione per classe). Firma: (pennello, x, y, raggio). Mai un bordo attorno
+  // icone per classe di copertura (una funzione per classe). Firma: (pennello, x, y, raggio). Mai un bordo attorno. Ogni forma e' centrata sul suo ingombro: meta' sopra e meta' sotto il centro della casella
   const GLYPH = {
     0: (M, c, y, s) => house(M, c, y, s, false),
     // frutteto: chioma tonda con i frutti
     2: (M, c, y, s) => { M.path([["R", c - s * .11, y + s * .2, s * .22, s * .74]], { fill: ink().trunk }); M.path([O(c, y - s * .3, s * .62)], { fill: ink().crown });
       M.path([[-.28, -.42], [.28, -.3], [-.02, -.02], [.06, -.66]].map(([a, b]) => O(c + a * s, y + b * s, s * .12)), { fill: ink().fruit }); },
     // prato: tre ciuffi, fili staccati alla base (uniti sembravano frecce in giu')
-    3: (M, c, y, s) => M.path([[-.52, .66], [.52, .66], [0, -.1]].flatMap(([a, b]) => [[-.16, -.42, .56], [0, 0, .74], [.16, .42, .56]].flatMap(([p, q, t]) => [["M", c + (a + p) * s, y + b * s], ["L", c + (a + q) * s, y + (b - t) * s]])), { stroke: ink().grass, w: s * .13, cap: "round", join: "round" }),
+    3: (M, c, y, s) => M.path([[-.44, .68], [.44, .68], [0, 0]].flatMap(([a, b]) => [[-.13, -.35, .5], [0, 0, .68], [.13, .35, .5]].flatMap(([p, q, t]) => [["M", c + (a + p) * s, y + b * s], ["L", c + (a + q) * s, y + (b - t) * s]])), { stroke: ink().grass, w: s * .13, cap: "round", join: "round" }),
     // landa: cespugli sparsi
     4: (M, c, y, s) => M.path([[0, 0], [0, -.76], [.66, -.38], [.66, .38], [0, .76], [-.66, .38], [-.66, -.38]].map(([a, b], i) => O(c + a * s, y + b * s, s * (i % 2 ? .24 : .17))), { fill: ink().heath }),
-    // bosco: triangolo in piedi
-    5: (M, c, y, s) => M.path(poly(c, y, s, [[0, -1], [.866, .5], [-.866, .5]]), { fill: ink().wood }),
+    // bosco: triangolo stretto e alto, come un abete (v0.25: equilatero sembrava una montagna)
+    5: (M, c, y, s) => M.path(poly(c, y, s, [[0, -1], [.55, 1], [-.55, 1]]), { fill: ink().wood }),
     // roccia: semicerchio, come una collinetta
     8: (M, c, y, s) => { const q = .91, b = .46, n = 24; M.path(poly(c, y, s, Array.from({ length: n + 1 }, (_, i) => [-q * Math.cos(Math.PI * i / n), b - q * Math.sin(Math.PI * i / n)])), { fill: ink().rock }); }
   };
@@ -103,22 +104,24 @@
     for (const h of hs) { const c = hexColor(h, L); (groups.get(c) || groups.set(c, []).get(c)).push(h); }
     for (const [c, list] of groups) M.fill(L, list, c); }
   // acqua: righe a zigzag sopra il colore della quota (solo nello stile Quota); da lontano, dove le righe non si leggono, una velatura
-  function waterFill(M, L, hs) { if (!hs.length) return; if (M.px(L) < ICON_MIN) { M.fill(L, hs, mono() ? TONE[7] : "rgba(31,90,158,.24)"); return; } M.tex(L, hs, TEX.water, ink().water); }
+  function waterFill(M, L, hs) { if (!hs.length) return; if (M.px(L) < ICON_MIN) { M.fill(L, hs, mono() ? st.shade ? "#5e5e5e" : TONE[7] : "rgba(31,90,158,.24)"); return; } M.tex(L, hs, TEX.water, ink().water); }
   function paintWater(M, L, hs) { if (st.style == "B" && st.view == "cov") waterFill(M, L, hs.filter(isWater)); }
-  // DOVE STA IL SIMBOLO (v0.24): al centro se la casella e' libera. Se ci passano fiumi o strade (che vanno da centro a centro) si sposta nello spazio piu' largo che
-  // lasciano, verso un vertice o un lato senza segni, della stessa taglia (il 78% solo nei crocevia fitti): linea e simbolo non si coprono. occ: per casella {l: lati attraversati, t: lati con un triangolo}
-  function spot(o) { if (!o || !o.l.size) return [0, 0, 1]; let b = null, bs = -1;
-    for (let k = 0; k < 12; k++) { const side = k % 2 == 0, a = k * 30, e = side ? ((k / 2) + 5) % 6 : -1; if (side && (o.l.has(e) || o.t.has(e))) continue; // direzione k*30°: pari = lato, dispari = vertice; il lato e guarda a 60(e+1)°
-      let s = 90; for (const l of o.l) { let d = Math.abs(a - 60 * (l + 1)) % 360; if (d > 180) d = 360 - d; s = Math.min(s, d); }
-      if (!side) s += 1; if (s > bs) { bs = s; b = [a, side ? .26 : .34, s < 45 ? .78 : 1]; } }
-    return b ? [b[1] * Math.cos(b[0] * Math.PI / 180), b[1] * Math.sin(b[0] * Math.PI / 180), b[2]] : [0, 0, 1]; }
+  // SIMBOLO AL CENTRO, SEMPRE (v0.25): sono le linee a girargli attorno. hasSym: la casella ha un simbolo al centro?
+  const hasSym = (h, L) => !(h.cnt ? isWater(h) : h.cov == 7 || h.cov == 9) && (st.show.towns && (h.cov == 0 || !!settle(h, L)) || h.cov > 1 && !!GLYPH[h.cov]);
+  const ringR = () => Math.max(.31, st.fit + .09); // raggio del giro attorno al simbolo, in frazioni di casella
+  // tratto di linea dentro una casella, da un lato (p) a un altro (q), punti gia' in pixel. rho = 0: dritto per il centro; altrimenti gira attorno al centro a distanza rho dalla
+  // parte piu' corta (se i due lati sono opposti la parte dipende dalla casella, sempre uguale) ed esce perpendicolare al lato, cosi' continua liscio nella casella accanto. p o q nullo: comincia o finisce li'
+  function bend(c, p, q, rho, flip) { if (!rho) return [p, c, q].filter(Boolean); const pol = v => [Math.atan2(v[1] - c[1], v[0] - c[0]), Math.hypot(v[0] - c[0], v[1] - c[1])];
+    if (!p || !q) { const a = pol(p || q)[0], e = [c[0] + rho * Math.cos(a), c[1] + rho * Math.sin(a)]; return p ? [p, e] : [e, q]; }
+    const [a, ra] = pol(p), [b, rb] = pol(q); let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; if (Math.abs(d) > Math.PI - .2) { d = Math.abs(d); if (flip) d -= 2 * Math.PI; }
+    return Array.from({ length: 17 }, (_, i) => { const t = i / 16, th = a + d * t * t * (3 - 2 * t), r = rho + ((t < .5 ? ra : rb) - rho) * Math.abs(2 * t - 1) ** 3; return [c[0] + r * Math.cos(th), c[1] + r * Math.sin(th)]; }); }
+  const poly2 = (pts, out) => pts.forEach((p, i) => out.push([i ? "L" : "M", p[0], p[1]])), flipOf = h => ((h.q * 7 + h.r * 13) & 1) == 1;
   // icone: una per casella, quella della classe prevalente; dove c'e' un abitato resta solo l'abitato (paintTowns)
-  function paintIcons(M, lvd, L, occ, segs = []) { if (M.px(L) < ICON_MIN) return; const fields = [], rest = [];
-    for (const h of lvd.hexes) { if (!M.on(L, h) || (h.cnt ? isWater(h) : h.cov == 7 || h.cov == 9)) continue; (h.cov == 1 && !(st.show.towns && settle(h, L)) ? fields : rest).push(h); }
-    if (fields.length) M.tex(L, fields, TEX[st.field], ink().field);
-    if (mono() && fields.length && segs.length) { const c = []; for (const s of segs) if (s.h.cov == 1 || (s.dn && s.dn.cov == 1)) c.push(["M", ...s.a], ["L", ...s.b]); if (c.length) M.path(c, { stroke: "#fff", w: .2 * M.cell(L), cap: "round" }); } // la trama si apre dove passa un fiume
-    for (const h of rest) { if (h.cov == 0 ? !st.show.towns : st.show.towns && settle(h, L)) continue; const f = GLYPH[h.cov], b = f && M.basis(L, h.q, h.r); if (!b) continue; const [u, v, z] = spot(occ && occ.get(h));
-      f(M, b[0] + u * b[2] + v * b[4], b[1] + u * b[3] + v * b[5], z * st.fit * Math.hypot(b[2], b[3])); } }
+  function paintIcons(M, lvd, L, riv = []) { if (M.px(L) < ICON_MIN) return; const fields = [], rest = [];
+    for (const h of lvd.hexes) { if (!M.on(L, h)) continue; if (hasSym(h, L)) rest.push(h); else if (h.cov == 1 && !(h.cnt && isWater(h))) fields.push(h); }
+    if (fields.length) M.tex(L, fields, TEX.solchi, ink().field);
+    if (mono()) { const by = {}; for (const s of riv) if (s.h.cov == 1 && !hasSym(s.h, L)) poly2(s.pts, by[hexColor(s.h, L)] = by[hexColor(s.h, L)] || []); for (const c in by) M.path(by[c], { stroke: c, w: .2 * M.cell(L), join: "round" }); } // i solchi si aprono dove passa un fiume
+    for (const h of rest) { if (st.show.towns && settle(h, L)) continue; const b = M.basis(L, h.q, h.r); if (b) GLYPH[h.cov](M, b[0], b[1], st.fit * Math.hypot(b[2], b[3])); } }
   // fiumi: da centro a centro casella lungo la discesa; niente fiumi nell'acqua (v0.21) e verso il mare il fiume si ferma alla costa (meta' tratto)
   function riverSegs(M, L, lvd, thr) { const segs = [];
     lvd.hexes.forEach((h, i) => { if (h.riv < thr || !h.down || h.cov == 9 || isWater(h)) return;
@@ -126,20 +129,36 @@
       if (dn && isWater(dn)) b = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       segs.push({ a, b, nav: !!h.nav, h, dn, ek: dn ? ekey(i, h.down.i) : null }); });
     return segs; }
-  // linea ondulata tra due punti (acqua in bianco e nero): onde intere, ampiezza zero ai capi, cosi' i tratti si saldano
-  function wave([ax, ay], [bx, by], d, out) { const l = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(1, Math.round(l / (.33 * d))), ux = (bx - ax) / l, uy = (by - ay) / l, am = .036 * d; out.push(["M", ax, ay]);
-    for (let i = 0; i < 2 * n; i++) { const m = (i + .5) / (2 * n) * l, e = (i + 1) / (2 * n) * l, s = i % 2 ? -2 * am : 2 * am; out.push(["Q", ax + ux * m - uy * s, ay + uy * m + ux * s, ax + ux * e, ay + uy * e]); } }
+  // i fiumi casella per casella: ogni affluente entra dal suo lato ed esce da quello della discesa. Il ramo piu' grosso prende lo spessore del tratto a valle
+  function riverPieces(M, L, segs) { const d = M.cell(L), out = [], own = new Map(), into = new Map(), mid = s => { const x = s.b[0] - s.a[0], y = s.b[1] - s.a[1], l = Math.hypot(x, y) || 1; return [s.a[0] + x / l * d / 2, s.a[1] + y / l * d / 2]; };
+    for (const s of segs) { own.set(s.h, s); if (s.dn && !isWater(s.dn)) (into.get(s.dn) || into.set(s.dn, []).get(s.dn)).push(s); }
+    for (const h of new Set([...own.keys(), ...into.keys()])) { if (!M.on(L, h)) continue; const o = own.get(h), ins = (into.get(h) || []).sort((a, b) => b.h.riv - a.h.riv), c = M.center(L, h.q, h.r), rho = hasSym(h, L) ? ringR() * d : 0, q = o && mid(o);
+      if (!ins.length) out.push({ h, nav: o.nav, pts: bend(c, null, q, rho) }); ins.forEach((s, i) => out.push({ h, nav: i || !o ? s.nav : o.nav, pts: bend(c, mid(s), q, rho, flipOf(h)) })); }
+    return out; }
+  // linea ondulata lungo una spezzata (acqua in bianco e nero): onde intere, ampiezza zero ai capi, cosi' i tratti si saldano
+  function wave(pts, d, out) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const l = cum[cum.length - 1]; if (!l) return; const n = Math.max(1, Math.round(l / (.33 * d))), N = n * 12; let k = 1;
+    for (let i = 0; i <= N; i++) { const s = l * i / N; while (k < pts.length - 1 && cum[k] < s) k++; const a = pts[k - 1], b = pts[k], g = cum[k] - cum[k - 1] || 1, t = (s - cum[k - 1]) / g, o = .036 * d * Math.sin(2 * Math.PI * n * (i / N - 1)); out.push([i ? "L" : "M", a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / g * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / g * o]); } }
   // fiumi. A colori: stesso azzurro e spessore, i non navigabili tratteggiati. In bianco e nero la forma dice «acqua» (linea ondulata) e lo spessore dice se si naviga
-  function paintRivers(M, L, segs) { const d = M.cell(L), w = M.line(.065 * d, L), bw = mono();
-    for (const nav of [false, true]) { const c = [], wavy = bw && M.px(L) >= ICON_MIN; for (const s of segs) if (s.nav === nav) { if (wavy) wave(s.a, s.b, d, c); else c.push(["M", ...s.a], ["L", ...s.b]); }
+  function paintRivers(M, L, segs, riv) { const d = M.cell(L), w = M.line(.065 * d, L), bw = mono();
+    for (const nav of [false, true]) { const c = [], wavy = bw && M.px(L) >= ICON_MIN; if (riv) { for (const s of riv) if (s.nav === nav) wavy ? wave(s.pts, d, c) : poly2(s.pts, c); } else for (const s of segs) if (s.nav === nav) c.push(["M", ...s.a], ["L", ...s.b]);
       if (c.length) M.path(c, { stroke: ink().river, w: bw ? M.line((nav ? .08 : .035) * d, L) : w, cap: "round", join: "round", dash: nav || bw ? null : [w * 2.4, w * 1.9] }); } }
   // due sole classi: strada (c 2-3) continua e sentiero (c 1, solo se acceso e ai livelli piccoli) tratteggiato. Alle scale grandi restano solo
   // le strade piu' importanti. Sullo stesso tratto di un fiume la strada si sposta di lato
   const roadList = (M, L, lvd) => st.show.roads ? lvd.roads.filter(([a, b, c]) => !(c == 1 && (!st.show.paths || L >= 6)) && !(c == 2 && L >= 7) && (M.on(L, lvd.hexes[a]) || M.on(L, lvd.hexes[b]))) : [];
   // in bianco e nero la strada e' la doppia linea delle carte topografiche: corpo bianco tra due righe nere, sempre diritta; agli incroci il corpo resta aperto
-  function paintRoads(M, L, lvd, roads, rivE) { const d = M.cell(L), w = M.line(.06 * d, L), cm = { 1: [], 2: [] }, twin = mono() && M.px(L) >= ICON_MIN;
-    for (const [a, b, c] of roads) { const ha = lvd.hexes[a], hb = lvd.hexes[b], p = M.center(L, ha.q, ha.r), q = M.center(L, hb.q, hb.r), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, o = rivE.has(ekey(a, b)) ? w * (twin ? 2.3 : 1.9) : 0;
-      cm[c == 1 ? 1 : 2].push(["M", p[0] + nx * o, p[1] + ny * o], ["L", q[0] + nx * o, q[1] + ny * o]); }
+  function paintRoads(M, L, lvd, roads, rivE, riv) { const d = M.cell(L), w = M.line(.06 * d, L), cm = { 1: [], 2: [] }, twin = mono() && M.px(L) >= ICON_MIN;
+    const arms = new Map(), arm = (h, p, c) => { if (M.on(L, h)) (arms.get(h) || arms.set(h, []).get(h)).push({ p, c }); };
+    for (const [a, b, c] of roads) { const ha = lvd.hexes[a], hb = lvd.hexes[b], p = M.center(L, ha.q, ha.r), q = M.center(L, hb.q, hb.r), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, o = rivE.has(ekey(a, b)) ? w * (twin ? 2.3 : 1.9) : 0, nx = -dy / l * o, ny = dx / l * o, k = c == 1 ? 1 : 2;
+      if (!riv) { cm[k].push(["M", p[0] + nx, p[1] + ny], ["L", q[0] + nx, q[1] + ny]); continue; }
+      const m = [(p[0] + q[0]) / 2 + nx, (p[1] + q[1]) / 2 + ny]; arm(ha, m, k); arm(hb, m, k); }
+    // dentro ogni casella: al centro se e' libera; attorno al simbolo, collegando ogni braccio al successivo; fino alle case se c'e' un abitato. Dove passa anche un fiume il giro e' piu' largo
+    const wetH = new Set((riv || []).map(s => s.h));
+    for (const [h, as] of arms) { const c = M.center(L, h.q, h.r), sym = hasSym(h, L), fl = flipOf(h), town = sym && st.show.towns && (h.cov == 0 || settle(h, L)), rho = (sym ? ringR() + (wetH.has(h) && !town ? .1 : 0) : wetH.has(h) ? .17 : 0) * d;
+      if (!rho || town || as.length == 1) { for (const a of as) poly2(bend(c, a.p, null, town ? (st.fit + .02) * d : sym ? rho : 0), cm[a.c]); continue; }
+      const ang = a => Math.atan2(a.p[1] - c[1], a.p[0] - c[0]), link = (a, b, k) => poly2(bend(c, a.p, b.p, rho, fl), cm[k]);
+      const chain = (l, k) => { l.sort((a, b) => ang(a) - ang(b)); let g = -1, at = 0; l.forEach((a, i) => { const e = (ang(l[(i + 1) % l.length]) - ang(a) + 2 * Math.PI) % (2 * Math.PI); if (e > g) { g = e; at = i; } }); for (let i = 1; i < l.length; i++) link(l[(at + i) % l.length], l[(at + i + 1) % l.length], k); };
+      const main = as.filter(a => a.c == 2), small = as.filter(a => a.c == 1); if (main.length > 1) chain(main, 2); else if (main.length) poly2(bend(c, main[0].p, null, rho), cm[2]);
+      if (!main.length) chain(small, 1); else for (const a of small) { let b = main[0], bd = 9; for (const m of main) { const e = Math.abs(((ang(m) - ang(a) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); if (e < bd) { bd = e; b = m; } } link(a, b, 1); } }
     if (cm[1].length) M.path(cm[1], { stroke: ink().road, w: twin ? w * .45 : w * .75, dash: twin ? [w * 1.3, w] : [w * 2, w * 2] }); if (cm[2].length) { M.path(cm[2], { stroke: ink().road, w: twin ? .1 * d : w, cap: "round" }); if (twin) M.path(cm[2], { stroke: "#fff", w: .06 * d, cap: "round" }); } }
   // CURVE DI LIVELLO (v0.24): la quota senza colore, come sulle carte topografiche. Dalle quote medie delle caselle di questo livello (triangoli tra tre centri vicini);
   // equidistanza: il passo tondo che divide in circa dieci il dislivello del livello e che lascia al massimo tre curve tra due caselle vicine (sulle montagne viste da
@@ -185,15 +204,13 @@
     for (const s of segs) if (s.dn && !isWater(s.dn) && M.on(L, s.h)) { done.add(s.ek); tri(s.h, s.dn, edgeOf(s.h, s.dn), "flow", s.nav && mono()); }
     for (const e of edges) if (!done.has(e.ek)) tri(e.h, e.o, e.k, "slope");
     for (const col in cm) if (cm[col].length) M.path(cm[col], { fill: ink()[col] }); }
-  // LA SCENA DI UN LIVELLO, uguale per schermo ed export: prima si raccolgono le linee, cosi' ogni simbolo sa quali lati della sua casella sono occupati.
+  // LA SCENA DI UN LIVELLO, uguale per schermo ed export. riv = fiumi casella per casella, solo dove si vedono i simboli (altrimenti linee da centro a centro).
   // Ordine: acqua, curve di livello, campi e simboli, pendenze, fiumi, strade, verso della discesa, abitati
-  function paintScene(M, L, lvd, vis) { const px = M.px(L), plain = st.style == "B" && st.view == "cov", segs = st.show.rivers ? riverSegs(M, L, lvd, M.thr(L)) : [], edges = st.show.slope && st.view == "cov" && px >= 10 ? slopeEdges(M, L, lvd) : [], roads = roadList(M, L, lvd), occ = new Map();
-    const at = h => occ.get(h) || occ.set(h, { l: new Set(), t: new Set() }).get(h), line = (a, b) => { const k = edgeOf(a, b); if (k >= 0) { at(a).l.add(k); at(b).l.add((k + 3) % 6); } };
-    for (const s of segs) { at(s.h); if (s.dn) line(s.h, s.dn); } for (const [a, b] of roads) line(lvd.hexes[a], lvd.hexes[b]); for (const e of edges) at(e.o).t.add((e.k + 3) % 6);
-    paintWater(M, L, vis); if (plain && st.show.contour && px >= 6) paintContours(M, L, lvd);
-    if (plain) { if (px >= ICON_MIN) paintIcons(M, lvd, L, occ, segs); else M.dots(L, vis); }
+  function paintScene(M, L, lvd, vis) { const px = M.px(L), plain = st.style == "B" && st.view == "cov", segs = st.show.rivers ? riverSegs(M, L, lvd, M.thr(L)) : [], edges = st.show.slope && st.view == "cov" && px >= 10 ? slopeEdges(M, L, lvd) : [], roads = roadList(M, L, lvd), riv = plain && px >= ICON_MIN ? riverPieces(M, L, segs) : null;
+    paintWater(M, L, vis); if (plain && st.show.contour && !(mono() && st.shade) && px >= 6) paintContours(M, L, lvd);
+    if (plain) { if (px >= ICON_MIN) paintIcons(M, lvd, L, riv); else M.dots(L, vis); }
     if (px < 1.5) return; // da cosi' lontano le linee coprirebbero tutto
-    paintSlopes(M, L, edges); paintRivers(M, L, segs); paintRoads(M, L, lvd, roads, new Set(segs.map(s => s.ek).filter(Boolean)));
+    paintSlopes(M, L, edges); paintRivers(M, L, segs, riv); paintRoads(M, L, lvd, roads, new Set(segs.map(s => s.ek).filter(Boolean)), riv);
     if (px >= ICON_MIN) paintFlow(M, L, segs, edges); if (st.show.towns) paintTowns(M, L, lvd); }
 
   // ================================================================ PENNELLO CANVAS (schermo)
@@ -267,12 +284,12 @@
   // ================================================================ SOLO CANVAS: pallini, bordi, dettaglio fine
   let OC = null; function offCanvas(x) { if (!OC) OC = document.createElement("canvas"); if (OC.width != x.canvas.width || OC.height != x.canvas.height) { OC.width = x.canvas.width; OC.height = x.canvas.height; } return OC; }
   // campione per la legenda: il simbolo (o il pattern, in un esagono) come sulla mappa
-  const glyphCache = {}; function glyphURL(k) { const id = k + st.field; if (!glyphCache[id]) { const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"), M = canvasMedium(x, 0), paper = mono() ? "#fff" : "#f2efe6";
-      if (k == 1 || k == 7) { const d = 41, T = k == 7 ? TEX.water : TEX[st.field]; M.path(HX.map(([a, b], i) => [i ? "L" : "M", 24 + a * d, 24 - b * d]).concat([["Z"]]), { fill: paper });
+  const glyphCache = {}; function glyphURL(k) { const id = k; if (!glyphCache[id]) { const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"), M = canvasMedium(x, 0), paper = mono() ? "#fff" : "#f2efe6";
+      if (k == 1 || k == 7) { const d = 41, T = k == 7 ? TEX.water : TEX.solchi; M.path(HX.map(([a, b], i) => [i ? "L" : "M", 24 + a * d, 24 - b * d]).concat([["Z"]]), { fill: paper });
         M.path(T.segs.flatMap(s => [["M", 24 + s[0] * d, 24 - s[1] * d], ["L", 24 + s[2] * d, 24 - s[3] * d]]), { stroke: k == 7 ? ink().water : ink().field, w: T.w * d * 1.3 }); }
       else { M.path([O(24, 24, 24)], { fill: paper }); GLYPH[k](M, 24, 24, 17); } glyphCache[id] = c.toDataURL(); } return glyphCache[id]; }
   // caselle troppo piccole per un simbolo: un pallino del colore della copertura
-  function drawDots(x, lvd, L, M, px) { if (mono()) { const by = {}; for (const h of lvd.hexes) if (!(h.cov == 7 || h.cov == 9 || (h.cnt && isWater(h)))) (by[TONE[h.cov]] = by[TONE[h.cov]] || []).push(h); const Q = canvasMedium(x, M); for (const c in by) Q.fill(L, by[c].filter(h => Q.on(L, h)), c); return; }
+  function drawDots(x, lvd, L, M, px) { if (mono() && st.shade) return; if (mono()) { const by = {}; for (const h of lvd.hexes) if (!(h.cov == 7 || h.cov == 9 || (h.cnt && isWater(h)))) (by[TONE[h.cov]] = by[TONE[h.cov]] || []).push(h); const Q = canvasMedium(x, M); for (const c in by) Q.fill(L, by[c].filter(h => Q.on(L, h)), c); return; }
     if (px < 3) return; const r = Math.max(1, px * 0.3), by = new Map();
     for (const h of lvd.hexes) { if (h.cov == 7 || h.cov == 9 || (h.cnt && isWater(h))) continue; const g = geo(L, h.q, h.r); if (!onScreen(g, M)) continue; const c = COV[h.cov][1]; (by.get(c) || by.set(c, []).get(c)).push(PC(g)); }
     for (const [c, list] of by) { x.fillStyle = c; x.beginPath(); for (const p of list) { x.moveTo(p.x + r, p.y); x.arc(p.x, p.y, r, 0, 7); } x.fill(); } }
@@ -370,5 +387,5 @@
     x.textAlign = "start";
   }
 
-  Object.assign(HM, { PCOL, draw, drawResult, hypso, rgb, setPalette, inkCanvas, INK_DEFS, SEPIA, hexColor, glyphURL, sceneSvg, canvasMedium, svgMedium, GLYPH, TEX, contourStep, mono });
+  Object.assign(HM, { PCOL, draw, drawResult, hypso, rgb, setPalette, inkCanvas, INK_DEFS, SEPIA, hexColor, glyphURL, sceneSvg, canvasMedium, svgMedium, GLYPH, TEX, contourStep, mono, greyOf });
 })();

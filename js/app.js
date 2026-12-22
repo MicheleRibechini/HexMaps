@@ -91,11 +91,13 @@
 
   // ---------------------------------------------------------------- livello di disegno: mappa a esagoni su canvas (draw.js la dipinge)
   const HexCanvas = L.Layer.extend({
-    onAdd(m) { this._c = L.DomUtil.create("canvas", "hexcanvas"); m.getPane("hex").appendChild(this._c); m.on("moveend zoomend resize viewreset", this._reset, this); m.on("zoomstart", this._hide, this); this._reset(); },
-    onRemove(m) { L.DomUtil.remove(this._c); m.off("moveend zoomend resize viewreset", this._reset, this); m.off("zoomstart", this._hide, this); },
-    _hide() { this._c.style.display = "none"; },
-    _reset(light) { light = light === true; const s = map.getSize(), dpr = window.devicePixelRatio || 1; L.DomUtil.setPosition(this._c, map.containerPointToLayerPoint([0, 0]));
-      this._c.width = s.x * dpr; this._c.height = s.y * dpr; this._c.style.width = s.x + "px"; this._c.style.height = s.y + "px"; this._c.style.display = "";
+    // zoom (v0.25): la mappa non si spegne. Durante l'animazione il disegno gia' fatto si ingrandisce insieme allo sfondo; alla fine si ridisegna una volta sola, nello stesso fotogramma
+    onAdd(m) { this._c = L.DomUtil.create("canvas", "hexcanvas leaflet-zoom-animated"); m.getPane("hex").appendChild(this._c); m.on("moveend resize", this._reset, this); m.on("zoomanim", this._anim, this); m.on("zoom", this._follow, this); this._reset(); },
+    onRemove(m) { L.DomUtil.remove(this._c); m.off("moveend resize", this._reset, this); m.off("zoomanim", this._anim, this); m.off("zoom", this._follow, this); },
+    _anim(e) { if (this._ll) L.DomUtil.setTransform(this._c, map._latLngToNewLayerPoint(this._ll, e.zoom, e.center), map.getZoomScale(e.zoom, this._z)); },
+    _follow() { this._anim({ zoom: map.getZoom(), center: map.getCenter() }); },
+    _reset(light) { if (map._animatingZoom) return; light = light === true; const s = map.getSize(), dpr = window.devicePixelRatio || 1; this._ll = map.containerPointToLatLng([0, 0]); this._z = map.getZoom(); L.DomUtil.setPosition(this._c, map.containerPointToLayerPoint([0, 0]));
+      this._c.width = s.x * dpr; this._c.height = s.y * dpr; this._c.style.width = s.x + "px"; this._c.style.height = s.y + "px";
       const x = this._c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); HM.draw(x, s, light); }
   });
   // scala dei livelli a destra: il livello scelto, il livello in uso, i livelli della mappa pronta; il nome del livello compare per un attimo quando cambia
@@ -114,7 +116,7 @@
     if (L > 1) for (const [q, r] of H.children(0, 0)) { const cs = H.corners(L - 1, q, r); for (let e = 0; e < 6; e++) { const [dq, dr] = H.EDGE_NB[e], [pq, pr] = H.parent(q + dq, r + dr); if (pq || pr) segs.push([cs[e], cs[(e + 1) % 6]]); } }
     H.setOrigin(o[0], o[1]); return { L, hex, segs }; }
   // ---- MODALITA' DEL CURSORE (v0.24): Esplora (mano), Cartografo (penna), Ispeziona (lente). Trascinare, rotella, Ctrl, Shift e clic destro sono uguali in tutte
-  const touch = matchMedia("(hover: none)").matches, modeNow = () => st.hand ? "explore" : st.mode;
+  const touch = matchMedia("(hover: none)").matches, modeNow = () => st.hand || st.drag ? "explore" : st.mode;
   const updTpl = () => { const at = st.pin || (touch ? map.getCenter() : st.mouse), on = modeNow() == "carto" || (st.pin && st.pin.zone); st.tpl = on && !st.gridOn && at && !st.trip.pts.length ? tplAt(at.lat, at.lng) : null; };
   // la casella disegnata sotto un punto, al livello mostrato (null fuori dai dati)
   function cellAt(lat, lng) { const R = st.res; if (!R || st.step != 7) return null; const L = curLevel(), [q, r] = H.fromLatLng(L, lat, lng), k = H.key(q, r); let lvd = R.lv[L];
@@ -134,6 +136,9 @@
   // un clic col mouse non lascia il fuoco sul pulsante: altrimenti la barra spaziatrice lo ripreme invece di dare la mano (da tastiera il fuoco resta)
   document.addEventListener("click", e => { const b = e.detail > 0 && e.target.closest && e.target.closest("button"); if (b) b.blur(); });
   const hand = on => { if (!!st.hand == on) return; st.hand = on; modeUI(); updTpl(); updHover(); reqRedraw(); };
+  // trascinare la mappa e' come tenere la barra spaziatrice: mano finche' si trascina, poi torna lo strumento scelto
+  const dragHand = on => { if (!!st.drag == on) return; st.drag = on; modeUI(); updTpl(); updHover(); reqRedraw(); };
+  map.on("dragstart", () => dragHand(true)); map.on("dragend", () => dragHand(false));
   document.addEventListener("keydown", e => { if (e.ctrlKey || e.altKey || e.metaKey || $("howto").open) return;
     if (e.key == "Escape") { if (typing(e) && e.target.tagName != "BUTTON") return; if (!$("ctx").hidden) $("ctx").hidden = true; else if (st.pin) map.closePopup(); else if (!$("debug").hidden) $("debug").hidden = true; else setMode("explore"); return; }
     if (typing(e) && (e.target.tagName != "BUTTON" || e.key == " " || e.key == "Enter")) return; if (e.key == " ") { e.preventDefault(); hand(true); return; } const m = { 1: "explore", 2: "carto", 3: "inspect" }[e.key]; if (m) setMode(m); });
@@ -256,7 +261,7 @@
   // ---------------------------------------------------------------- pannello Debug: tutto cio' che va ancora tarato. Si togliera' nella versione finale
   $("dbgbtn").onclick = () => { $("debug").hidden = !$("debug").hidden; debugInfo(); }; $("dbgclose").onclick = () => { $("debug").hidden = true; };
   const pick = (id, get, set) => { const bs = [...$(id).children], ui = () => bs.forEach(b => b.classList.toggle("on", b.dataset.v == get())); bs.forEach(b => b.onclick = () => { set(b.dataset.v); ui(); $("legend").dataset.h = ""; legend(); redraw(); }); ui(); };
-  pick("dbgsrc", () => st.src, v => { st.src = v; applySource(st.res); debugInfo(); }); pick("dbgfield", () => st.field, v => { st.field = v; });
+  pick("dbgsrc", () => st.src, v => { st.src = v; applySource(st.res); debugInfo(); }); pick("dbgshade", () => st.shade ? "grigi" : "curve", v => { st.shade = v == "grigi"; });
   $("dbgfit").value = st.fit; $("dbgfit").oninput = e => { st.fit = +e.target.value; redraw(); }; $("dbgarm").value = st.yArm; $("dbgarm").oninput = e => { st.yArm = +e.target.value; redraw(); };
   // confronto A/B: cosa cambia sulla mappa pronta quando i livelli alti vengono dai figli
   function debugInfo() { const R = st.res, el = $("dbgcmp"); if (!R) { el.textContent = "Serve una mappa ricostruita: il cambio è immediato, senza ricalcolo."; return; }
@@ -296,7 +301,7 @@
       if (st.view == "pace") { title = "Il colore dice la marcia"; base = Object.values(PACE).map(p => sw(p[2], `${p[0]}${p[1] ? " " + fmt(p[1], 1) + " km/h" : ""}`)); }
       else if (st.view == "elev") { title = "Quota media"; base = [sw("#2e6e50", `${fmt(st.res.eMin)} m`), sw("#c8c88c", "media"), sw("#f5f5f5", `${fmt(st.res.eMax)} m`)]; }
       else if (st.view == "ter") { title = "Il colore dice la pendenza media"; base = TER.map((t, i) => sw(t[1], `${t[0]}${i < 3 ? " &lt; " + t[2] + "%" : ""}`)); }
-      else if (st.style == "B" && HM.mono()) { title = "Bianco e nero: conta solo la forma"; base = [7, 1, 2, 3, 4, 5, 8].map(k => `<span><img src="${glyphURL(k)}" width="22" height="22" alt=""> ${COV[k][0]}</span>`); }
+      else if (st.style == "B" && HM.mono()) { title = st.shade ? "Il grigio dice la quota, la forma la copertura" : "Bianco e nero: conta solo la forma"; base = (st.shade ? [0, 250, 500, 1000, 1700, 2500].map(e => sw(HM.greyOf(e), fmt(e) + " m")) : []).concat([7, 1, 2, 3, 4, 5, 8].map(k => `<span><img src="${glyphURL(k)}" width="22" height="22" alt=""> ${COV[k][0]}</span>`)); }
       else if (st.style == "B") { title = "Il colore dice la quota, pallino o icona la copertura"; base = [0, 250, 500, 800, 1200, 1800].map(e => sw(rgb(hypso(e)), e ? fmt(e) + " m" : "0 m")).concat([7, 1, 2, 3, 4, 5, 8].map(k => `<span>${k == 7 ? "" : `<i style="background:${COV[k][1]};border-radius:50%" title="pallino quando le caselle sono piccole"></i>`}<img src="${glyphURL(k)}" width="20" height="20" alt=""> ${COV[k][0]}</span>`)); }
       else { title = "Il colore dice la copertura"; const present = new Set(); for (const h of st.res.lv[resLevel()].hexes) present.add(h.cov); if (present.has(9)) present.add(7); present.delete(9); present.delete(0); base = COV.map((c, i) => present.has(i) ? sw(c[1], c[0]) : "").filter(Boolean); }
       // elementi per categoria, con un titoletto: Acque, Vie, Pendenza, Insediamenti (nessun nome ripetuto tra titolo e voce)
@@ -305,7 +310,7 @@
         st.show.roads ? grp("Vie", [ic("main", "Strada")].concat(st.show.paths ? [ic("path", "Sentiero")] : [])) : "",
         st.show.slope && st.view == "cov" ? grp("Pendenza", [ic("cliff", "Ostacolo"), ic("acc", "Intralcio")]) : "",
         st.show.rivers || (st.show.slope && st.view == "cov") ? grp("Verso della discesa", [`<span>${HM.mono() ? IC.cur : (st.show.rivers ? IC.cur : "") + (st.show.slope && st.view == "cov" ? IC.curs : "")} Corrente</span>`]) : "",
-        st.show.contour && st.view == "cov" && st.style == "B" && curLevel() >= st.res.Lmin ? grp("Quota", [ic("contour", `Curva di livello, ogni ${fmt(contourStep(st.res.lv[resLevel()]))} m`)]) : "",
+        st.show.contour && !(HM.mono() && st.shade) && st.view == "cov" && st.style == "B" && curLevel() >= st.res.Lmin ? grp("Quota", [ic("contour", `Curva di livello, ogni ${fmt(contourStep(st.res.lv[resLevel()]))} m`)]) : "",
         st.show.towns ? grp("Insediamenti", [ic("town", "Città"), ic("vil", "Villaggio")]) : ""].filter(Boolean);
       html = `<div class="lg"><b>${title}</b>${base.join("")}</div>${el.length ? `<div class="lg"><b>Elementi</b>${el.join("")}</div>` : ""}`;
     }
@@ -406,7 +411,7 @@
   }
 
   // stato iniziale
-  const VERSION = "0.24"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
+  const VERSION = "0.25"; $("ver").textContent = "v" + VERSION; // una build = una versione (anche nel README e nel tag git)
   // link diretto: #centro=lat,lng&zona=L7:q:r
   { const h = location.hash, c = h.match(/centro=(-?[\d.]+),(-?[\d.]+)/), m = h.match(/zona=L(\d+):(-?\d+):(-?\d+)/);
     if (c) H.setOrigin(+c[1], +c[2]);

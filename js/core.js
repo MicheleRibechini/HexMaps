@@ -7,7 +7,7 @@
   const st = {
     mode: "explore", // modalita' del cursore (v0.24): explore (mano), carto (penna), inspect (lente)
     L: { zone: 0, view: 0 }, // due livelli scelti, uno per mestiere: taglia della zona (Cartografo) e livello delle caselle (Ispeziona). 0 = «A», segue lo zoom
-    src: "figli", field: "solchi", fit: 0.22, // prove del pannello Debug: da dove vengono i livelli alti, tratteggio dei campi, raggio dei simboli
+    src: "figli", shade: true, fit: 0.22, // prove del pannello Debug: da dove vengono i livelli alti, quota in grigi, raggio dei simboli
     yArm: 0.22, gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7, style: "B",
     view: "cov", show: { rivers: true, roads: true, paths: true, towns: true, slope: true, contour: true, hedges: false }, color: "elev", pal: "mono", sepia: false, route: null, trip: { pts: [] }, opacity: 1,
     live: null, overlay: null // il calcolo dal vivo (generazione) e il passo mostrato (interfaccia)
