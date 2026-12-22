@@ -58,7 +58,7 @@ La legenda in basso ripete sempre cosa c'è sullo schermo.
 | Elemento | Da che cosa dipende |
 |:--|:--|
 | Fiumi | L'acqua scende verso il punto più basso; dove il bacino a monte è abbastanza grande nasce un corso d'acqua. Navigabile se il bacino è grande e la pendenza minima. |
-| Laghi e mare | Superfici piatte del rilievo, più basse delle rive; mare = quota zero collegata al bordo. Il suolo allagato diventa acqua. |
+| Laghi e mare | Superfici piatte del rilievo, più basse delle rive; mare = quota zero o meno collegata al bordo; una conca chiusa sotto il livello del mare (mar Morto) è terra. Il suolo allagato diventa acqua. |
 | Umidità del suolo | Quattro classi: arido, medio, umido, allagato. Dall'altezza sul fiume più vicino e dalla forma del terreno. |
 | Città e villaggi | Densità e quota urbana dell'epoca dicono quanta gente; i siti migliori (piani, difendibili, vicini a terra buona, acqua, confluenze, coste) dicono dove. |
 | Terra aperta | Più gente, più terra aperta. Si apre prima quella fertile, poco ripida e vicina ai villaggi in ore di cammino. |

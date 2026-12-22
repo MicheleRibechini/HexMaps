@@ -20,6 +20,22 @@
     cache.set(k, p); if (cache.size > 400) cache.delete(cache.keys().next().value);
     p.catch(() => cache.delete(k)); return p;
   }
+  // CONCHE SOTTO IL LIVELLO DEL MARE (v0.27): mar Morto, Death Valley, Turpan, Qattara. Nel rilievo largo una regione sotto 0,3 m che non tocca il bordo e' terra se
+  // misura tra 500 e 25.000 km² e non scende oltre 600 m: la terra emersa piu' bassa del mondo e' a -430 m circa, quindi piu' giu' e' fondale (Marmara -1.300 m).
+  // Sotto i 500 km² (o 30 celle) sono pezzi di fiordi e porti staccati dalla cella grossa; sopra i 25.000 sono mari chiusi (Caspio). Un mare chiuso dentro il riquadro (Marmara) resta mare.
+  // Entro 15 km dal mare aperto puo' essere un golfo con lo stretto piu' sottile della cella (Limfjord, Eubea): si lascia com'e'.
+  // Con celle oltre 5 km il rilievo largo non distingue: non si guarda. Maschera: 1 = conca, 2 = il suo punto piu' basso, 3 = mare certo
+  const LOW = 0.3, floorSea = G => { for (let i = 0; i < G.dem.length; i++) if (!(G.low && G.low[i] && G.low[i] < 3) && G.dem[i] < -5) G.dem[i] = -5; return G; };
+  function lowParts(G, each) { const { w, h, dem } = G, seen = new Uint8Array(w * h);
+    for (let s = 0; s < dem.length; s++) { if (seen[s] || dem[s] > LOW) continue; const comp = [s]; seen[s] = 1; let min = 0, edge = false;
+      for (let k = 0; k < comp.length; k++) { const i = comp[k], r = (i / w) | 0, c = i % w; if (dem[i] < min) min = dem[i]; if (!r || !c || r == h - 1 || c == w - 1) edge = true;
+        for (let a = Math.max(0, r - 1); a <= Math.min(h - 1, r + 1); a++) for (let b = Math.max(0, c - 1); b <= Math.min(w - 1, c + 1); b++) { const j = a * w + b; if (!seen[j] && dem[j] <= LOW) { seen[j] = 1; comp.push(j); } } }
+      each(comp, min, edge); } }
+  // il fondo della conca (il 2% piu' basso) e' il punto dove l'acqua si ferma: da li' non esce
+  function markLow(G, comp) { G.low = G.low || new Uint8Array(G.w * G.h); const e = Float32Array.from(comp, i => G.dem[i]).sort()[Math.floor(comp.length * 0.02)]; for (const i of comp) G.low[i] = G.dem[i] <= e ? 2 : 1; }
+  function basins(C, cm) { if (cm > 5000) return; const parts = [], open = new Uint8Array(C.w * C.h); lowParts(C, (comp, min, edge) => { const km2 = comp.length * cm * cm / 1e6; if (edge || km2 > 25000 || min < -600) for (const i of comp) open[i] = 1; if (!edge && comp.length >= 30 && km2 >= 500) parts.push([comp, km2, min]); });
+    const R = Math.ceil(15000 / cm), near = comp => comp.some(i => { const r = (i / C.w) | 0, c = i % C.w; for (let a = Math.max(0, r - R); a <= Math.min(C.h - 1, r + R); a++) for (let b = Math.max(0, c - R); b <= Math.min(C.w - 1, c + R); b++) if (open[a * C.w + b]) return true; return false; });
+    parts.forEach(([comp, km2, min]) => { if (km2 <= 25000 && min > -600) { if (!near(comp)) markLow(C, comp); } else { C.low = C.low || new Uint8Array(C.w * C.h); for (const i of comp) C.low[i] = 3; } }); }
   async function demGrid(z, W, S, E, N, onTile) { // onTile(griglia parziale, riquadro del pezzo arrivato): il rilievo si disegna mentre arriva
     const px0 = Math.floor(lon2px(W, z)), px1 = Math.ceil(lon2px(E, z)), py0 = Math.floor(lat2py(N, z)), py1 = Math.ceil(lat2py(S, z));
     const w = px1 - px0, h = py1 - py0, out = new Float32Array(w * h), jobs = [], n = 2 ** z; let got = 0;
@@ -27,7 +43,7 @@
     await Promise.all(jobs.map(async ([tx, ty]) => {
       const t = await tile(z, ((tx % n) + n) % n, ty);
       for (let yy = 0; yy < 256; yy++) { const gy = ty * 256 + yy - py0; if (gy < 0 || gy >= h) continue;
-        for (let xx = 0; xx < 256; xx++) { const gx = tx * 256 + xx - px0; if (gx < 0 || gx >= w) continue; out[gy * w + gx] = Math.max(-5, t[yy * 256 + xx]); } }
+        for (let xx = 0; xx < 256; xx++) { const gx = tx * 256 + xx - px0; if (gx < 0 || gx >= w) continue; out[gy * w + gx] = t[yy * 256 + xx]; } }
       if (onTile) onTile({ w, h, dem: out, z, px0, py0 }, tx * 256 - px0, ty * 256 - py0, ++got / jobs.length);
     }));
     return { w, h, dem: out, px0, py0, z };
@@ -68,7 +84,11 @@
     while (zc > zc0 && cnt(zc) > 36) zc--;
     log(`Scarico il rilievo largo per i fiumi da monte (zoom ${zc})…`);
     try {
-      const C = await demGrid(zc, W - pad, Math.min(79, Math.max(-80, S - pad)), E + pad, Math.max(-79, Math.min(80, N + pad)), opt.onWide), cmc = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** zc, hc = await (opt.hydro || G.hydroCore)(C.dem, C.w, C.h); // opt.hydro: lo stesso calcolo in un worker, la pagina non si ferma
+      const C = await demGrid(zc, W - pad, Math.min(79, Math.max(-80, S - pad)), E + pad, Math.max(-79, Math.min(80, N + pad)), opt.onWide), cmc = 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** zc, fz = 2 ** (z - zc); basins(C, cmc);
+      if (C.low) { let dry = false; lowParts(Gd, comp => { let n = 0, m = 0; for (const i of comp) { const r = Math.floor((Gd.py0 + (i / Gd.w | 0)) / fz) - C.py0, c = Math.floor((Gd.px0 + i % Gd.w) / fz) - C.px0; if (r >= 0 && c >= 0 && r < C.h && c < C.w ) { const v = C.low[r * C.w + c]; if (v == 3) m++; else if (v) n++; } }
+        if (n * 2 > comp.length) { markLow(Gd, comp); dry = true; } else if (m * 2 > comp.length) { Gd.low = Gd.low || new Uint8Array(Gd.w * Gd.h); for (const i of comp) Gd.low[i] = 3; } }); A.low = Gd.low; if (dry) log("Conca sotto il livello del mare, chiusa: è terra, non mare."); }
+      floorSea(Gd); floorSea(C);
+      const hc = await (opt.hydro || G.hydroCore)(C.dem, C.w, C.h, C.low); // opt.hydro: lo stesso calcolo in un worker, la pagina non si ferma
       const acc = new Float32Array(C.w * C.h).fill(1); for (let k = 0; k < acc.length; k++) { const i = hc.order[k]; if (hc.recv[i] >= 0) acc[hc.recv[i]] += acc[i]; }
       const f = 2 ** (z - zc), toF = i => { const r = (i / C.w) | 0, c = i % C.w; return [((C.py0 + r + .5) * f) - Gd.py0, ((C.px0 + c + .5) * f) - Gd.px0]; };
       const inside = ([r, c]) => r >= 0 && c >= 0 && r < Gd.h && c < Gd.w, res = new Map();
@@ -80,7 +100,7 @@
         if (best >= 0) res.set(best, Math.max(res.get(best) || 0, km2)); }
       A.inflow = [...res.entries()];
       if (A.inflow.length) log(`Fiumi in entrata: ${A.inflow.map(x => Math.round(x[1]).toLocaleString("it") + " km²").join(", ")}`);
-    } catch (e) { log("Contesto per i fiumi non disponibile: " + e.message); }
+    } catch (e) { floorSea(Gd); log("Contesto per i fiumi non disponibile: " + e.message); }
     if (opt.osm) { log("Chiedo le località a OpenStreetMap…");
       try { const els = await overpass(S, W, N, E);
         // pesi storici (ipotesi): mura e cattedrali 3, castelli e abbazie 2, forti 1, chiese storiche, manieri, torri e siti archeologici 0,5

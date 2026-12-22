@@ -102,7 +102,7 @@
   // nomi in una parola. Mare e acque interne sono un concetto solo (Acqua): il motore li tiene distinti (fiumi, navigazione), la mappa no
   // v0.20: niente piu' copertura «Abitato» (doppione di Citta'/Villaggio). La classe 0 resta solo nel dettaglio fine (edifici OSM) e si chiama Villaggio
   const COV = [["Villaggio", "#6e2a2a"], ["Campo", "#f0d978"], ["Frutteto", "#b98fcb"], ["Prato", "#bfe08a"], ["Landa", "#d8b49c"],
-    ["Bosco", "#2f7a3e"], ["Palude", "#7cbfae"], ["Acqua", "#4f8fd6"], ["Roccia", "#b4b4b4"], ["Acqua", "#4f8fd6"], ["Ghiaccio", "#8fc8e3"], ["Sabbia", "#d9a95b"]];
+    ["Bosco", "#2f7a3e"], ["Palude", "#7cbfae"], ["Acqua", "#4f8fd6"], ["Roccia", "#b4b4b4"], ["Mare", "#4f8fd6"], ["Ghiaccio", "#8fc8e3"], ["Sabbia", "#d9a95b"]];
   // uso che deriva dalla copertura (solo nella scheda della casella e nei calcoli)
   const USE = ["case, botteghe, orti", "grano e altri cereali", "vino, olio, frutta", "fieno e pascolo", "pascolo magro, legna minuta", "legna, ghiande e castagne, pascolo in bosco", "canne, pesca, caccia", "pesca, trasporto", "pietra", "pesca, trasporto", "nessuno (valichi d'estate)", "pesca, sale, pascolo magro sulle dune"];
   const NC = COV.length, covOf = (S, i) => { const c = S.cls[i]; return c == 7 && S.sea[i] ? 9 : c == 9 ? 10 : c == 10 ? 11 : c; }; // motore: 9 ghiaccio, 10 sabbia

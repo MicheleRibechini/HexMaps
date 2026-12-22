@@ -45,8 +45,10 @@ function distT(mask,W,H){const N=W*H,d=new Float32Array(N);for(let i=0;i<N;i++)d
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let v=d[i];if(c>0)v=Math.min(v,d[i-1]+1);if(r>0){v=Math.min(v,d[i-W]+1);if(c>0)v=Math.min(v,d[i-W-1]+1.414);if(c<W-1)v=Math.min(v,d[i-W+1]+1.414)}d[i]=v}
   for(let r=H-1;r>=0;r--)for(let c=W-1;c>=0;c--){const i=r*W+c;let v=d[i];if(c<W-1)v=Math.min(v,d[i+1]+1);if(r<H-1){v=Math.min(v,d[i+W]+1);if(c<W-1)v=Math.min(v,d[i+W+1]+1.414);if(c>0)v=Math.min(v,d[i+W-1]+1.414)}d[i]=v}return d}
 // ---------- idrologia: riempimento conche, direzioni D8, ordine dall'alto
-function hydroCore(dem,W,H,noSeed,tick){const N=W*H,f=new Float32Array(dem),done=new Uint8Array(N),hp=new Heap();
-  for(let r=0;r<H;r++)for(let c=0;c<W;c++)if(r==0||c==0||r==H-1||c==W-1){const i=r*W+c;if(noSeed&&noSeed[i])continue;hp.push(dem[i],i);done[i]=1}
+// sinks: 2 = fondo di una conca sotto il livello del mare, dove l'acqua si ferma senza uscire
+function hydroCore(dem,W,H,sinks,noSeed,tick){const N=W*H,f=new Float32Array(dem),done=new Uint8Array(N),hp=new Heap();
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++)if(r==0||c==0||r==H-1||c==W-1){const i=r*W+c;if(noSeed&&noSeed[i]==1)continue;hp.push(dem[i],i);done[i]=1}
+  if(sinks)for(let i=0;i<N;i++)if(sinks[i]==2&&!done[i]){hp.push(dem[i],i);done[i]=1}
   let np=0;while(hp.size){if(tick&&(++np&2047)==0)tick(done);const i=hp.pop(),z=hp.lastKey,r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(done[j])continue;done[j]=1;let nz=dem[j];if(nz<=z)nz=z+0.002;f[j]=nz;hp.push(nz,j)}}
   const recv=new Int32Array(N).fill(-1);
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const i=r*W+c;let best=0,b=-1;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const s=(f[i]-f[rr*W+cc])/DD[k];if(s>best){best=s;b=rr*W+cc}}recv[i]=b}
@@ -57,7 +59,7 @@ const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1
 // log: testo; snap: fotografia di un passo finito; live(tipo, dati): stato PARZIALE del calcolo, mandato mentre il ciclo gira (v0.23)
 function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   const K=Object.assign({},KNOBS,T.k||{});
-  const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,S={A,T},ckm=cm*cm/1e6;
+  const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,low=A.low,S={A,T},ckm=cm*cm/1e6;
   // fotogrammi del calcolo: maschera ridotta (lato <= 420), al massimo una ogni 110 ms; ogni blocco prende il valore piu' alto (i fiumi sottili restano)
   let tLive=0;const due=()=>{const t=Date.now();if(t-tLive<110)return false;tLive=t;return true},qL=Math.max(1,Math.ceil(Math.max(W,H)/420)),wL=Math.ceil(W/qL),hL=Math.ceil(H/qL);
   const frame=(kind,val)=>{const m=new Uint8Array(wL*hL);for(let r=0;r<H;r++){const o=((r/qL)|0)*wL;for(let c=0;c<W;c++){const v=val(r*W+c),j=o+((c/qL)|0);if(v>m[j])m[j]=v}}live("mask",{kind,m,w:wL,h:hL})};
@@ -66,7 +68,7 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   // in una finestra quasi tutta mare, prende il valore della mediana. Due passate, per le macchie di 2-3 pixel. Le cime vere sono larghe: restano
   {const tol=Math.max(40,2*cm),win=new Float32Array(25);let fixed=0;
    for(let pass=0;pass<2;pass++){const src=dem.slice();
-    for(let r=0;r<H;r++){if(due())live("row",{f:(pass*H+r)/(2*H)});for(let c=0;c<W;c++){let n=0,sea=0,lo=Infinity,hi=-Infinity;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const v=src[rr*W+Math.min(W-1,Math.max(0,c+dx))];win[n++]=v;if(v<=0)sea++;if(v<lo)lo=v;if(v>hi)hi=v}}
+    for(let r=0;r<H;r++){if(due())live("row",{f:(pass*H+r)/(2*H)});for(let c=0;c<W;c++){let n=0,sea=0,lo=Infinity,hi=-Infinity;for(let dy=-2;dy<=2;dy++){const rr=Math.min(H-1,Math.max(0,r+dy));for(let dx=-2;dx<=2;dx++){const j=rr*W+Math.min(W-1,Math.max(0,c+dx)),v=src[j];win[n++]=v;if(v<=0&&!(low&&low[j]&&low[j]<3))sea++;if(v<lo)lo=v;if(v>hi)hi=v}}
      const i=r*W+c,z=src[i];if(z-lo<=tol&&hi-z<=tol&&!(z>0&&sea>=18))continue; // la mediana sta tra minimo e massimo: qui non puo' staccarsi
      const med=win.subarray(0,n).sort()[n>>1];
      if(Math.abs(z-med)>tol||(z>0&&sea>=18&&z-med>5)){dem[i]=med;fixed++}}}}
@@ -90,15 +92,15 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   const noSeed=new Uint8Array(N);
   for(const[i0]of(A.inflow||[])){const r0=(i0/W)|0,c0=i0%W,z0=dem[i0],R0=Math.round(4000/cm);
     for(let r=Math.max(0,r0-R0);r<=Math.min(H-1,r0+R0);r++)for(let c=Math.max(0,c0-R0);c<=Math.min(W-1,c0+R0);c++){const i=r*W+c;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<z0+5)noSeed[i]=1}}
-  const{f,recv,order}=hydroCore(dem,W,H,noSeed,done=>{if(due())frame("flood",i=>done[i])});
+  const{f,recv,order}=hydroCore(dem,W,H,low,noSeed,done=>{if(due())frame("flood",i=>done[i])});
   const acc=new Float32Array(N).fill(1);for(const[i,k]of(A.inflow||[]))acc[i]+=k/ckm;const thr=K.river/ckm;
   // l'acqua scende dalle quote alte alle basse: i fiumi crescono da monte a valle, 14 fotogrammi lungo il ciclo
   {const cut=Math.ceil(N/14);for(let k=0;k<N;k++){const i=order[k];if(recv[i]>=0)acc[recv[i]]+=acc[i];if(k%cut==cut-1)frame("rivers",j=>acc[j]>=thr?1:0)}}
   const stream=new Uint8Array(N),hand=new Float32Array(N),ref=new Float32Array(N);
   for(let i=0;i<N;i++)stream[i]=acc[i]>=thr;
   for(let k=N-1;k>=0;k--){const i=order[k];ref[i]=(stream[i]||recv[i]<0)?dem[i]:ref[recv[i]];hand[i]=dem[i]-ref[i]}
-  const sea=new Uint8Array(N),q=[];for(let i=0;i<N;i++){const r=(i/W)|0,c=i%W;if((r==0||c==0||r==H-1||c==W-1)&&dem[i]<=0.3){sea[i]=1;q.push(i)}}
-  while(q.length){const i=q.pop(),r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(!sea[j]&&dem[j]<=0.3){sea[j]=1;q.push(j)}}}
+  const sea=new Uint8Array(N),q=[];for(let i=0;i<N;i++){const r=(i/W)|0,c=i%W;if(dem[i]<=0.3&&(low&&low[i]?low[i]==3:r==0||c==0||r==H-1||c==W-1)){sea[i]=1;q.push(i)}}
+  while(q.length){const i=q.pop(),r=(i/W)|0,c=i%W;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc;if(!sea[j]&&dem[j]<=0.3&&!(low&&low[j]&&low[j]<3)){sea[j]=1;q.push(j)}}}
   // isolotti di pochi pixel in mare (v0.20): sotto 2 ha e circondati solo dal mare sono errori del rilievo o scogli: diventano mare
   {const seen=new Uint8Array(N),maxC=Math.max(4,20000/(cm*cm));let gone=0;
    for(let s0=0;s0<N;s0++){if(sea[s0]||seen[s0])continue;const comp=[s0];seen[s0]=1;let edge=false,big=false;

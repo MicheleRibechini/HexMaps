@@ -115,6 +115,9 @@ def extremes(b, url):
     ctx = b.new_context(viewport={"width": 1500, "height": 950}); pg = page(ctx, url); J = pg.evaluate
     for name, la, lo, L in (("oceano", 30, -40, 6), ("antimeridiano", -16.8, 179.98, 6), ("Svalbard", 78.2, 15.6, 6), ("Antartide", -78, 160, 6), ("mar Morto", 31.5, 35.45, 6), ("equatore", -.2, -78.5, 7), ("zona L1", *SIENA, 1), ("zona L10", *SIENA, 10)):
         J("()=>{__hexmaps.st.res=null}"); J("([a,o,L])=>__hexmaps.rebuild(a,o,L)", [la, lo, L]); finish(pg, 0); why = J(HEALTH); ok("zona estrema: " + name, not why, why and why + " · " + J(LAST))
+    COVAT = "([a,o,L])=>{const H=HM.H,[q,r]=H.fromLatLng(L,a,o),h=__hexmaps.st.res.lv[L].hexes.find(x=>x.q==q&&x.r==r);return HM.COV[h.cov][0]}"
+    for name, la, lo, L, want in (("mar Morto: acqua chiusa, non mare", 31.5, 35.48, 5, ["Acqua"]), ("Gerico a -250 m: terra", 31.86, 35.48, 5, ["Campo", "Prato", "Bosco", "Frutteto", "Landa"]), ("Marmara: mare", 40.7, 28, 7, ["Mare"]), ("Garda: lago, non mare", 45.6, 10.68, 5, ["Acqua"])):
+        J("([a,o])=>__hexmaps.rebuild(a,o,6)", [la, lo]); finish(pg, 0); got = J(COVAT, [la, lo, L]); ok(name, got in want, got)
     J("()=>{__hexmaps.st.res=null}"); J("__hexmaps.rebuild(89.5,0,6)"); finish(pg, 0); ok("al polo lo dice", "85°" in J(LAST), J(LAST))
     m = []
     for _ in range(8): J("__hexmaps.rebuild(43.3188,11.3308,4)"); finish(pg, 0); m.append(J("performance.memory.usedJSHeapSize/1e6|0"))
