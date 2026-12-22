@@ -63,7 +63,7 @@
   // A «rilievo»: ogni livello dal rilievo della sua fascia. B «figli»: dal basso verso l'alto, una casella con tutti e 25 i figli prende la loro media, e il rilievo resta
   // solo dove i figli non ci sono. Si media cio' che si puo' mediare (copertura, quota, pendenza, abitanti); fiumi, strade e verso dell'acqua sono una rete e restano
   // quelli del livello. I valori del rilievo si tengono da parte (h.rel): si passa da A a B e ritorno senza ricalcolare
-  const KEEP = ["cnt", "elev", "slope", "pop", "town", "townPop", "name", "cov", "ter", "pace"];
+  const KEEP = ["cnt", "elev", "slope", "pop", "town", "townPop", "name", "cov", "ter", "pace"], KEEP1 = ["cnt", "cov", "pace"]; // KEEP1: al livello piu' basso cambia solo la copertura
   // classe, terreno e marcia di una casella dai suoi dati
   function classify(h) { const t = h.n || 1; let best = 1, bv = -1; for (let k = 1; k < NC; k++) if (h.cnt[k] > bv) { bv = h.cnt[k]; best = k; } // la piu' presente; l'abitato e' un simbolo (settle)
     h.cov = best; h.ter = terOf(h.slope);
@@ -72,15 +72,15 @@
     h.pace = f(7) + f(9) >= 0.5 || f(10) >= 0.5 ? "ostacolo" : h.road >= 2 ? "normale" : (h.slope >= 45 || f(8) >= 0.5) ? "ostacolo" : (h.slope >= 20 || closed >= 0.5) ? "lenta" : "normale"; }
   function applySource(R) { if (!R) return; R.cmp = [];
     for (let L = R.Lmin; L <= R.Lsel; L++) for (const h of R.lv[L].hexes) if (h.rel) { Object.assign(h, h.rel); h.rel = null; }
-    if (st.src != "figli") return; 
+    if (st.src != "figli") return;
     for (let L = R.Lmin; L <= R.Lsel; L++) { const lvd = R.lv[L], low = R.lv[L - 1], buf = new Float32Array(lvd.hexes.length * NC), cmp = { L, n: 0, cov: 0, elev: 0, slope: 0, of: lvd.hexes.length };
       for (const h of lvd.hexes) { let cnt = null, o = {};
         if (L == R.Lmin) { cnt = fineCount(R, L, h.q, h.r); if (!cnt) continue; } // dalle caselle L1: solo la copertura
         else { const kids = H.children(h.q, h.r).map(([q, r]) => low.hexes[low.idx.get(H.key(q, r))]); if (kids.some(k => !k || !k.n)) continue; if (low.band === lvd.band && !kids.some(k => k.rel)) continue; // stessa fascia: la casella e' gia' la somma dei figli
           cnt = new Array(NC).fill(0); o = { elev: 0, slope: 0, pop: 0, town: undefined, townPop: undefined, name: undefined }; let np = -1;
           for (const k of kids) { for (let c = 0; c < NC; c++) cnt[c] += k.cnt[c] / k.n / 25; o.elev += k.elev / 25; o.slope += k.slope / 25; o.pop += k.pop || 0; if (k.town) { o.town = true; if (!(o.townPop >= k.townPop)) { o.townPop = k.townPop; o.name = k.name; np = 1e18; } } else if (k.name && (k.pop || 0) > np) { np = k.pop || 0; o.name = k.name; } } }
-        h.rel = {}; for (const k of KEEP) h.rel[k] = h[k]; const at = cmp.n * NC; for (let c = 0; c < NC; c++) buf[at + c] = cnt[c] * h.n; h.cnt = buf.subarray(at, at + NC); Object.assign(h, o); classify(h);
-        cmp.n++; if (h.cov != h.rel.cov) cmp.cov++; cmp.elev += Math.abs(h.elev - h.rel.elev); cmp.slope += h.slope - h.rel.slope; }
+        h.rel = {}; for (const k of L == R.Lmin ? KEEP1 : KEEP) h.rel[k] = h[k]; const at = cmp.n * NC; for (let c = 0; c < NC; c++) buf[at + c] = cnt[c] * h.n; h.cnt = buf.subarray(at, at + NC); Object.assign(h, o); classify(h);
+        cmp.n++; if (h.cov != h.rel.cov) cmp.cov++; if (L > R.Lmin) { cmp.elev += Math.abs(h.elev - h.rel.elev); cmp.slope += h.slope - h.rel.slope; } }
       if (cmp.n) { cmp.elev /= cmp.n; cmp.slope /= cmp.n; R.cmp.push(cmp); } } }
   // il contorno esatto di una casella (unione dei discendenti) sporge fino al 25% oltre l'esagono regolare
   const bboxOf = ({ L, q, r }) => { const lats = [], lngs = [], Ld = Math.max(1, L - 2); for (const [a, b] of H.descendants(L, q, r, Ld)) for (const [la, lo] of H.corners(Ld, a, b)) { lats.push(la); lngs.push(lo); } return { S: Math.min(...lats), N: Math.max(...lats), W: Math.min(...lngs), E: Math.max(...lngs) }; };
@@ -122,7 +122,8 @@
           T.lat = c[0]; T.y = year; }
         live.push("base", { img: reliefImg({ w: A.w, h: A.h, dem: A.dem, z: A.grid.z, py0: A.grid.py0 }, 0, 0, Math.max(A.w, A.h)) });
         lg("Applico le regole…"); const t0 = performance.now();
-        const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, A, tok, live), (op, o) => { if (!tok.dead) live.push(op, o); }); chk();
+        const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, tok, live), (op, o) => { if (!tok.dead) live.push(op, o); }); chk();
+        for (const k of ["dem", "low", "flow", "arid", "warm", "clim"]) delete A[k]; // il motore li ha gia' usati: qui basta la griglia
         lg(`Regole applicate in ${((performance.now() - t0) / 1000).toFixed(1)} s. Passo agli esagoni…`); stepUI(5);
         const t1 = performance.now(); live.now("base", { img: rasterOf(5, S, null) });
         const R = await hexify(S, A, top, S.T, bot, live, f => { chk(); prog(88 + 12 * f); }); chk();
@@ -135,7 +136,7 @@
       }
       if (st.trip.pts.length > 1) trip();
       { const m = st.res.main, h = m.lv[m.Lsel].hexes[0], mx = Math.max(...h.cnt) / (h.n || 1); if (mx > 0.95) lg(`Attenzione: risultato quasi uniforme (${fmt(mx * 100)}% di una sola copertura). Controlla anno, densità e che il rilievo sia stato scaricato.`); }
-if (tok.late) { const R = st.res; forms.then(async els => { if (st.res !== R) return; if (!els) { log("OpenStreetMap non risponde: L1 e L2 restano dalle sole regole."); return; } const f = await fillFine(R.fine, els, () => { if (st.res !== R) throw new Error("annullato"); }); if (st.res !== R) return; R.fill = f; applySource(R); HM.debugInfo(); redraw(); log(`L1-L2: aggiunte ${fmt(els.length)} forme di OpenStreetMap.`); }).catch(e => { if (e.message != "annullato") console.error(e); }); }
+      if (tok.late) { const R = st.res; forms.then(async els => { if (st.res !== R) return; if (!els) { log("OpenStreetMap non risponde: L1 e L2 restano dalle sole regole."); return; } const f = await fillFine(R.fine, els, () => { if (st.res !== R) throw new Error("annullato"); }); if (st.res !== R) return; R.fill = f; applySource(R); HM.debugInfo(); redraw(); log(`L1-L2: aggiunte ${fmt(els.length)} forme di OpenStreetMap.`); }).catch(e => { if (e.message != "annullato") console.error(e); }); }
       // fine: la camera torna sulla zona (se l'utente non l'ha mossa), il livello e' il piu' fine che li' si legge, e il cursore passa a Ispeziona se l'utente non ha scelto altro
       if (!tok.moved) fitCell(sel.L, c[0], c[1], false); showLevel(); if (!tok.modeSet) HM.setMode("inspect");
       levelChanged(); updTpl(); selInfo(); HM.debugInfo(); lg(`Fatto: da L${st.res.Lmin - (st.res.fill ? P.nFine : 0)} a L${st.res.Lsel}. Shift + rotella o la scala a destra cambiano il livello mostrato.`);
@@ -149,7 +150,7 @@ if (tok.late) { const R = st.res; forms.then(async els => { if (st.res !== R) re
   function waitAnim() { const tick = () => { if (!st.gen || st.live || st.gen.res) return; redraw(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
   const stepUI = k => [...$("steps").children].forEach((bt, i) => { bt.classList.toggle("on", i == k); bt.classList.toggle("done", i < k); });
   // un passo finito diventa il fondo su cui si disegnano i fotogrammi del passo dopo
-  function snapStep(k, o, A, tok, live) { if (tok.dead) return; const S = snapStep.S = k == 1 ? { A } : snapStep.S; Object.assign(S, o); if (k == 1) S.A = { dem: o.dem, places: [] };
+  function snapStep(k, o, tok, live) { if (tok.dead) return; const S = tok.snap = tok.snap || {}; Object.assign(S, o); if (k == 1) S.A = { dem: o.dem, places: [] };
     live.push("base", { img: rasterOf(k, S, null) }); stepUI(k); }
   // rilievo in grigi (quota assoluta su scala di radice + ombreggiatura): stessa resa per un pezzo solo e per tutta l'area. tx, ty: angolo del pezzo nella griglia
   function reliefImg(G, tx, ty, n) { const x0 = Math.max(0, tx), y0 = Math.max(0, ty), x1 = Math.min(G.w, tx + n), y1 = Math.min(G.h, ty + n), w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), dem = G.dem, W = G.w, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
@@ -210,7 +211,7 @@ if (tok.late) { const R = st.res; forms.then(async els => { if (st.res !== R) re
       for (const [a, b, c] of lv[L].roads) { if (c > hexes[a].road) hexes[a].road = c; if (c > hexes[b].road) hexes[b].road = c; }
       hexes.forEach(h => { if (h.road >= 2 && h.pace == "lenta") h.pace = "normale"; });
     }
-    for (let L = Lmin + 1; L <= sel.L; L++) lv[L].pix = null; // servivano solo qui
+    for (let L = Lmin + 1; L <= sel.L; L++) lv[L].pix = null; S.slope = null; // servivano solo qui
     return { S, A, T, sel, Lmin, Lsel: sel.L, lv, eMin, eMax };
   }
 

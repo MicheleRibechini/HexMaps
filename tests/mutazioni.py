@@ -11,6 +11,7 @@ MUTANTI = [
     ("engine.js", "Math.min(1.6,Math.cbrt(flow[i]))", "1", "umido che segue il clima"),
     ("climate.js", "lapse: 5.5", "lapse: 6.5", "temperatura con la quota"),
     ("engine.js", "O.op[i]?0.7:1.3", "O.op[i]?0.72:1.3", "costo delle strade", "brest L8", (48.39, -4.49, 8)),
+    ("engine.js", "(cost?(ci+cost[j])/2:1)", "(cost?cost[j]:1)", "fatica tra due celle"),
     ("engine.js", "sum[(r1+1)*W1+c1+1]-sum[r0*W1+c1+1]-sum[(r1+1)*W1+c0]+sum[r0*W1+c0]==0", "true", "percorsi riusati anche se il costo è cambiato"),
     ("engine.js", "!(z>0&&sea>=18)", "true", "isolotti nella pulizia del rilievo", "brest L8", (48.39, -4.49, 8)),
     ("grid.js", "oq < bk[1]", "oq > bk[1]", "spareggio tra padri"),

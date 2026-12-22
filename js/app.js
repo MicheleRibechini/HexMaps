@@ -4,7 +4,7 @@
   const HM = window.HM, { H, D, $, fmt, esc, st, log, map, redraw, reqRedraw, mpp, autoLevel, autoView, selLevel, curLevel, resLevel, zoneLevel, lvKey, isWater, cellBounds, elevOf,
     COV, USE, TER, PACE, ROADN, setPalette, STEPS, rasterStep, mapRender, startGen, cancelGen, applySource, openBlock, svgText, trip, tripStart, tripAdd, tripClick, legend, legendNew } = HM;
 
-  const VERSION = "0.31"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
+  const VERSION = "0.32"; // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
 
   // ---------------------------------------------------------------- livelli
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(l =>
@@ -23,7 +23,9 @@
   // opacita' dello sfondo: a zero resta solo il fondo del tema (nero o bianco) e la mappa storica
   const setBgOp = v => { st.bgOpacity = v; map.getPane("tilePane").style.opacity = v; $("bgop").value = v; };
   $("bgop").oninput = e => setBgOp(+e.target.value); setBgOp(1);
-  $("paneltab").onclick = () => { document.body.classList.toggle("nopanel"); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹"; setTimeout(() => map.invalidateSize(), 250); };
+  // il pannello scorre e la mappa cambia larghezza: si rimisura quando la misura vera smette di cambiare, non dopo un tempo fisso (a pagina occupata lo scorrimento finisce tardi)
+  { let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => map.invalidateSize(), 60); }).observe(map.getContainer()); }
+  $("paneltab").onclick = () => { document.body.classList.toggle("nopanel"); $("paneltab").textContent = document.body.classList.contains("nopanel") ? "›" : "‹"; };
   function setL(l) { st.L[lvKey()] = Math.max(0, Math.min(10, l)); levelChanged(); }
 
   // ---------------------------------------------------------------- livello di disegno: mappa a esagoni su canvas (draw.js la dipinge)
@@ -138,7 +140,7 @@
   function newZone() { st.res = null; st.route = null; st.hover = null; if (st.mode == "inspect") st.mode = "explore"; modeUI(); $("regen").classList.remove("dirty"); setTimeout(selInfo, 0); if (st.overlay) { map.removeLayer(st.overlay); st.overlay = null; } $("result").hidden = $("resbar").hidden = $("diary").hidden = true; $("routeinfo").textContent = ""; legend(); redraw(); }
   $("discard").onclick = () => { cancelGen(); newZone(); st.sel = null; selInfo(); updHash(); redraw(); log("Mappa scartata."); };
   // ---------------------------------------------------------------- Ricostruisci: la zona ha la taglia del livello L scelto (minimo L4), centrata sul punto
-  function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; setTimeout(() => map.invalidateSize(), 250); }
+  function openPanel() { document.body.classList.remove("nopanel"); $("paneltab").textContent = "‹"; }
   function rebuild(lat, lng, Lz) {
     Lz = Lz || zoneLevel(); cancelGen(); setGridOrigin(lat, lng, Lz);
     setInMode("base"); openPanel(); startGen();
@@ -214,7 +216,7 @@
     $("viewopts").hidden = k != 7; legend(); redraw();
   }
   function summary() {
-    const R = st.res.main, top = R.lv[R.Lsel].hexes[0], S = R.S, km2 = top.n * S.ckm, tot = top.n || 1;
+    const R = st.res.main, top = R.lv[R.Lsel].hexes[0], S = R.S, tot = top.n || 1, km2 = (tot - top.cnt[7] - top.cnt[9]) * S.ckm; // la densita' e' per km² di terra: l'acqua non conta
     $("bars").innerHTML = [...top.cnt].map((v, i) => [v, i]).filter(e => e[0] > 0).map(([v, i]) => `<div class="bar"><span>${COV[i][0]}</span><span style="width:${Math.max(0.5, v / tot * 100)}%;background:${COV[i][1]}"></span><span>${fmt(v / tot * 100, 1)}%</span></div>`).join("");
     const pix = R.lv[R.Lmin].pix, inside = n => pix[n.r * S.W + n.c] >= 0, nodes = S.nodes.filter(inside), t = nodes.filter(n => n.cls == "town");
     $("info").textContent = `${H.lv(R.Lsel).area}, circa ${R.T.d * km2 >= 1 ? fmt(R.T.d * km2) : "meno di 1"} abitanti, terra aperta obiettivo ${fmt(S.qa * 100)}%. Nella zona: ${t.length} città${t.some(n => n.name) ? " (" + t.filter(n => n.name).slice(0, 8).map(n => n.name).join(", ") + (t.filter(n => n.name).length > 8 ? "…" : "") + ")" : ""}, ${nodes.length - t.length} villaggi e frazioni. Strade: ${S.roadStats.roads} collegamenti su ${S.roadStats.edges}, ${S.roadStats.giri} giri del ciclo. Esagoni da L${st.res.Lmin} a L${st.res.Lsel}.`;
@@ -231,7 +233,6 @@
   // tavolozza: Naturale, Classica, Seppia. La seppia vale per tutta la carta (sfondo, caselle, linee): stile di stampa
   function applyPal() { const name = $("pal").value; st.sepia = name == "seppia"; document.body.classList.toggle("sepia", st.sepia); document.body.classList.toggle("mono", name == "mono"); setPalette(name, st.dark); legendNew(); redraw(); }
 
-  // il dettaglio fine (generate.js) si rimanda dopo ogni movimento della mappa e dopo ogni cambio di livello
   map.on("moveend zoomend", () => { if (st.tpl || touch) { updTpl(); reqRedraw(); } });
   function levelChanged() { updTpl(); updHover(); redraw(); }
   document.addEventListener("click", e => { let b = e.target.closest("[data-rebuild]"); if (b) { const [la, lo] = b.dataset.rebuild.split(",").map(Number); map.closePopup(); rebuild(la, lo, zoneLevel()); return; }

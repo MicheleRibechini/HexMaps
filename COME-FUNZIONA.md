@@ -40,7 +40,7 @@ Per ora si ricostruisce solo con **Base**: anno 1300, con gente e campi dedotti 
 
 ## Leggere la mappa
 
-**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Vale fino a L7 (244 milioni di caselle L1, circa un minuto e fino a 2 GB di memoria: meglio dal computer). Da L8 in su le caselle L1 sarebbero miliardi: i livelli bassi coprono solo il centro. Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
+**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Vale fino a L7 (244 milioni di caselle L1, circa un minuto e più di 1 GB di memoria: meglio dal computer). Da L8 in su le caselle L1 sarebbero miliardi: i livelli bassi coprono solo il centro. Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
 
 **Un canale, un significato.**
 
@@ -86,7 +86,7 @@ Sulla mappa storica il percorso cerca il tempo minimo tra le caselle, evitando g
 ## Il pannello
 
 - **Visualizzazione**: cosa dice il colore delle caselle. *Quota* o *Coperture* (colore = copertura, senza simboli), più le viste tecniche *Pendenza* e *Marcia*. Tavolozze: bianco e nero (predefinita), naturale, classica, seppia. Sotto, linee e segni da accendere o spegnere.
-- **Esporta**: GeoJSON (tutte le caselle con i loro dati), SVG (il livello in vista), PNG (il passo in vista).
+- **Esporta**: GeoJSON (caselle e dati dei livelli fino a 60.000 caselle, da L3 in su), SVG (il livello in vista), PNG (il passo in vista).
 - **Diario della ricostruzione**: i passi del calcolo rivisti sul posto, cosa è venuto fuori e il registro del motore. Il passo 7 è la stessa mappa disegnata come una carta, per guardare e stampare.
 - **Debug**, accanto a «Come funziona»: prove e regolazioni ancora aperte. Sparirà nella versione finale.
 

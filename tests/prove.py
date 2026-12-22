@@ -51,6 +51,7 @@ def desktop(b, url):
     key("Escape"); pg.wait_for_timeout(300); ok("Esc toglie la sagoma", mode() == "carto" and not J("!!__hexmaps.st.pin")); key("Escape"); ok("Esc di nuovo: Esplora", mode() == "explore")
     # calcolo e ispezione
     key("2"); pg.wait_for_timeout(300); pg.mouse.dblclick(900, 500); pg.wait_for_timeout(300); ok("doppio clic calcola", J("!!__hexmaps.st.gen")); finish(pg)
+    ok("la mappa ha la larghezza vera, col pannello aperto", J("__hexmaps.map.getSize().x==document.getElementById('map').clientWidth&&Math.abs(document.querySelector('.hexcanvas').clientWidth-__hexmaps.map.getSize().x)<1"))
     ok("a fine calcolo Ispeziona, zona L5", mode() == "inspect" and st("sel.L") == 5)
     pg.mouse.move(850, 520); pg.wait_for_timeout(300); ok("casella sotto il mouse", J("!!(__hexmaps.st.hover&&__hexmaps.st.hover.text)"), J("__hexmaps.st.hover&&__hexmaps.st.hover.text") or ""); shot("ispeziona")
     pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("Ispeziona: scheda della casella", "Copertura" in popup() and "Ricostruisci" not in popup())
@@ -91,7 +92,10 @@ def desktop(b, url):
     # ricerca (risposta finta: i nomi vengono da fuori e non devono diventare codice)
     pg.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps([{"lat": "43.3", "lon": "11.3", "name": "<img src=x onerror=window.__xss=1>", "display_name": "Prova, <b>Siena</b>, Italia", "boundingbox": ["43.2", "43.4", "11.2", "11.4"]}])))
     pg.fill("#search", "prova"); pg.wait_for_timeout(900); ok("ricerca: un risultato, testo e non codice", J("document.querySelectorAll('#results .sr').length==1&&!document.querySelector('#results img,#results b')"))
-    pg.click("#results .sr"); pg.wait_for_timeout(700); ok("il luogo scelto apre la sua scheda", "<img" in popup() and not J("window.__xss")); ctx.close()
+    pg.keyboard.press("Tab"); ok("ricerca: ai risultati si arriva da tastiera", J("document.activeElement.className=='sr'"))
+    if J("document.activeElement.className=='sr'"): pg.keyboard.press("Enter")
+    else: pg.click("#results .sr")
+    pg.wait_for_timeout(700); ok("il luogo scelto apre la sua scheda", "<img" in popup() and not J("window.__xss")); ctx.close()
 
 
 def phone(b, url, p):
@@ -102,6 +106,7 @@ def phone(b, url, p):
     pg = page(ctx, url, 2000); J = pg.evaluate; J("__hexmaps.map.setView([43.3188,11.3308],13,{animate:false})"); pg.tap("#modes [data-m=carto]"); pg.wait_for_timeout(400); ok("telefono: Cartografo con sagoma", J("!!__hexmaps.st.tpl"))
     J("__hexmaps.setL(5)"); pg.touchscreen.tap(200, 500); pg.wait_for_timeout(600); ok("telefono: tocco apre la scheda", "Ricostruisci" in J("document.querySelector('.leaflet-popup')?.innerText||''")); pg.screenshot(path=OUT / "telefono-scheda.png")
     J("__hexmaps.rebuild(43.3188,11.3308,5)"); finish(pg); pg.screenshot(path=OUT / "telefono.png")
+    ok("telefono: legenda, livelli e fonti non si coprono", J("()=>{const r=['#legend','#ladder','.leaflet-control-attribution','#panel'].map(s=>document.querySelector(s).getBoundingClientRect());return r.every((a,i)=>!i||r[i-1].bottom<=a.top+1)}"))
     cov = J("()=>{const R=__hexmaps.st.res,b=R.fill.blocks.values().next().value;return R.fill.osm?[...new Set(HM.openBlock(R,0,0,1).hexes.map(h=>h.cov))]:[]}"); ok("dettaglio L1 da OpenStreetMap: bosco e acqua (forme finte)", len(cov) > 2, str(cov))
     J("()=>{__hexmaps.map.closePopup();__hexmaps.setL(1);HM.fitCell(3,43.3188,11.3308,false)}"); pg.wait_for_timeout(800); pg.screenshot(path=OUT / "telefono-L1.png"); ctx.close()
 
@@ -131,15 +136,22 @@ FULL = """()=>{const R=__hexmaps.st.res,H=HM.H,z=R.Lsel,out={};let n=0,bad=0;for
   out['ogni livello è la media di quello sotto']=!bad;return out}"""
 
 
+# abitanti scritti nel riepilogo, e gli stessi calcolati dalla densita' sulle sole caselle di terra
+PEOPLE = """()=>{const R=__hexmaps.st.res,m=R.main,km2=HM.H.lv(R.Lsel).areaM2/1e6;let land=0;for(const h of R.lv[R.Lmin].hexes)land+=1-(h.cnt[7]+h.cnt[9])/(h.n||1);
+  return [+document.getElementById('info').textContent.match(/circa ([\\d.]+) abitanti/)[1].replace(/\\./g,''),Math.round(m.T.d*km2*land/R.lv[R.Lmin].hexes.length)]}"""
+
+
 def whole(b, url):
     """Mappa completa fino a L1 su tutta l'area (v0.31), senza OpenStreetMap."""
-    ctx = b.new_context(viewport={"width": 1500, "height": 950}); ctx.route("**/*interpreter*", lambda r: r.abort()); pg = page(ctx, url); J = pg.evaluate
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}); ctx.route("**/*interpreter*", lambda r: r.abort()); pg = page(ctx, url); J = pg.evaluate; cdp = ctx.new_cdp_session(pg)
+    def mega(): cdp.send("HeapProfiler.collectGarbage"); u = cdp.send("Runtime.getHeapUsage"); return round((u["usedSize"] + u["backingStorageSize"]) / 1e6)
+    J("__hexmaps.rebuild(43.55,10.31,6)"); finish(pg); v = J(PEOPLE); ok("abitanti del riepilogo contati solo sulla terra (Livorno)", abs(v[0] / v[1] - 1) < .1, str(v))
     for L in (6, 7):
         J("L=>__hexmaps.rebuild(43.3188,11.3308,L)", L); finish(pg)
         for k, v in J(FULL).items(): ok(f"L{L}: {k}", v)
         ms = J("z=>{const o=[];for(let V=1;V<=z;V++){__hexmaps.setL(V);HM.fitCell(Math.min(10,V+2),43.32,11.33,false);HM.redraw();const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}", L); ok(f"L{L}: ridisegno sotto 250 ms a ogni livello", max(ms) < 250, str(ms))
         J("()=>{__hexmaps.setL(1);HM.fitCell(7,43.32,11.33,false)}"); pg.wait_for_timeout(300); ok(f"L{L}: da lontano dice di avvicinarsi", "avvicinati" in J("document.getElementById('lvinfo').textContent"))
-    ctx.close()
+    a = mega(); J("document.getElementById('discard').click()"); pg.wait_for_timeout(500); z = mega(); ok("memoria: L7 sotto 1.100 MB, sotto 200 dopo averla scartata", a < 1100 and z < 200, f"{a} e {z} MB"); ctx.close()
 
 
 def failures(b, url):

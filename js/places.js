@@ -24,11 +24,13 @@
   });
   const BASE = {
     osm: ["OpenStreetMap", () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 19, attribution: "© OpenStreetMap" })],
-    topo: ["OpenTopoMap (rilievo)", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 17, attribution: "© OpenTopoMap, © OpenStreetMap" })],
+    topo: ["OpenTopoMap (rilievo)", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 17, attribution: "© OpenTopoMap" })],
     esritopo: ["Esri topografica", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Tiles © Esri" })],
     sat: ["Esri satellite", () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Tiles © Esri" })],
-    relief: ["Rilievo ombreggiato (sempre disponibile)", () => new Relief({ maxZoom: 22, maxNativeZoom: 15, attribution: "Rilievo: Terrarium (Mapzen/AWS)" })]
+    relief: ["Rilievo ombreggiato (sempre disponibile)", () => new Relief({ maxZoom: 22, maxNativeZoom: 15 })]
   };
+  // le fonti della mappa ricostruita si citano sempre, con qualunque sfondo (Leaflet non ripete un testo uguale)
+  for (const s of ["© OpenStreetMap", "Rilievo: Terrain Tiles (Mapzen/AWS)"]) map.attributionControl.addAttribution(s);
   let baseLayer = null, baseKey = "", tileErr = 0;
   function setBase(k) {
     if (baseLayer) map.removeLayer(baseLayer);
@@ -45,7 +47,7 @@
     return (await r.json()).map(it => { const p = it.display_name.split(","); return { lat: +it.lat, lng: +it.lon, name: it.name || p[0], where: p.slice(1, 3).join(",").trim(), bb: it.boundingbox }; }); }
   // elenco dei risultati sotto un campo; i nomi vengono da fuori, quindi si inseriscono sempre come testo (esc)
   function suggest(el, items, pick) { el.innerHTML = items.length ? "" : '<div class="sr muted">Nessun risultato</div>';
-    for (const it of items) { const d = document.createElement("div"); d.className = "sr"; d.innerHTML = `<div>${esc(it.name)}</div><div class="muted small">${esc(it.where)}</div>`; d.onclick = () => { el.hidden = true; pick(it); }; el.appendChild(d); }
+    for (const it of items) { const d = document.createElement("div"); d.className = "sr"; d.innerHTML = `<div>${esc(it.name)}</div><div class="muted small">${esc(it.where)}</div>`; d.tabIndex = 0; d.setAttribute("role", "button"); d.onclick = () => { el.hidden = true; pick(it); }; d.onkeydown = e => { if (e.key == "Enter" || e.key == " ") { e.preventDefault(); d.click(); } }; el.appendChild(d); }
     el.hidden = false; }
   // campo di ricerca: aspetta 400 ms dall'ultimo tasto (Nominatim accetta una richiesta al secondo); Invio cerca subito. onText(testo, invio)
   function searchField(input, list, onText) { let timer = 0;

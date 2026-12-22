@@ -1,4 +1,5 @@
-// Motore del generatore di mappe storiche v0.6 (HexMaps), semplificato in v0.19: niente genius loci, crisi, sabbia, ghiaccio, palude (allagato = acqua). Solo regole (MAPPE-STORICHE-REGOLE), nessuna IA, nessun caso.
+// Motore di HexMaps: dal rilievo e dal clima a fiumi, abitati, strade e coperture. Solo regole, nessuna IA, nessun caso; formule e soglie nel manuale della generazione (vault).
+// Semplificato in v0.19: genius loci, crisi, sabbia, ghiaccio e palude (allagato = acqua) stanno nel ramo motore-completo.
 // Tutti i numeri marcati "ipotesi" vanno tarati (fase 4).
 // Tutto il motore sta in una funzione: cosi' gira sia nella pagina sia in un Web Worker (calcolo in background, annullabile).
 function HM_ENGINE(){
@@ -24,6 +25,12 @@ class Heap{constructor(cap=1024){this.k=new Float64Array(cap);this.v=new Int32Ar
   const k=this.k,a=this.v;while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];a[i]=a[p];i=p}k[i]=key;a[i]=val}
  pop(){const k=this.k,a=this.v,top=a[0],n=--this.size,lk=k[n],lv=a[n];this.lastKey=k[0];if(n){let i=0;while(true){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]<k[c])c++;if(k[c]>=lk)break;k[i]=k[c];a[i]=a[c];i=c}k[i]=lk;a[i]=lv}return top}
  clear(){this.size=0}}
+// coda a secchi per le distanze: ogni secchio copre un tratto lungo 1 e dentro l'ordine non conta, perche' chi migliora rientra in coda. Stesse distanze del mucchio, in meno tempo
+class Buckets{constructor(cap=4096){this.head=new Int32Array(1024).fill(-1);this.nx=new Int32Array(cap);this.v=new Int32Array(cap);this.k=new Float64Array(cap);this.n=0;this.free=-1;this.b=0;this.size=0;this.lastKey=0}
+ push(key,val){const b=Math.min(key|0,4e6);if(b>=this.head.length){const h=new Int32Array(Math.max(b+1,2*this.head.length)).fill(-1);h.set(this.head);this.head=h}
+  let e=this.free;if(e>=0)this.free=this.nx[e];else{e=this.n++;if(e==this.v.length)for(const p of["nx","v","k"]){const a=new this[p].constructor(2*e);a.set(this[p]);this[p]=a}}
+  this.k[e]=key;this.v[e]=val;this.nx[e]=this.head[b];this.head[b]=e;this.size++;if(b<this.b)this.b=b}
+ pop(){while(this.head[this.b]<0)this.b++;const e=this.head[this.b];this.head[this.b]=this.nx[e];this.nx[e]=this.free;this.free=e;this.size--;this.lastKey=this.k[e];return this.v[e]}}
 // indici ordinati per valore (Float32Array), a parita' per indice: ordinamento per cifre sui bit del numero, molto piu' veloce di sort con una funzione.
 // idx: solo questi indici, gia' in ordine crescente (se manca, tutti)
 function sortIdx(val,asc,idx){const n=idx?idx.length:val.length,bits=new Uint32Array(val.length);{const f=new Float32Array(bits.buffer);for(let i=0;i<f.length;i++)f[i]=val[i]+0} // -0 e 0 sono pari
@@ -182,7 +189,7 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
     let bi=r*W+c,R0=Math.max(1,Math.round(300/cm));for(let dr=-R0;dr<=R0;dr++)for(let dc=-R0;dc<=R0;dc++){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=H||cc>=W)continue;const k=rr*W+cc;if(site[k]>site[bi])bi=k}
     if(!land[bi])continue;cand.push({i:bi,r:(bi/W)|0,c:bi%W,loci:p.cls,name:p.name,hist:p.hist||0,sc:site[bi]*(1+K.gl*((LOCI[p.cls]||0.1)+0.3*Math.min(4,p.hist||0)))})}
   // senza localita' moderne (o troppo poche): siti migliori dal solo rilievo, a distanza minima di ~2 km
-  const km2=N*ckm*live1,P=T.auto?Pall:T.d*km2,Pu=T.auto?Purb:P*T.u/100,Pr=P-Pu;
+  const km2=nl*ckm*live1,P=T.auto?Pall:T.d*km2,Pu=T.auto?Purb:P*T.u/100,Pr=P-Pu;
   const nWant=Math.round(Pr/K.vil);   // villaggio medio ~180 ab (ipotesi; Domesday ~20 famiglie)
   if(cand.length<nWant*0.5){const sp=Math.max(2,Math.round(2000/cm)),taken=new Uint8Array(N);
     const idx=topK(site,land,Math.min(N,Math.max(nWant*400,20000)));for(const i of idx){if(cand.length>=nWant)break;if(taken[i])continue;const r=(i/W)|0,c=i%W;
@@ -200,7 +207,7 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   const popr=new Float32Array(N);for(const n of nodes)popr[n.r*W+n.c]+=n.pop;
   const g1=gauss(popr,W,H,1500/cm),g2=gauss(popr,W,H,6000/cm);
   // distanza dal centro abitato piu' vicino: in linea d'aria (senza costo) o a fatica (costo medio tra le due celle, per la distanza)
-  const dij=cost=>{const d=new Float64Array(N).fill(Infinity),hq=new Heap(4096);for(const n of nodes){const i=n.r*W+n.c;d[i]=0;hq.push(0,i)}
+  const dij=cost=>{const d=new Float64Array(N).fill(Infinity),hq=new Buckets();for(const n of nodes){const i=n.r*W+n.c;d[i]=0;hq.push(0,i)}
     let np=0;while(hq.size){if((++np&2047)==0&&due())frame("reach",i=>d[i]<Infinity&&land[i]?1:0);const i=hq.pop(),dk=hq.lastKey;if(dk>d[i])continue;const r=(i/W)|0,c=i%W,ci=cost?cost[i]:0;for(let k=0;k<8;k++){const rr=r+DR[k],cc=c+DC[k];if(rr<0||cc<0||rr>=H||cc>=W)continue;const j=rr*W+cc,nd_=dk+DD[k]*(cost?(ci+cost[j])/2:1);if(nd_<d[j]){d[j]=nd_;hq.push(nd_,j)}}}return d};
   const de=dij(null);let nland=0;for(let i=0;i<N;i++)nland+=land[i];let qa=quota(T.d),nopen=Math.floor(qa*nland*live1);
   if(T.auto){let s=0;for(let i=0;i<N;i++)if(land[i])s+=quota(near[i])*farmable(i)*Math.min(1,2*heat(i));nopen=Math.floor(s);qa=nland?s/nland:0}
@@ -289,7 +296,8 @@ function generate(A,T,log=()=>{},snap=()=>{},live=()=>{}){
   const built=new Uint8Array(N);
   for(const n of nodes){const r=Math.round(Math.sqrt(n.pop/600)*104/cm);if(r==0&&cm>150&&n.cls=="hamlet")continue;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+0.5)continue;const y=n.r+dy,x=n.c+dx;if(y>=0&&x>=0&&y<H&&x<W)built[y*W+x]=1}}
-  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,hum,built,rank,nland,qa,cls,road,bridge,site,roadStats,paths,sea});
+  Object.assign(S,{W,H,cm,ckm,slope,wet,core,rivers,openW,land,nav,acc,recv,stream,nodes,built,rank,nland,qa,cls,road,bridge,site,roadStats,paths,sea});
+  S.A={dem,places:A.places||[]}; // il resto dell'area non serve piu': non si rimanda indietro
   return S;
 }
 return {ARCH,archRow,Heap,KNOBS,generate,hydroCore};

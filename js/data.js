@@ -61,7 +61,7 @@
     const q = `[out:json][timeout:60];(node["place"~"^(city|town|village|hamlet)$"]${bb};nwr["historic"~"^(castle|city_walls|citywalls|monastery|abbey|fort|church|cathedral|manor|tower|archaeological_site)$"]${bb};nwr["building"~"^(cathedral|basilica)$"]${bb};);out center;`;
     return ask(q);
   }
-  // forme fini per il dettaglio L1-L2 (una casella L4, pochi ettari): edifici, usi del suolo, acque, siepi, mura, segni storici
+  // forme fini per L1 e L2, su tutta la zona (fino a L6): edifici, usi del suolo, acque, siepi, mura, segni storici
   function fine(S, W, N, E) {
     const bb = `(${S},${W},${N},${E})`;
     const q = `[out:json][timeout:60];(way["building"]${bb};way["landuse"]${bb};rel["landuse"]${bb};way["natural"]${bb};rel["natural"]${bb};way["waterway"]${bb};way["water"]${bb};way["barrier"~"^(hedge|wall|city_wall)$"]${bb};way["historic"]${bb};way["amenity"="place_of_worship"]${bb};way["leisure"~"^(park|garden)$"]${bb};);out geom;`;

@@ -50,7 +50,7 @@
     const k = L * 8796093022208 + H.key(q, r); let g = geoCache.get(k);
     if (!g) { g = { L, q, r, c: H.center(L, q, r), v: H.corners(L, q, r) };
       if (L >= 8) { const xy = H.cornersXY(L, q, r), n = L >= 9 ? 8 : 4; g.vs = []; for (let k = 0; k < 6; k++) { const [a, b] = xy[k], [c, d] = xy[(k + 1) % 6]; for (let j = 0; j < n; j++) g.vs.push(H.inv(a + (c - a) * j / n, b + (d - b) * j / n)); } }
-      geoCache.set(k, g); if (geoCache.size > 250000) geoCache.clear(); }
+      geoCache.set(k, g); if (geoCache.size > 100000) geoCache.clear(); }
     return g;
   }
   const borderCache = new Map();

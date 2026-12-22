@@ -145,7 +145,7 @@ details.more h3{font:italic 500 16px/1.2 var(--serif);margin:14px 0 6px}
 /* telefono: pannello come foglio dal basso, scala dei livelli in orizzontale */
 @media(max-width:800px){
   #debug{left:10px;right:10px;top:176px;width:auto;max-height:calc(100vh - 200px)}
-  #dbgbtn{padding:8px 9px;font-size:13px;flex:none}#modehint{top:auto;bottom:calc(100% + 0px);position:fixed;left:10px;bottom:150px;white-space:normal}
+  #dbgbtn{padding:8px 9px;font-size:13px;flex:none}#modehint{top:auto;bottom:calc(100% + 0px);position:fixed;left:10px;bottom:196px;white-space:normal}
   #lvinfo{right:0;top:auto;bottom:calc(100% + 8px);transform:none;max-width:calc(100vw - 40px)}
   #paneltab{display:none}
   #panel{width:100%;top:auto;bottom:0;height:52%;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding-top:22px;box-shadow:0 -10px 30px rgba(3,8,14,.35)}
@@ -153,10 +153,10 @@ details.more h3{font:italic 500 16px/1.2 var(--serif);margin:14px 0 6px}
   body.nopanel #panel{transform:translateY(calc(100% - 64px))}
   #map,body.nopanel #map{inset:0}
   #top,body.nopanel #top{left:10px;right:10px;top:10px}#searchwrap,body.trip #searchwrap{width:min(100%,calc(100vw - 40px))}
-  #ladder{top:auto;bottom:calc(52% + 12px);right:10px;flex-direction:row;padding:6px 8px}body.nopanel #ladder{bottom:76px}
+  #ladder{top:auto;bottom:calc(52% + 30px);right:10px;flex-direction:row;padding:6px 8px}body.nopanel #ladder{bottom:92px}
   #levels{flex-direction:row}#levels .lv{--s:calc(18px + var(--k,0) * 1.2px)}
-  #legend,body.nopanel #legend{left:10px;right:auto;bottom:calc(52% + 70px);max-width:calc(100vw - 20px);max-height:38px;overflow:hidden;cursor:pointer;padding:8px 12px}body.nopanel #legend{bottom:130px}
-  #legend::after{content:"Tocca per la legenda";position:absolute;right:12px;top:9px;font-size:13px;color:var(--mut)}#legend.open{max-height:40vh;overflow:auto}#legend.open::after{content:none}
-  .leaflet-control-zoom{display:none}.leaflet-bottom.leaflet-right{bottom:calc(52% + 6px)}body.nopanel .leaflet-bottom.leaflet-right{bottom:64px}
+  #legend,body.nopanel #legend{left:10px;right:auto;bottom:calc(52% + 88px);max-width:calc(100vw - 20px);max-height:38px;overflow:hidden;cursor:pointer;padding:8px 12px}body.nopanel #legend{bottom:148px}
+  #legend::after{content:"Legenda";position:absolute;right:12px;top:9px;padding-left:10px;background:var(--pan);font-size:13px;color:var(--mut)}#legend.open{max-height:40vh;overflow:auto}#legend.open::after{content:none}
+  .leaflet-control-zoom,.leaflet-control-scale{display:none}.leaflet-bottom.leaflet-right{bottom:calc(52% + 6px)}body.nopanel .leaflet-bottom.leaflet-right{bottom:64px}
   #how{white-space:nowrap;padding:8px 10px}#basemap{max-width:150px}
 }
