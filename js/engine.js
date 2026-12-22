@@ -43,7 +43,7 @@ function hydroCore(dem,W,H,noSeed){const N=W*H,f=new Float32Array(dem),done=new 
 // ---------- il generatore. A: {w,h,cm,dem,crop:[r0,r1,c0,c1],inflow:[[i,km2]],places:[{x,y,cls,name}]}. T: parametri.
 // Manopole (pannello Avanzato). Valori predefiniti = regole come scritte; tutte ipotesi da tarare.
 const KNOBS={gl:0,town:10,minTown:2000,vil:180,river:4.3,hand:3,fatica:2,roads:1};
-function generate(A,T,log=()=>{}){
+function generate(A,T,log=()=>{},snap=()=>{}){
   const K=Object.assign({},KNOBS,T.k||{});
   const W=A.w,H=A.h,N=W*H,cm=A.cm,dem=A.dem,S={A,T},ckm=cm*cm/1e6;
   // ===== 0. PULIZIA DEL RILIEVO (v0.20): il rilievo Terrarium ha macchie di pochi pixel (errori dei dati, anche in mare) che diventano «monti».
@@ -120,6 +120,8 @@ function generate(A,T,log=()=>{}){
   moist=gauss(moist,W,H,Math.max(1,400/cm));
   const suit=new Float32Array(N);for(let i=0;i<N;i++)suit[i]=Math.exp(-((slope[i]/8)**2))*moist[i]*land[i];
   // ===== 2. INSEDIAMENTI: punteggio di sito + genius loci
+  // fotografie dei passi per il disegno progressivo (v0.21): la pagina le disegna mentre il calcolo va avanti
+  snap(1,{W,H,cm,ckm,dem,wet,core,rivers,openW,nav,acc,recv,stream,land,sea});
   log("Insediamenti");
   const farm=boxBlur(suit,W,H,2500/cm),demM=boxBlur(dem,W,H,1000/cm);
   const big=new Uint8Array(N),conf=new Uint8Array(N);
@@ -152,8 +154,7 @@ function generate(A,T,log=()=>{}){
   const rur=cand.filter(c=>!c.town),rw=rur.map(c=>c.sc*(c.loci=="hamlet"?0.3:1)),rs=rw.reduce((a,b)=>a+b,0)||1;rur.forEach((c,k)=>c.pop=Pr*rw[k]/rs);
   if(!towns.length)Object.assign(S,{noTowns:true});
   let nodes=cand.map(c=>({x:c.c,y:c.r,r:c.r,c:c.c,cls:c.town?"town":(c.loci=="hamlet"?"hamlet":"village"),pop:c.pop,sc:c.sc,name:c.name,cs:farm[c.i]}));
-  let deserted=[];
-  if(false&&T.f=="crisi"){const ham=nodes.filter(n=>n.cls!="town").sort((a,b)=>a.sc-b.sc);const dead=new Set(ham.slice(0,Math.floor(0.15*ham.length)));deserted=[...dead];nodes=nodes.filter(n=>!dead.has(n))}
+  const deserted=[]; // villaggi abbandonati della crisi: la crisi e' spenta dalla v0.19 (resta nel ramo motore-completo)
   // ===== 3-4. APERTURA (a fatica) e STRADE, in ciclo: apri, traccia le strade, riapri con le strade
   const baseCost=new Float32Array(N);for(let i=0;i<N;i++)baseCost[i]=1+((Math.tan(slope[i]*Math.PI/180)*100/8)**2)*0.5+(wet[i]?2:0)+(acc[i]*ckm>=130?6:0)+(land[i]?0:80);
   const popr=new Float32Array(N);for(const n of nodes)popr[n.r*W+n.c]+=n.pop;
@@ -167,6 +168,7 @@ function generate(A,T,log=()=>{}){
     const score=new Float32Array(N);for(let i=0;i<N;i++)score[i]=Math.exp(-((slope[i]/8)**2))*Math.sqrt(Math.max(0,pot[i]/p99))*land[i]*(core[i]?0:(wet[i]?0.9:moist[i]));
     const ord=new Uint32Array(N);for(let i=0;i<N;i++)ord[i]=i;ord.sort((a,b)=>score[b]-score[a]||a-b);const rank=new Uint32Array(N);for(let k=0;k<N;k++)rank[ord[k]]=k;
     const op=new Uint8Array(N);for(let i=0;i<N;i++)op[i]=(rank[i]<nopen&&land[i]&&!core[i])?1:0;return{op,rank,score}};
+  snap(2,{site,land,nodes,deserted});
   log("Apertura 1");let O=openPass(baseCost);
   log("Strade");
   const RN=nodes.filter(n=>n.cls!="hamlet");
@@ -210,6 +212,7 @@ function generate(A,T,log=()=>{}){
     RD=buildRoads(O);if(ch<0.01*nopen)break}
   const{road,bridge,roadStats,paths}=RD;roadStats.giri=iter+1;
   // ===== 5. COPERTURA
+  snap(3,{rank:O.rank,nland,qa,land});
   log("Copertura");
   const{op,rank,score}=O;let nop=0;for(let i=0;i<N;i++)nop+=op[i];
   const[sem,per,pra,lan]=REGIME[T.r];const cls=new Uint8Array(N).fill(5);
