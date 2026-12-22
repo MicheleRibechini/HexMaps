@@ -22,6 +22,7 @@ La taglia della zona segue lo zoom. Sotto L6 le regole usano i dintorni (la case
 
 Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `vX.Y`.
 
+- **v0.22** (22 dic 2026): riordino del codice, nessun altro cambio visibile sullo schermo. `app.js` (1.150 righe) diviso in `core.js` (stato, mappa, geometria, classi), `draw.js` (disegno), `raster.js` (passi come immagini), `generate.js` (calcolo e dettaglio fine), `export.js` (SVG, PNG, GeoJSON) e `app.js` (interfaccia). Il disegno è descritto una volta sola (caselle, icone delle coperture, tratteggio dell'acqua, fiumi, strade, abitati) e due «pennelli», canvas e SVG, lo dipingono: l'SVG esportato ora ha anche le icone delle coperture e l'acqua a zigzag.
 - **v0.21** (22 dic 2026): «Livelli da generare» (1-10: sotto finché il rilievo lo permette, poi sopra). Sagoma della zona da L1. Località OSM non più chieste in Base (passo lento, serviva solo al genius loci). Avvio: camera subito sull'area, onde d'attesa, passi 1-3 disegnati mentre il motore calcola. Seppia: tutta la mappa a esagoni monocolore, anche PNG/SVG. Simboli: campo a tratti dorati (direzione diversa tra vicine), bosco e roccia a triangolo, acqua a zigzag. Niente fiumi nelle caselle d'acqua. Legenda: Strada poi Sentiero, Ostacolo poi Intralcio. Via i bracci della Y dal pannello. Pulizia del codice (modalità «select» morta, funzioni vuote, crisi spenta).
 - **v0.20** (22 dic 2026): «A» = zona poco più piccola dello schermo; a fine calcolo L passa al livello più fine caricato. Disegno progressivo (rilievo durante il calcolo, poi i passi e le caselle che compaiono a blocchi). Pulizia del rilievo (macchie di pochi pixel, anche in mare; isolotti sotto 2 ha). Tolta la copertura Abitato: Città (centro ≥ 2.000 ab) e Villaggio (≥ 150 ab/km² nella casella). Sentieri accesi e in legenda; legenda Strada senza bordo. Intralcio con un secondo tratteggio corto dalla parte bassa. «Centra qui» centra anche la griglia. Nuovo documento `docs/regole-elementi` (regole per elemento).
 - **v0.19** (22 dic 2026): motore semplificato, solo Base (Semplice e Avanzato bloccati, WIP). Spenti genius loci, crisi, landa atlantica, ghiaccio, sabbia. Palude tolta: l'allagato diventa acqua. Umidità in 4 classi (arido, medio, umido, allagato) da TWI e HAND. Roccia da pendenza e aridità (>40°, o >30° se arido). Limite del bosco (Körner e Paulsen 2004): sopra, prato alpino.
@@ -40,7 +41,6 @@ Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `
 - **Usabilità, da riprovare dopo la v0.17**: le cause trovate (livello della zona, zona minuscola a fine calcolo, icone sparite durante il dettaglio fine) sono corrette; se la zona appare ancora vuota o incoerente, annotare zona, livello e zoom per riprodurlo. Le linee bianche a zig-zag sono i bordi delle caselle (visibili da 8 px in su): valutare se toglierli o attenuarli.
 - **Finestra di debug**: raccogliere lì le prove e le regolazioni tecniche tolte dal pannello (lunghezza dei bracci della Y della griglia, le manopole di Avanzato, i passi grezzi del motore).
 - Overpass (OpenStreetMap) risponde spesso con errore 502: oggi serve solo al dettaglio fine L1-L3 (le località non si chiedono più in Base dalla v0.21). Valutare un secondo server o un messaggio più evidente.
-- **Refactor grande, da fare con calma**: `app.js` è un file unico di ~1.150 righe con disegno su canvas, export SVG, interfaccia e generazione insieme; il disegno esiste due volte (canvas e SVG) e le due copie divergono (l'errore delle case dei villaggi nell'SVG della v0.20 veniva da lì). Oggi l'SVG non ha icone delle coperture né il tratteggio dell'acqua. Proposta: un solo modulo che descrive cosa disegnare (forme, colori) e due «pennelli» (canvas, SVG); separare interfaccia, generazione ed export in file distinti.
 - Dettaglio fine: ogni casella L4 è una richiesta a Overpass; con zone grandi e livello fine bloccato sono decine di richieste.
 - Tavolozze chiaro/scuro per tema: prima versione (tinte più scure col tema scuro); da rivedere a occhio.
 - Nome del fiume non navigabile: «Fiumiciattolo» è provvisorio, da cambiare.
@@ -48,6 +48,22 @@ Ogni build ha un numero (in alto nel pannello, accanto al titolo) e un tag git `
 - Diario della ricostruzione: dettagliare decisioni del motore, statistiche e scoperte della mappa attuale.
 - Denti di pendenza: studio oltre il primo passo (oggi Intralcio senza denti, Ostacolo con denti).
 - Taratura sulle aree di riferimento (Bretagna, Fiandre e Borgogna restano aree di test congelate).
+
+## Il codice
+
+Pagina statica, nessuna build: `index.html` carica i file di `js/` nell'ordine seguente.
+
+| File | Contenuto |
+|:--|:--|
+| `grid.js`, `engine.js`, `data.js` | griglia frattale (LAEA), motore delle regole (gira in un Web Worker), rilievo e dati OSM |
+| `core.js` | stato (`st`), mappa Leaflet, livelli, geometria delle caselle, classi di copertura e terreno; espone tutto su `window.HM` |
+| `draw.js` | disegno: le forme descritte una volta sola, il pennello canvas (schermo) e il pennello SVG (export); parti solo canvas (griglia, pendenze, dettaglio fine, percorso) |
+| `raster.js` | i passi 1-7 come immagini sul posto, comparsa a blocchi |
+| `generate.js` | scarico del rilievo, motore, passaggio agli esagoni (`hexify`), dettaglio fine L1-L3 |
+| `export.js` | SVG, PNG, GeoJSON |
+| `app.js` | interfaccia: sfondi, ricerca, pannello, clic, scheda, viaggio, legenda |
+
+Per cambiare un simbolo si modifica la funzione della classe in `GLYPH` (`draw.js`): lo schermo e l'SVG la usano entrambi.
 
 ## Livelli
 

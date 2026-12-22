@@ -13,7 +13,7 @@ La risorsa principale è il **rilievo** di oggi: da quote e pendenze vengono fiu
 
 **Avvio della ricostruzione** (v0.21): la camera inquadra subito l'area da calcolare, le sue caselle si accendono a onde finché arriva il rilievo; poi rilievo, acque, siti e apertura compaiono a blocchi mentre il motore li calcola, quindi coperture, strade e infine le caselle.
 
-**Simboli** (v0.21): Campo = tratti dorati dritti, chiari e scuri alternati, che riempiono la casella; la direzione (orizzontale, verticale, obliqua) cambia da casella a casella e due vicine non l'hanno mai uguale. Bosco = triangolo verde alto, senza tronco. Roccia = triangolo basso a base larga. Acqua = righe leggermente a zigzag. I fiumi non si disegnano nelle caselle d'acqua e si fermano alla costa.
+**Simboli** (v0.21): Campo = tratti dorati dritti, chiari e scuri alternati, che riempiono la casella; la direzione (orizzontale, verticale, obliqua) cambia da casella a casella e due vicine non l'hanno mai uguale. Bosco = triangolo verde alto, senza tronco. Roccia = triangolo basso a base larga. Acqua = righe leggermente a zigzag. I fiumi non si disegnano nelle caselle d'acqua e si fermano alla costa. Dalla v0.22 l'SVG esportato ha gli stessi simboli e lo stesso tratteggio dell'acqua della mappa sullo schermo (prima non li aveva): le forme sono descritte una volta sola nel codice e due «pennelli», canvas e SVG, le dipingono.
 
 
 Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. **Tutte le soglie sono ipotesi** (ordini di grandezza da letteratura e buon senso), da tarare su carte storiche.
