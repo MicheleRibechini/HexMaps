@@ -12,7 +12,7 @@
   }
   // via la mappa pronta: si torna a scegliere
   function newZone() {
-    st.res = st.route = st.hover = null; HM.stopTiles(); $("fill").hidden = true; if (st.mode == "inspect") st.mode = "explore";
+    st.res = st.route = st.hover = null; st.L = 0; HM.stopTiles(); $("fill").hidden = true; if (st.mode == "inspect") st.mode = "explore";
     HM.modeUI(); $("regen").classList.remove("dirty"); setTimeout(selInfo, 0); HM.dropOverlay();
     $("result").hidden = $("resbar").hidden = $("diary").hidden = true; $("routeinfo").textContent = ""; HM.legend(); redraw();
   }
@@ -21,7 +21,7 @@
   function selInfo() {
     $("hint").hidden = !!st.sel;
     if (!st.gen) {
-      const b = $("go"); b.hidden = !!st.res; b.disabled = false; b.textContent = st.sel ? "Ricostruisci la zona" : "Passa a Cartografo per scegliere la zona";
+      const b = $("go"); b.hidden = !!st.res; b.disabled = false; b.textContent = st.sel ? "Ricostruisci la zona" : "Scegli la zona da ricostruire";
     }
     if (!st.sel) { $("selinfo").textContent = ""; return; }
     const { L, q, r } = st.sel, l = H.lv(L);
@@ -49,7 +49,7 @@
     const c = location.hash.match(/centro=(-?[\d.]+),(-?[\d.]+)/), m = location.hash.match(/zona=L(\d+):(-?\d+):(-?\d+)/);
     if (c) H.setOrigin(+c[1], +c[2]);
     if (!m || +m[1] < 2 || +m[1] > 10) return;
-    const s = st.sel = { L: +m[1], q: +m[2], r: +m[3] }; st.L.zone = s.L;
+    const s = st.sel = { L: +m[1], q: +m[2], r: +m[3] }; st.L = s.L;
     map.setView(H.center(s.L, s.q, s.r), s.L == 6 ? 12 : s.L == 7 ? 10 : 8);
   }
 

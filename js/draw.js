@@ -141,7 +141,7 @@
     x.fillStyle = `rgba(15,15,15,${alpha})`; x.fillRect(p.x + dx, p.y + dy, w + 2 * pad, h);
     x.fillStyle = "#fff"; x.fillText(text, p.x + dx + pad, p.y + dy + h / 2);
   }
-  // Cartografo: la zona che si ricostruirebbe. Solo la forma reale (il contorno frastagliato dei 25 figli; a L1 l'esagono stesso), tratteggiata con
+  // modalita' Ricostruisci: la zona che si ricostruirebbe. Solo la forma reale (il contorno frastagliato dei 25 figli; a L1 l'esagono stesso), tratteggiata con
   // alone chiaro, e un'etichetta con livello e area
   function drawTpl(x) {
     const T = st.tpl, at = st.pin || st.mouse; x.save(); x.lineJoin = "round"; x.beginPath();

@@ -35,7 +35,7 @@
     if (h.rel) out.push(small("Valori dalla media delle 25 caselle sotto."));
     return out.join("<br>");
   }
-  // la scheda: in Ispeziona dice cosa c'e' nella casella; in Cartografo (e per un luogo cercato) propone di ricostruire li'
+  // la scheda: in Ispeziona dice cosa c'e' nella casella; in Ricostruisci (e per un luogo cercato) propone di ricostruire li'
   function info(lat, lng, name) {
     const zone = !!name || HM.modeNow() == "carto", c = zone ? null : cellAt(lat, lng), Lz = zoneLevel(), { area, example } = H.lv(Lz), at = `${lat},${lng}`;
     const out = [c ? describe(c) : `<b>Zona L${Lz}</b> · ${area}<br>${example}`, small(`${fmt(lat, 5)}, ${fmt(lng, 5)}`)];

@@ -6,19 +6,19 @@
 <title>HexMaps · mappe storiche a esagoni frattali</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Spectral:ital,wght@0,500;1,400;1,500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=0.35">
+<link rel="stylesheet" href="css/app.css?v=0.36">
 </head>
 <body class="nopanel">
 <div id="map"></div>
 
 <div id="ladder" class="box" aria-label="Livello delle caselle"><div id="levels"></div><span id="lvinfo"></span></div>
+<div class="box" id="modes" role="radiogroup" aria-label="Modalità (Alt + rotella)">
+  <button data-m="explore" role="radio" title="Esplora (1): trascina la mappa. Barra spaziatrice: mano da qualsiasi modalità"><svg viewBox="0 0 24 24"><path d="M7 12.5V6.2a1.5 1.5 0 0 1 3 0V11V4.3a1.5 1.5 0 0 1 3 0V11V5.2a1.5 1.5 0 0 1 3 0V12V8a1.5 1.5 0 0 1 3 0v7c0 4-2.6 6.5-6.2 6.5-3 0-4.6-1.3-6-3.8L4 13.6c-.9-1.7 1.2-2.9 2.3-1.6z"/></svg><span>Esplora</span></button>
+  <button data-m="carto" role="radio" title="Ricostruisci (2): scegli la zona da ricostruire"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-5L16.5 3.7a1.7 1.7 0 0 1 2.4 0l1.4 1.4a1.7 1.7 0 0 1 0 2.4L9 18.8zM14.5 5.8l3.7 3.7"/></svg><span>Ricostruisci</span></button>
+  <button data-m="inspect" role="radio" title="Ispeziona (3)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L21 21"/></svg><span>Ispeziona</span></button>
+  <div id="modehint" hidden></div>
+</div>
 <div id="top">
-  <div class="box" id="modes" role="radiogroup" aria-label="Modalità del cursore">
-    <button data-m="explore" role="radio" title="Esplora (1): trascina la mappa. Barra spaziatrice: mano da qualsiasi modalità"><svg viewBox="0 0 24 24"><path d="M7 12.5V6.2a1.5 1.5 0 0 1 3 0V11V4.3a1.5 1.5 0 0 1 3 0V11V5.2a1.5 1.5 0 0 1 3 0V12V8a1.5 1.5 0 0 1 3 0v7c0 4-2.6 6.5-6.2 6.5-3 0-4.6-1.3-6-3.8L4 13.6c-.9-1.7 1.2-2.9 2.3-1.6z"/></svg><span>Esplora</span></button>
-    <button data-m="carto" role="radio" title="Cartografo (2): scegli la zona da ricostruire"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-5L16.5 3.7a1.7 1.7 0 0 1 2.4 0l1.4 1.4a1.7 1.7 0 0 1 0 2.4L9 18.8zM14.5 5.8l3.7 3.7"/></svg><span>Cartografo</span></button>
-    <button data-m="inspect" role="radio" title="Ispeziona (3)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L21 21"/></svg><span>Ispeziona</span></button>
-    <div id="modehint" hidden></div>
-  </div>
   <div class="box">
     <div id="searchwrap"><input id="search" type="text" placeholder="Cerca un luogo…" autocomplete="off" spellcheck="false"><div id="results" hidden></div>
       <div id="tripbox" hidden><div class="trow"><b>Itinerario</b><button id="tclose" title="Chiudi l'itinerario">✕</button></div><div id="tpts"></div>
@@ -29,9 +29,9 @@
 
 <aside id="panel">
   <h1>HexMaps <span id="ver" title="Versione della build"></span></h1>
-  <p class="sub" id="hint">Passa a <b>Cartografo</b> (tasto 2): sotto il mouse vedi la zona che verrà ricostruita. Shift + rotella ne cambia la taglia, un clic la ferma, il doppio clic la ricostruisce subito.</p>
+  <p class="sub" id="hint">Passa a <b>Ricostruisci</b> (tasto 2, o Alt + rotella): sotto il mouse vedi la zona che verrà ricostruita. Shift + rotella ne cambia la taglia, un clic la ferma, il doppio clic la ricostruisce subito.</p>
   <div id="selinfo"></div>
-  <button id="go">Passa a Cartografo per scegliere la zona</button>
+  <button id="go">Scegli la zona da ricostruire</button>
   <div id="resbar" hidden>
     <div id="fill" hidden><span id="filltext" class="note"></span><button id="fillgo" title="Ferma o riprende il calcolo dei pezzi che non stai guardando">Pausa</button></div>
     <div class="g2 go2"><button id="goto" title="Tutta la mappa calcolata, centrata, al livello che a quello zoom si legge">Inquadra la mappa</button><button id="gocentre" title="La casella centrale, al livello più basso che ha dati">Vai al centro</button></div>
@@ -48,7 +48,8 @@
       <p class="q">Linee e segni</p>
       <div class="chips" id="lines"><button class="chip" data-k="rivers">Fiumi</button><button class="chip" data-k="paths">Sentieri</button><button class="chip" data-k="roads">Strade</button><button class="chip" data-k="slope">Pendenze</button><button class="chip" data-k="towns">Abitati</button><button class="chip" data-k="hedges" title="Nel dettaglio fine sotto L4, da OpenStreetMap">Siepi e mura</button></div>
     </div>
-    <div class="g3"><button id="export" title="Caselle e dati dei livelli fino a 60.000 caselle, da L3 in su">GeoJSON</button><button id="exsvg" title="Mappa a esagoni del livello in vista">SVG</button><button id="expng" title="Immagine del passaggio in vista">PNG</button></div>
+    <h2>Esporta</h2>
+    <div class="g2"><button id="exshot" title="Immagine di quello che vedi adesso, sfondo compreso, senza pannelli e pulsanti">Schermata</button><button id="exmap" title="Solo la mappa ricostruita che vedi adesso: fondo trasparente, ritagliata sui suoi bordi">Solo mappa</button><button id="exsvg" title="Mappa a esagoni intera, al livello in vista, come disegno vettoriale">SVG</button><button id="export" title="Caselle e dati dei livelli fino a 60.000 caselle, da L3 in su">GeoJSON</button></div>
   </div>
 
   <details class="more"><summary>Diario della ricostruzione</summary>
@@ -94,36 +95,36 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" integrity="sha512-vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==" crossorigin="anonymous"></script>
-<script src="js/grid.js?v=0.35"></script>
-<script src="js/engine-base.js?v=0.35"></script>
-<script src="js/engine-land.js?v=0.35"></script>
-<script src="js/engine-people.js?v=0.35"></script>
-<script src="js/engine.js?v=0.35"></script>
-<script src="js/data.js?v=0.35"></script>
-<script src="js/area.js?v=0.35"></script>
-<script src="js/climate.js?v=0.35"></script>
-<script src="js/classes.js?v=0.35"></script>
-<script src="js/core.js?v=0.35"></script>
-<script src="js/palette.js?v=0.35"></script>
-<script src="js/shapes.js?v=0.35"></script>
-<script src="js/brushes.js?v=0.35"></script>
-<script src="js/draw.js?v=0.35"></script>
-<script src="js/raster.js?v=0.35"></script>
-<script src="js/live.js?v=0.35"></script>
-<script src="js/places.js?v=0.35"></script>
-<script src="js/detail.js?v=0.35"></script>
-<script src="js/worker.js?v=0.35"></script>
-<script src="js/levels.js?v=0.35"></script>
-<script src="js/piece.js?v=0.35"></script>
-<script src="js/tiles.js?v=0.35"></script>
-<script src="js/generate.js?v=0.35"></script>
-<script src="js/trip.js?v=0.35"></script>
-<script src="js/legend.js?v=0.35"></script>
-<script src="js/export.js?v=0.35"></script>
-<script src="js/zone.js?v=0.35"></script>
-<script src="js/panel.js?v=0.35"></script>
-<script src="js/card.js?v=0.35"></script>
-<script src="js/cursor.js?v=0.35"></script>
-<script src="js/app.js?v=0.35"></script>
+<script src="js/grid.js?v=0.36"></script>
+<script src="js/engine-base.js?v=0.36"></script>
+<script src="js/engine-land.js?v=0.36"></script>
+<script src="js/engine-people.js?v=0.36"></script>
+<script src="js/engine.js?v=0.36"></script>
+<script src="js/data.js?v=0.36"></script>
+<script src="js/area.js?v=0.36"></script>
+<script src="js/climate.js?v=0.36"></script>
+<script src="js/classes.js?v=0.36"></script>
+<script src="js/core.js?v=0.36"></script>
+<script src="js/palette.js?v=0.36"></script>
+<script src="js/shapes.js?v=0.36"></script>
+<script src="js/brushes.js?v=0.36"></script>
+<script src="js/draw.js?v=0.36"></script>
+<script src="js/raster.js?v=0.36"></script>
+<script src="js/live.js?v=0.36"></script>
+<script src="js/places.js?v=0.36"></script>
+<script src="js/detail.js?v=0.36"></script>
+<script src="js/worker.js?v=0.36"></script>
+<script src="js/levels.js?v=0.36"></script>
+<script src="js/piece.js?v=0.36"></script>
+<script src="js/tiles.js?v=0.36"></script>
+<script src="js/generate.js?v=0.36"></script>
+<script src="js/trip.js?v=0.36"></script>
+<script src="js/legend.js?v=0.36"></script>
+<script src="js/export.js?v=0.36"></script>
+<script src="js/zone.js?v=0.36"></script>
+<script src="js/panel.js?v=0.36"></script>
+<script src="js/card.js?v=0.36"></script>
+<script src="js/cursor.js?v=0.36"></script>
+<script src="js/app.js?v=0.36"></script>
 </body>
 </html>

@@ -159,10 +159,8 @@ body.busy,body.busy *{cursor:progress!important}
   font-size:12px;font-weight:600;background:var(--pan2);color:var(--mut);
   clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:background .15s,color .15s,transform .15s}
 #levels .lv:hover{background:var(--line);color:var(--ink);transform:scale(1.08)}
-/* i livelli generati: tinta d'ottone; la zona piu' piena; il livello in vista pieno */
-#levels .lv.has{background:color-mix(in srgb,var(--acc) 32%,var(--pan2));color:var(--ink)}
-#levels .lv.fine{background:color-mix(in srgb,var(--acc) 14%,var(--pan2))}
-#levels .lv.zone{background:color-mix(in srgb,var(--acc) 58%,var(--pan2))}
+/* in tinta d'ottone i livelli che da questo zoom si vedono; pieno quello in vista; grigi gli altri */
+#levels .lv.has{background:color-mix(in srgb,var(--acc) 42%,var(--pan2));color:var(--ink)}
 #levels .lv.cur{background:var(--acc);color:var(--acc-ink)}
 #levels .lv.on:not(.cur){background:var(--ink);color:var(--pan)}
 #levels .lv[data-l="0"]{--k:0;clip-path:none;border-radius:999px;width:30px;height:22px;margin-top:4px;font-size:12px}
@@ -178,10 +176,12 @@ body.busy,body.busy *{cursor:progress!important}
 
 /* legenda */
 #legend{
-  position:absolute;left:calc(368px + 14px);bottom:14px;z-index:1000;max-width:540px;background:var(--pan);border:1px solid var(--line);
+  position:absolute;left:calc(368px + 14px);bottom:14px;z-index:1000;max-width:min(540px,calc(50vw - 330px));background:var(--pan);border:1px solid var(--line);
   border-radius:var(--r-float);padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--mut);
   box-shadow:var(--shadow);transition:left .28s cubic-bezier(.2,.7,.2,1)}
-body.nopanel #legend{left:14px}
+body.nopanel #legend{left:14px;max-width:min(540px,calc(50vw - 146px))}
+/* finestra stretta: accanto alle modalita' non c'e' posto, la legenda sta sopra */
+@media(max-width:1240px){#legend,body.nopanel #legend{bottom:74px;max-width:540px}}
 .lg{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 .lg b{color:var(--ink);font:italic 500 16px var(--serif);margin-right:4px;flex-basis:100%}
 #legend span{display:inline-flex;align-items:center;gap:4px}
@@ -193,7 +193,6 @@ body.nopanel #paneltab{left:0}
 #ctx{
   position:fixed;z-index:3000;background:var(--pan);border:1px solid var(--line);border-radius:var(--r-float);box-shadow:var(--shadow);
   padding:6px 0;min-width:250px;font-size:15px}
-.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0}
 
 /* schede e comandi di Leaflet */
 .leaflet-popup-content-wrapper{background:var(--pan);color:var(--ink);border-radius:var(--r-float);box-shadow:var(--shadow)}
@@ -213,8 +212,11 @@ body.nopanel #paneltab{left:0}
 #legend i,.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;outline:1px solid #8886}
 .pixelated{image-rendering:pixelated}
 
-/* modalita' del cursore: l'attiva mostra il nome, le altre solo il segno */
-#modes{position:relative;gap:2px;padding:5px}
+/* modalita' del cursore, in basso al centro della mappa: l'attiva mostra il nome, le altre solo il segno */
+#modes{
+  position:absolute;left:calc(50% + 184px);bottom:14px;transform:translateX(-50%);z-index:1001;gap:2px;padding:5px;
+  transition:left .28s cubic-bezier(.2,.7,.2,1)}
+body.nopanel #modes{left:50%}
 #modes button{
   display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 9px;border-color:transparent;background:transparent;color:var(--mut)}
 #modes svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
@@ -224,7 +226,7 @@ body.nopanel #paneltab{left:0}
 #modes button.on{background:var(--acc);color:var(--acc-ink)}
 #modes button[aria-disabled=true]{opacity:.4}
 #modehint{
-  position:absolute;top:calc(100% + 8px);left:0;white-space:nowrap;background:var(--pan);border:1px solid var(--acc);
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--pan);border:1px solid var(--acc);
   border-radius:var(--r-ctl);padding:6px 10px;font-size:14px;box-shadow:var(--shadow)}
 /* i due cursori disegnati, penna e lente: un indirizzo solo, non si puo' spezzare */
 .m-explore #map{cursor:grab}
@@ -286,7 +288,9 @@ details.more h3{font:italic 500 16px/1.2 var(--serif);margin:14px 0 6px}
 @media(max-width:800px){
   #debug{left:10px;right:10px;top:176px;width:auto;max-height:calc(100vh - 200px)}
   #dbgbtn{padding:8px 9px;font-size:13px;flex:none}
-  #modehint{top:auto;position:fixed;left:10px;bottom:196px;white-space:normal}
+  #modes,body.nopanel #modes{left:50%;bottom:calc(52% + 26px)}
+  body.nopanel #modes{bottom:84px}
+  #modehint{white-space:normal;width:min(300px,86vw);text-align:center;z-index:3}
   #lvinfo{right:0;top:auto;bottom:calc(100% + 8px);transform:none;max-width:calc(100vw - 40px)}
   #paneltab{display:none}
   #panel{
@@ -298,14 +302,14 @@ details.more h3{font:italic 500 16px/1.2 var(--serif);margin:14px 0 6px}
   #map,body.nopanel #map{inset:0}
   #top,body.nopanel #top{left:10px;right:10px;top:10px}
   #searchwrap,body.trip #searchwrap{width:min(100%,calc(100vw - 40px))}
-  #ladder{top:auto;bottom:calc(52% + 30px);right:10px;flex-direction:row;padding:6px 8px}
-  body.nopanel #ladder{bottom:92px}
+  #ladder{top:auto;bottom:calc(52% + 82px);right:10px;flex-direction:row;padding:6px 8px}
+  body.nopanel #ladder{bottom:142px}
   #levels{flex-direction:row}
   #levels .lv{--s:calc(18px + var(--k,0) * 1.2px)}
   #legend,body.nopanel #legend{
-    left:10px;right:auto;bottom:calc(52% + 88px);max-width:calc(100vw - 20px);max-height:38px;overflow:hidden;cursor:pointer;
+    left:10px;right:auto;bottom:calc(52% + 138px);max-width:calc(100vw - 20px);max-height:38px;overflow:hidden;cursor:pointer;
     padding:8px 12px}
-  body.nopanel #legend{bottom:148px}
+  body.nopanel #legend{bottom:198px;max-width:calc(100vw - 20px)}
   #legend::after{
     content:"Legenda";position:absolute;right:12px;top:9px;padding-left:10px;background:var(--pan);font-size:13px;color:var(--mut)}
   #legend.open{max-height:40vh;overflow:auto}

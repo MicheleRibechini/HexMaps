@@ -104,9 +104,9 @@
   async function startGen() {
     if (!st.sel || st.gen) return;
     const tok = st.gen = { dead: false, t0: performance.now(), moved: false }, sel = st.sel, c = H.center(sel.L, sel.q, sel.r);
-    const P = st.plan = planZone(sel); let autoV = st.L.view;
+    const P = st.plan = planZone(sel); let autoV = st.L;
     // il livello mostrato segue il calcolo finche' l'utente non ne sceglie uno
-    const showLevel = () => { if (st.L.view != autoV) return; st.L.view = 0; st.L.view = autoV = autoView(); };
+    const showLevel = () => { if (st.L == autoV) st.L = autoV = autoView(); };
     // la camera segue il calcolo finche' l'utente non la muove
     const frameCell = t => { if (tok.moved) return; const at = H.center(t.L, t.q, t.r); HM.fitCell(t.L, at[0], at[1]); };
     const prog = p => setProg(p), chk = () => { if (tok.dead) throw new Error("annullato"); };

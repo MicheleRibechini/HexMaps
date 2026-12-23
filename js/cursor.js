@@ -1,30 +1,31 @@
-// HexMaps: cursore e camera. Scala dei livelli, modalita' (Esplora, Cartografo, Ispeziona), tastiera, rotella, clic, inquadrature.
+// HexMaps: cursore e camera. Scala dei livelli, modalita' (Esplora, Ricostruisci, Ispeziona), tastiera, rotella, clic, inquadrature.
 (function () {
   "use strict";
-  const HM = window.HM, { H, $, fmt, st, map, redraw, reqRedraw, mpp, autoLevel, autoView, selLevel, zoneLevel, lvKey, cellBounds } = HM;
+  const HM = window.HM, { H, $, fmt, st, map, redraw, reqRedraw, mpp, autoLevel, autoView, selLevel, zoneLevel, picking, cellBounds } = HM;
   const { tripClick, cellAt, hoverText, info, rebuild, setStep } = HM, clampL = l => Math.max(1, Math.min(10, l));
 
   // ---------------------------------------------------------------- scala dei livelli
-  // DUE LIVELLI, UNO PER MESTIERE (v0.24): in Cartografo la scala dice la taglia della zona da ricostruire, con una mappa pronta dice quale livello
-  // si vede. Ognuno ricorda il suo. Non muove mai la camera. «A» = segue lo zoom
+  // Un livello solo, in ogni modalita' (v0.36): dice quali caselle si vedono e quanto e' grande la zona da ricostruire. Non muove mai la camera.
+  // «A» = segue lo zoom
   const distTxt = m => m < 1000 ? fmt(m, m < 10 ? 1 : 0) + " m" : fmt(m / 1000, m < 1e4 ? 1 : 0) + " km";
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(({ L, example, area, dist }) =>
     `<button class="lv" data-l="${L}" style="--k:${L}" title="L${L}: ${example}\nArea ${area}, lato a lato ${distTxt(dist)}">${L}</button>`).join("");
   const levels = [...$("levels").children]; levels.forEach(b => b.onclick = () => setL(+b.dataset.l));
-  function setL(l) { st.L[lvKey()] = Math.max(0, Math.min(10, l)); levelChanged(); }
+  // fuori da Ricostruisci un livello piu' largo della mappa non esiste: vale il piu' largo che c'e'
+  function setL(l) { st.L = Math.max(0, Math.min(picking() ? 10 : st.res.Lsel, l)); levelChanged(); }
   function levelChanged() { updTpl(); updHover(); redraw(); }
-  // il livello scelto, quello in uso, quelli della mappa pronta; il nome del livello compare per un attimo quando cambia
+  // colorati i livelli che da questo zoom si vedono davvero, grigi gli altri: si ricalcola a ogni movimento della mappa. Pieno il livello in vista;
+  // il nome del livello compare per un attimo quando cambia
   let shown = 0, flash = 0;
   function levelUI() {
-    const key = lvKey(), lock = st.L[key], Ls = selLevel(), R = st.res, view = key == "view", shownL = HM.curLevel(), { area, example } = H.lv(Ls);
+    const zone = picking(), Ls = selLevel(), R = st.res, now = HM.curLevel(), [lo, hi] = HM.shownLevels(), { area, example } = H.lv(Ls);
     for (const b of levels) {
-      const l = +b.dataset.l, set = (name, v) => b.classList.toggle(name, !!v);
-      set("on", l == lock); set("cur", l == (view ? shownL : Ls)); set("has", R && l >= R.Lmin && l <= R.Lsel); set("fine", R && l > 0 && l < R.Lmin);
-      set("zone", R && st.sel && l == st.sel.L);
+      const l = +b.dataset.l, set = (name, v) => b.classList.toggle(name, !!v); set("on", l == st.L); set("cur", l == now); set("has", l >= lo && l <= hi);
     }
-    const small = view && shownL > Ls, t = `${view ? "Caselle" : "Zona"} L${Ls}, ${area}: ${example.toLowerCase()}` +
-      (small ? `. Da qui sono troppo piccole: vedi le L${shownL}, avvicinati per vederle` : view && R.waiting ? `. Le sto calcolando: ancora ${R.waiting}` : "");
-    const el = $("lvinfo"), id = key + Ls + (small && shownL) + !!(view && R.waiting); if (el.textContent == t) return;
+    const want = R ? Math.min(R.Lsel, st.L || now) : now, small = now > want, wait = R && R.waiting;
+    const t = `${zone ? "Zona" : "Caselle"} L${Ls}, ${area}: ${example.toLowerCase()}` +
+      (small ? `. Da qui sono troppo piccole: vedi le L${now}, avvicinati per vederle` : wait ? `. Le sto calcolando: ancora ${wait}` : "");
+    const el = $("lvinfo"), id = [zone, Ls, small && now, !!wait].join(); if (el.textContent == t) return;
     el.textContent = t;
     if (shown && shown != id) { el.classList.add("flash"); clearTimeout(flash); flash = setTimeout(() => el.classList.remove("flash"), small ? 3000 : 1400); }
     shown = id;
@@ -32,7 +33,7 @@
   const gridUI = () => $("gridtoggle").classList.toggle("off", !st.gridOn); gridUI();
   $("gridtoggle").onclick = () => { st.gridOn = !st.gridOn; gridUI(); st.tpl = null; redraw(); };
 
-  // ---------------------------------------------------------------- MODALITA' DEL CURSORE (v0.24): Esplora (mano), Cartografo (penna), Ispeziona (lente)
+  // ---------------------------------------------------------------- MODALITA' DEL CURSORE : Esplora (mano), Ricostruisci (penna), Ispeziona (lente)
   // Trascinare, rotella, Ctrl, Shift e clic destro sono uguali in tutte
   const MODES = ["explore", "carto", "inspect"], modeButton = m => $("modes").querySelector(`[data-m=${m}]`);
   const touch = matchMedia("(hover: none)").matches, modeNow = () => st.hand || st.drag ? "explore" : st.mode;
@@ -53,12 +54,14 @@
     st.mode = m; if (st.gen) st.gen.modeSet = true;
     $("modehint").hidden = true; map.closePopup(); modeUI(); levelChanged();
   }
+  // la modalita' dopo o prima, saltando Ispeziona finche' non c'e' una mappa
+  function nextMode(d) { const on = MODES.filter(m => m != "inspect" || st.res), n = on.length; setMode(on[(on.indexOf(st.mode) + d + n) % n]); }
   for (const m of MODES) { const b = modeButton(m); b.onclick = () => { setMode(m); b.blur(); }; }
   // barra spaziatrice (hand) e trascinamento (drag): mano finche' durano, poi torna lo strumento scelto
   const holdHand = (k, on) => { if (!!st[k] == on) return; st[k] = on; modeUI(); updTpl(); updHover(); reqRedraw(); };
   map.on("dragstart", () => holdHand("drag", true)); map.on("dragend", () => holdHand("drag", false));
 
-  // la sagoma di Cartografo, con la griglia nascosta: la casella del livello in vista centrata sul punto (come se la griglia fosse ricostruita li')
+  // la sagoma di Ricostruisci, con la griglia nascosta: la casella del livello in vista centrata sul punto (come se la griglia fosse ricostruita li')
   // e il contorno dei suoi 25 figli
   function tplAt(lat, lng) {
     const L = zoneLevel(), o = H.origin(), segs = []; H.setOrigin(lat, lng); const hex = H.corners(L, 0, 0);
@@ -109,7 +112,7 @@
   });
   map.on("moveend zoomend", () => { if (st.tpl || touch) { updTpl(); reqRedraw(); } });
   const aim = e => touch ? map.getCenter() : e.latlng; // sul telefono la sagoma sta al centro dello schermo e si muove la mappa sotto
-  // doppio clic: solo in Cartografo, scorciatoia di clic + «Ricostruisci». Altrove non fa niente: non si perde una mappa per sbaglio
+  // doppio clic: solo in Ricostruisci, scorciatoia di clic + «Ricostruisci». Altrove non fa niente: non si perde una mappa per sbaglio
   map.doubleClickZoom.disable();
   map.on("dblclick", e => {
     if (modeNow() != "carto" || st.trip.pts.length) return;
@@ -125,10 +128,12 @@
   map.on("popupclose", () => { st.pin = null; st.pinClosed = performance.now(); updTpl(); updHover(); reqRedraw(); });
 
   // ---------------------------------------------------------------- rotella
-  // da sola: zoom libero. Shift + rotella: cambia il livello delle caselle senza muovere la camera. Ctrl + rotella: salto di zoom, ogni scatto
+  // da sola: zoom libero. Shift + rotella: cambia il livello senza muovere la camera. Alt + rotella: cambia modalita'. Ctrl + rotella: salto di zoom, ogni scatto
   // porta allo zoom del livello successivo. Il salto (v0.23) vale su tutta la pagina, o col mouse sul pannello ingrandirebbe la pagina del browser,
   // e il centro si calcola sullo zoom arrotondato, o Leaflet sposterebbe la mappa di lato. Gli scatti dati mentre lo zoom si muove non si perdono:
   // spostano la meta, raggiunta appena l'animazione finisce
+  // l'Alt usato con la rotella non apre il menu del browser quando si lascia
+  let altUsed = false; document.addEventListener("keyup", e => { if (e.key == "Alt" && altUsed) { e.preventDefault(); altUsed = false; } });
   let lastWheel = 0, jumpL = 0, jumpDir = 0, jumpAt = null;
   const zoomForLevel = (L, px) => map.getZoom() - Math.log2(H.lv(L).dist / (px * mpp())); // lo zoom a cui una casella misura px pixel
   const snapZoom = z => { const s = map.options.zoomSnap; return Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), Math.round(z / s) * s)); };
@@ -139,11 +144,12 @@
   }
   map.on("zoomend", () => setTimeout(jumpZoom, 0));
   document.addEventListener("wheel", e => {
-    const onMap = map.getContainer().contains(e.target); if (!e.ctrlKey && !(e.shiftKey && onMap)) return;
+    const onMap = map.getContainer().contains(e.target); if (!e.ctrlKey && !((e.shiftKey || e.altKey) && onMap)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const v = e.deltaY || (e.ctrlKey ? 0 : e.deltaX), now = performance.now(), d = v > 0 ? 1 : -1;
     if (!v || now - lastWheel < (e.ctrlKey ? 90 : 160)) return;
-    lastWheel = now; if (!e.ctrlKey) { setL(clampL(selLevel() + d)); return; }
+    lastWheel = now; if (!e.ctrlKey && e.altKey) { altUsed = true; nextMode(d); return; }
+    if (!e.ctrlKey) { setL(clampL(selLevel() + d)); return; }
     if (st.gen) st.gen.moved = true;
     jumpDir = d; jumpL = clampL((map._animatingZoom ? jumpL : autoLevel()) + d);
     jumpAt = onMap ? map.mouseEventToContainerPoint(e) : map.getSize().divideBy(2); jumpZoom();
@@ -156,7 +162,7 @@
     map.fitBounds(cellBounds(L, lat, lng), { padding: [s.x * 0.05, s.y * 0.05], maxZoom: map.getMaxZoom(), animate });
   }
   function jump(move, L) {
-    map.closePopup(); setStep(7); move(); st.L.view = 0; st.L.view = L || autoView(); if (st.mode == "carto") st.mode = "inspect";
+    map.closePopup(); setStep(7); move(); st.L = 0; st.L = L || autoView(); if (st.mode == "carto") st.mode = "inspect";
     modeUI(); levelChanged();
   }
   // Inquadra la mappa: tutta la mappa calcolata, centrata, al livello piu' fine che li' si legge
@@ -174,6 +180,6 @@
   };
 
   // il primo consiglio, finche' non si e' scelta una zona
-  const welcome = () => modeHint("Per ricostruire una zona passa a Cartografo" + (touch ? "" : " (tasto 2)"), 7000);
+  const welcome = () => modeHint("Per cominciare scegli «Ricostruisci»" + (touch ? "" : " (tasto 2, o Alt + rotella)"), 7000);
   Object.assign(HM, { setL, levelUI, levelChanged, modeNow, modeUI, setMode, updTpl, fitCell, welcome });
 })();

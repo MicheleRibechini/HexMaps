@@ -24,7 +24,7 @@
       return cv;
     }
   });
-  const tiles = (url, maxNativeZoom, attribution) => () => L.tileLayer(url, { maxZoom: 22, maxNativeZoom, attribution });
+  const tiles = (url, maxNativeZoom, attribution) => () => L.tileLayer(url, { maxZoom: 22, maxNativeZoom, attribution, crossOrigin: "" }); // crossOrigin: senza, lo sfondo non si puo' esportare
   const esri = name => tiles(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, 19, "Tiles © Esri");
   const BASE = {
     osm: ["OpenStreetMap", tiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, "© OpenStreetMap")],

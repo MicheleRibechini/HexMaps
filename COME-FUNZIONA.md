@@ -8,27 +8,27 @@ Parte dal **rilievo** di oggi: da quote e pendenze vengono fiumi, laghi, siti bu
 
 Tutto è deterministico: stessa zona e stessi parametri danno la stessa mappa. Nessuna IA, nessun caso. **Le soglie sono ipotesi**, ordini di grandezza da letteratura e buon senso, da tarare su carte storiche.
 
-## Le tre modalità del cursore
+## Le tre modalità
 
-Tre pulsanti in alto, accanto alla ricerca. Si parte sempre da Esplora.
+Tre pulsanti in basso al centro. Alt + rotella passa dall'una all'altra. Si parte sempre da Esplora.
 
 | Modalità | Tasto | Cursore | Passando sopra | Clic |
 |:--|:--|:--|:--|:--|
 | **Esplora** | 1 | mano | niente | niente |
-| **Cartografo** | 2 | penna | il contorno della zona che verrebbe ricostruita, con livello e area | ferma il contorno e propone «Ricostruisci» |
+| **Ricostruisci** | 2 | penna | il contorno della zona che verrebbe ricostruita, con livello e area | ferma il contorno e propone «Ricostruisci» |
 | **Ispeziona** | 3 | lente | la casella si accende e dice copertura e quota | apre la scheda completa della casella |
 
-- **Uguale in tutte**: trascinare muove la mappa; rotella = zoom; Ctrl + rotella = zoom a scatti di un livello; Shift + rotella = cambia il livello; clic destro = menu tecnico (centra qui, copia le coordinate, copia il link alla zona).
+- **Uguale in tutte**: trascinare muove la mappa; rotella = zoom; Ctrl + rotella = zoom a scatti di un livello; Shift + rotella = cambia il livello; Alt + rotella = cambia modalità; clic destro = menu tecnico (centra qui, copia le coordinate, copia il link alla zona).
 - **Mano al volo**: tenendo premuta la barra spaziatrice, o trascinando, si ha la mano in ogni modalità; al rilascio torna lo strumento scelto.
 - **Esc**: prima chiude la scheda o toglie il contorno fermato, poi torna a Esplora.
 - **Da sola** la modalità cambia una volta: a fine calcolo passa a Ispeziona, a meno che nel frattempo tu non ne abbia scelta un'altra. Ispeziona è spenta finché non c'è una mappa.
-- **Doppio clic**: solo in Cartografo, ricostruisce subito il punto.
-- **Due livelli, uno per mestiere**: in Cartografo la scala a destra dice la taglia della zona, con una mappa pronta dice quale livello si vede. Ognuno ricorda il suo. «A» = il livello segue lo zoom.
-- **Telefono**: in Cartografo il contorno sta al centro dello schermo e si muove la mappa sotto; in Ispeziona si tocca la casella.
+- **Doppio clic**: solo in Ricostruisci, ricostruisce subito il punto.
+- **Un livello solo, in ogni modalità**: la scala a destra cambia sempre la mappa; in Ricostruisci dice anche la taglia della zona. Gli esagoni **colorati** sono i livelli che da questo zoom si vedono, quelli **grigi** no: si ricolorano a ogni zoom. «A» = il livello segue lo zoom.
+- **Telefono**: in Ricostruisci il contorno sta al centro dello schermo e si muove la mappa sotto; in Ispeziona si tocca la casella.
 
 ## Scegliere la zona
 
-In Cartografo, sotto il puntatore compare la zona che verrebbe ricostruita, da L1 a L10: il contorno frastagliato è l'area vera dei suoi 25 figli. Il punto scelto diventa il centro della griglia. Il pulsante ⬡ mostra la griglia intera. La L10 si può ricostruire, ma a quella scala il rilievo dice poco: le regole sono pensate per regioni.
+In Ricostruisci, sotto il puntatore compare la zona che verrebbe ricostruita, da L1 a L10: il contorno frastagliato è l'area vera dei suoi 25 figli. Il punto scelto diventa il centro della griglia. Il pulsante ⬡ mostra la griglia intera. La L10 si può ricostruire, ma a quella scala il rilievo dice poco: le regole sono pensate per regioni.
 
 Il calcolo gira in background e si vede mentre procede: il rilievo che arriva, i fiumi da monte a valle, le strade una dopo l'altra, le coperture. Il pulsante in cima al pannello mostra l'avanzamento e cliccandolo si annulla. Con la mappa pronta, lì accanto:
 
@@ -60,7 +60,7 @@ La legenda in basso ripete sempre cosa c'è sullo schermo.
 | Elemento | Da che cosa dipende |
 |:--|:--|
 | Clima | Stimato solo dalla geografia: il vento arriva dal lato giusto per quella latitudine, si carica d'acqua sul mare, la perde a terra e salendo sui monti. La temperatura scende con latitudine e quota. È una stima di massima: 8 città su 10 stanno tra metà e doppio della pioggia vera. |
-| Fiumi | L'acqua scende verso il punto più basso; dove se ne raccoglie abbastanza nasce un corso d'acqua. Più pioggia, più fiumi e più larghi. L'acqua dei grandi fiumi (Nilo, Danubio) arriva da un calcolo sul mondo intero. Navigabile se il bacino è grande e la pendenza minima. |
+| Fiumi | L'acqua scende verso il punto più basso; una conca chiusa da un argine o da un errore del rilievo la attraversa lungo il suo fondo; dove se ne raccoglie abbastanza nasce un corso d'acqua. Più pioggia, più fiumi e più larghi. L'acqua dei grandi fiumi (Nilo, Danubio) arriva da un calcolo sul mondo intero. Navigabile se il bacino è grande e la pendenza minima. |
 | Laghi e mare | Superfici piatte del rilievo, più basse delle rive; mare = quota zero o meno collegata al bordo; una conca chiusa sotto il livello del mare (mar Morto) è terra. Il suolo allagato diventa acqua. |
 | Suolo umido | Dove la quota è di poco sopra il fiume più vicino, secondo il clima. Dove è secco, la piana dei grandi fiumi è umida e si coltiva. |
 | Terreno comodo | Tre misure: poca pendenza, più in basso dei dintorni, versante al sole. Decide villaggi e terra aperta. |
@@ -91,7 +91,7 @@ Sulla mappa storica il percorso cerca il tempo minimo tra le caselle, evitando g
 ## Il pannello
 
 - **Visualizzazione**: cosa dice il colore delle caselle. *Quota* o *Coperture* (colore = copertura, senza simboli), più le viste tecniche *Pendenza* e *Marcia*. Tavolozze: bianco e nero (predefinita), naturale, classica, seppia. Sotto, linee e segni da accendere o spegnere.
-- **Esporta**: GeoJSON (caselle e dati dei livelli fino a 60.000 caselle, da L3 in su), SVG (il livello in vista), PNG (il passo in vista).
+- **Esporta**: GeoJSON (caselle e dati dei livelli fino a 60.000 caselle, da L3 in su), SVG (la mappa intera al livello in vista) e due immagini PNG. **Schermata**: quello che vedi, sfondo compreso, senza pannelli e pulsanti; resta in un angolo la riga delle fonti, che le licenze degli sfondi chiedono. **Solo mappa**: la parte ricostruita in vista, con fondo trasparente, centrata e ritagliata sui suoi bordi.
 - **Diario della ricostruzione**: i passi del calcolo rivisti sul posto, cosa è venuto fuori e il registro del motore. Il passo 7 è la stessa mappa disegnata come una carta, per guardare e stampare.
 - **Debug**, accanto a «Come funziona»: prove e regolazioni ancora aperte. Sparirà nella versione finale.
 

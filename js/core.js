@@ -5,8 +5,8 @@
   const HM = window.HM, { H } = HM, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
-    mode: "explore", // modalita' del cursore (v0.24): explore (mano), carto (penna), inspect (lente)
-    L: { zone: 0, view: 0 }, // due livelli, uno per mestiere: taglia della zona (Cartografo) e livello delle caselle (Ispeziona). 0 = «A», segue lo zoom
+    mode: "explore", // modalita' del cursore: explore (mano), carto (Ricostruisci, penna), inspect (lente)
+    L: 0, // il livello scelto: caselle della mappa e taglia della zona da ricostruire. 0 = «A», segue lo zoom
     src: "figli", fit: 0.22, yArm: 0.22, // pannello Debug: da dove vengono i livelli alti, raggio dei simboli, bracci della griglia
     gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7,
     color: "elev", // cosa dice il colore delle caselle: elev (quota), cov (copertura), slope (pendenza media), pace (marcia)
@@ -42,11 +42,10 @@
   const minVisLevel = () => finest(3);
   // «A» sulla mappa pronta: il livello piu' fine le cui caselle sono grandi abbastanza da leggerne i simboli
   const autoView = () => { const l = finest(20), R = st.res; return R ? Math.max(R.fill || R.tiles ? 1 : R.Lmin, Math.min(R.Lsel, l)) : l; };
-  const zoneLevel = () => st.L.zone || autoLevel(); // taglia della zona da ricostruire, da L1 a L10
-  const viewLevel = () => st.L.view || autoView();
-  // la scala a destra e Shift + rotella muovono uno dei due livelli: la zona finche' si sceglie dove ricostruire, le caselle quando c'e' una mappa
-  const lvKey = () => st.mode == "carto" || !st.res ? "zone" : "view";
-  const selLevel = () => lvKey() == "zone" ? zoneLevel() : viewLevel();
+  const zoneLevel = () => st.L || autoLevel(); // taglia della zona da ricostruire, da L1 a L10
+  const viewLevel = () => st.L || autoView();
+  // UN LIVELLO SOLO (v0.36): la scala a destra e Shift + rotella fanno la stessa cosa in ogni modalita', la mappa cambia sempre
+  const picking = () => st.mode == "carto" || !st.res, selLevel = () => picking() ? zoneLevel() : viewLevel();
   // UN LIVELLO SOLO SULLO SCHERMO (v0.24): quello scelto. Se da qui le sue caselle sono troppo piccole o troppe, il piu' fine che si legge (v0.35):
   // la mappa non sparisce mai. Avvicinandosi torna quello scelto
   const MAXVIS = 40000, legible = { at: "", L: 1 };
@@ -55,7 +54,9 @@
     if (legible.at != at) { let l = minVisLevel(); while (l < 10 && !span(l, MAXVIS)) l++; Object.assign(legible, { at, L: l }); }
     return legible.L;
   }
-  const curLevel = () => { const l = st.res ? viewLevel() : selLevel(); return st.res && l < st.res.Lsel ? Math.min(st.res.Lsel, Math.max(l, drawable())) : l; };
+  const curLevel = () => st.res ? Math.min(st.res.Lsel, Math.max(viewLevel(), drawable())) : zoneLevel();
+  // i livelli che da questo zoom si vedono davvero se li scegli: [il piu' fine, il piu' largo]. Senza mappa, le zone che stanno nello schermo
+  const shownLevels = () => st.res ? [Math.min(st.res.Lsel, drawable()), st.res.Lsel] : [Math.min(minVisLevel(), autoLevel()), autoLevel()];
   // livello delle caselle del risultato (motore), per viaggi, file e legenda: quello scelto, non cambia con lo zoom. Sotto Lmin (L1-L2) i dati sono nei blocchi compatti (R.fill)
   const resLevel = () => Math.min(st.res.Lsel, Math.max(st.res.Lmin, viewLevel()));
 
@@ -182,7 +183,7 @@
   const ptName = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
   Object.assign(HM, {
-    $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, MAXVIS, selLevel, curLevel, resLevel, zoneLevel, lvKey,
+    $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, MAXVIS, selLevel, curLevel, shownLevels, resLevel, zoneLevel, picking,
     geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, cellBounds,
     ROADN, PACE, isWater, settle, partAt, elevOf, parseCoord, ptName
   });

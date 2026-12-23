@@ -115,35 +115,31 @@ function HM_ENGINE_BASE() {
     return d;
   }
 
-  // idrologia: riempimento delle conche, direzioni D8, ordine dall'alto.
+  // idrologia: da dove scende l'acqua di ogni cella (recv), livello delle conche piene (f), ordine da monte a valle.
+  // L'acqua entra dal bordo e risale: visita sempre la cella raggiunta piu' bassa (v0.36, percorso di minor costo, come r.watershed di GRASS).
+  // Dentro una conca segue quindi il fondovalle vero, invece di tagliare dritto sulla conca riempita: argini, ponti e rumore del rilievo chiudono
+  // le valli di pianura quasi ovunque. Ogni cella scola nella vicina gia' visitata verso cui scende di piu'; se nessuna e' piu' bassa, in quella
+  // da cui e' stata raggiunta.
   // sinks: 2 = fondo di una conca sotto il livello del mare, dove l'acqua si ferma senza uscire. noSeed: celle di bordo da cui l'acqua non esce
   function hydroCore(dem, W, H, sinks, noSeed, tick) {
-    const N = W * H, f = new Float32Array(dem), done = new Uint8Array(N), hp = new Heap(), recv = new Int32Array(N).fill(-1);
-    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (r == 0 || c == 0 || r == H - 1 || c == W - 1) {
-      const i = r * W + c; if (noSeed && noSeed[i] == 1) continue;
-      hp.push(dem[i], i); done[i] = 1;
-    }
-    if (sinks) for (let i = 0; i < N; i++) if (sinks[i] == 2 && !done[i]) { hp.push(dem[i], i); done[i] = 1; }
-    let np = 0;
-    while (hp.size) {
-      if (tick && (++np & 2047) == 0) tick(done);
-      const i = hp.pop(), z = hp.lastKey, r = (i / W) | 0, c = i % W;
-      for (let k = 0; k < 8; k++) {
-        const rr = r + DR[k], cc = c + DC[k]; if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue;
-        const j = rr * W + cc; if (done[j]) continue;
-        done[j] = 1; let nz = dem[j]; if (nz <= z) nz = z + 0.002;
-        f[j] = nz; hp.push(nz, j);
-      }
-    }
+    const N = W * H, f = new Float32Array(dem), done = new Uint8Array(N), out = new Uint8Array(N), hp = new Heap(), recv = new Int32Array(N).fill(-1);
+    const order = new Int32Array(N); let n = N;
+    const seed = i => { hp.push(dem[i], i); done[i] = 1; };
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-      const i = r * W + c; let best = 0, b = -1;
+      const i = r * W + c; if ((r == 0 || c == 0 || r == H - 1 || c == W - 1) && !(noSeed && noSeed[i] == 1)) seed(i);
+    }
+    if (sinks) for (let i = 0; i < N; i++) if (sinks[i] == 2 && !done[i]) seed(i);
+    while (hp.size) {
+      const i = hp.pop(), r = (i / W) | 0, c = i % W; order[--n] = i; out[i] = 1; let best = 0;
+      if (tick && (n & 2047) == 0) tick(done);
       for (let k = 0; k < 8; k++) {
         const rr = r + DR[k], cc = c + DC[k]; if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue;
-        const s = (f[i] - f[rr * W + cc]) / DD[k]; if (s > best) { best = s; b = rr * W + cc; }
+        const j = rr * W + cc;
+        if (out[j]) { const s = recv[i] < 0 ? 0 : (dem[i] - dem[j]) / DD[k]; if (s > best) { best = s; recv[i] = j; } }
+        else if (!done[j]) { done[j] = 1; recv[j] = i; f[j] = Math.max(dem[j], f[i]); hp.push(dem[j], j); }
       }
-      recv[i] = b;
     }
-    return { f, recv, order: sortIdx(f, false) };
+    return { f, recv, order };
   }
 
   // tabella di punti [x, y]: in mezzo si interpola, fuori vale l'estremo

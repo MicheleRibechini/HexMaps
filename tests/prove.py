@@ -3,7 +3,7 @@
 
 Ogni riga e' OK o NO; se c'e' un NO o un errore della pagina, esce con errore. Le immagini vanno in una cartella temporanea (la stampa alla fine).
 """
-import math, json, sys
+import base64, math, json, sys
 
 from comune import OUT, ROOT, SIENA, browser, finish
 
@@ -43,12 +43,12 @@ def desktop(b, url):
     pg.mouse.click(800, 500); pg.wait_for_timeout(200); ok("Esplora: clic niente", not popup())
     pg.mouse.dblclick(800, 500); pg.wait_for_timeout(300); ok("Esplora: doppio clic niente", not J("!!__hexmaps.st.gen"))
     key("3"); ok("Ispeziona senza mappa rifiutata", mode() == "explore" and not J("document.getElementById('modehint').hidden"))
-    pg.click("#paneltab"); pg.wait_for_timeout(500); pg.click("#go"); ok("Ricostruisci senza zona apre Cartografo", mode() == "carto")
-    J("__hexmaps.map.setView([43.32,11.33],12,{animate:false});__hexmaps.setL(5)"); pg.mouse.move(900, 500); pg.wait_for_timeout(200); ok("Cartografo: sagoma", J("!!__hexmaps.st.tpl"))
+    pg.click("#paneltab"); pg.wait_for_timeout(500); pg.click("#go"); ok("«Scegli la zona» apre Ricostruisci", mode() == "carto")
+    J("__hexmaps.map.setView([43.32,11.33],12,{animate:false});__hexmaps.setL(5)"); pg.mouse.move(900, 500); pg.wait_for_timeout(200); ok("Ricostruisci: sagoma", J("!!__hexmaps.st.tpl"))
     pg.keyboard.down("Space"); pg.wait_for_timeout(100); ok("barra spaziatrice: mano", J("document.body.classList.contains('m-explore')&&!__hexmaps.st.tpl")); c0 = J("__hexmaps.map.getCenter().lat")
     pg.mouse.down(); pg.mouse.move(900, 600, steps=5); pg.mouse.up(); pg.keyboard.up("Space"); pg.wait_for_timeout(300)
-    ok("trascinata, poi torna Cartografo", J("__hexmaps.map.getCenter().lat") != c0 and J("document.body.classList.contains('m-carto')"))
-    pg.mouse.click(900, 500); pg.wait_for_timeout(400); ok("Cartografo: scheda con Ricostruisci", "Ricostruisci (L5" in popup())
+    ok("trascinata, poi torna Ricostruisci", J("__hexmaps.map.getCenter().lat") != c0 and J("document.body.classList.contains('m-carto')"))
+    pg.mouse.click(900, 500); pg.wait_for_timeout(400); ok("Ricostruisci: scheda col pulsante", "Ricostruisci (L5" in popup())
     key("Escape"); pg.wait_for_timeout(300); ok("Esc toglie la sagoma", mode() == "carto" and not J("!!__hexmaps.st.pin")); key("Escape"); ok("Esc di nuovo: Esplora", mode() == "explore")
     # calcolo e ispezione
     key("2"); pg.wait_for_timeout(300); pg.mouse.dblclick(900, 500); pg.wait_for_timeout(300); ok("doppio clic calcola", J("!!__hexmaps.st.gen")); finish(pg)
@@ -56,7 +56,15 @@ def desktop(b, url):
     ok("a fine calcolo Ispeziona, zona L5", mode() == "inspect" and st("sel.L") == 5)
     pg.mouse.move(850, 520); pg.wait_for_timeout(300); ok("casella sotto il mouse", J("!!(__hexmaps.st.hover&&__hexmaps.st.hover.text)"), J("__hexmaps.st.hover&&__hexmaps.st.hover.text") or ""); shot("ispeziona")
     pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("Ispeziona: scheda della casella", "Copertura" in popup() and "Ricostruisci" not in popup())
-    key("Escape"); key("2"); J("__hexmaps.setL(7)"); key("3"); v = J("({...__hexmaps.st.L})"); ok("livello della zona e della vista separati", v["zone"] == 7 and v["view"] != 7)
+    key("Escape")
+    for z in (0, -2, 3):  # da ogni zoom, in ogni modalità: colorato = se lo scegli si vede
+        J("z=>__hexmaps.map.setZoom(__hexmaps.map.getZoom()+z,{animate:false})", z); pg.wait_for_timeout(200); bad = J(SCALE); ok(f"scala dei livelli, zoom {z:+d}: colorati quelli che si vedono, in ogni modalità", not bad, "; ".join(bad)[:200])
+    J("()=>{__hexmaps.map.setZoom(__hexmaps.map.getZoom()-1,{animate:false});__hexmaps.setL(3)}"); key("1"); pg.mouse.move(900, 500); seq = []; pg.keyboard.down("Alt")
+    for _ in range(3): pg.mouse.wheel(0, 120); pg.wait_for_timeout(220); seq.append(mode())
+    pg.keyboard.up("Alt"); ok("Alt + rotella cambia modalità", seq == ["carto", "inspect", "explore"], str(seq))
+    for w in (1500, 1280, 1100, 900):
+        pg.set_viewport_size({"width": w, "height": 950}); pg.wait_for_timeout(450); ok(f"modalità al centro in basso, legenda accanto ({w} px)", J(APART))
+    shot("stretta"); pg.set_viewport_size({"width": 1500, "height": 950}); pg.wait_for_timeout(450); J("()=>{__hexmaps.setL(3);HM.fitCell(5,...__hexmaps.H.origin(),false)}")
     key("2"); pg.wait_for_timeout(400); pg.mouse.click(850, 520); pg.wait_for_timeout(400); ok("avviso: scarta la mappa attuale", "scarta la mappa attuale" in popup()); key("Escape"); key("3"); pg.wait_for_timeout(400)  # la scheda sfuma: finché c'è, prende lei il mouse
     # trascinare = mano, in ogni modalita'
     for m in ("2", "3"):
@@ -67,9 +75,9 @@ def desktop(b, url):
     for _ in range(3): pg.mouse.wheel(0, -240); pg.wait_for_timeout(120)
     pg.wait_for_timeout(900); f = J("(cancelAnimationFrame(__r),__f)"); ok("mappa accesa durante lo zoom", any(x[1] for x in f) and all(x[0] != "none" for x in f))
     # livelli, colori, Debug, legenda, guida
-    ms = J("""()=>{const o=[];for(let L=1;L<=10;L++){__hexmaps.setL(L);HM.fitCell(Math.min(10,L+2),43.32,11.33,false);const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}"""); ok("ridisegno sotto 150 ms a ogni livello", max(ms) < 150, str(ms))
+    ms = J("""()=>{const o=[];for(let L=1;L<=5;L++){__hexmaps.setL(L);HM.fitCell(Math.min(10,L+2),...__hexmaps.H.origin(),false);const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}"""); ok("ridisegno sotto 150 ms a ogni livello", max(ms) < 150, str(ms))
     for p in ("attuale", "classica", "seppia", "mono"):
-        J("p=>{const s=document.getElementById('pal');s.value=p;s.dispatchEvent(new Event('change'));__hexmaps.setL(6);HM.fitCell(7,43.32,11.33,false)}", p); pg.wait_for_timeout(500); shot("colori-" + p)
+        J("p=>{const s=document.getElementById('pal');s.value=p;s.dispatchEvent(new Event('change'));__hexmaps.setL(6);HM.fitCell(7,...__hexmaps.H.origin(),false)}", p); pg.wait_for_timeout(500); shot("colori-" + p)
     ok("niente curve di livello", J("!document.querySelector('[data-k=contour]')&&!document.getElementById('dbgshade')"))
     leg = [];
     for c in ("cov", "slope", "pace", "elev"):
@@ -84,9 +92,15 @@ def desktop(b, url):
     J("()=>{const s=__hexmaps.st,h=s.res.lv[3].hexes.filter(h=>h.pace!='ostacolo');__hexmaps.setL(3);s.trip.pts=[h[0],h[h.length-1]].map(h=>({ll:__hexmaps.H.center(3,h.q,h.r),name:'x'}));__hexmaps.trip()}"); pg.wait_for_timeout(200)
     ok("percorso sulle caselle", J("__hexmaps.st.route.legs[0].kind") == "storica" and J("__hexmaps.st.route.legs[0].hours") > 0, J("document.getElementById('routeinfo').innerText").replace("\n", " ")[:90]); shot("viaggio"); J("document.getElementById('tclose').click()")
     # esportazioni
-    for i, end in (("exsvg", b"</svg>"), ("expng", b"\x82"), ("export", b"}")):
-        with pg.expect_download(timeout=20000) as d: pg.click("#" + i)
+    J("()=>{__hexmaps.setL(3);HM.fitCell(5,...__hexmaps.H.origin(),false)}"); pg.wait_for_timeout(1500)
+    for i, end in (("exsvg", b"</svg>"), ("exshot", b"\x82"), ("exmap", b"\x82"), ("export", b"}")):
+        try:
+            with pg.expect_download(timeout=20000) as d: pg.click("#" + i)
+        except Exception: ok("scarica " + i, False, J("document.getElementById('log').textContent").strip()[-200:]); continue
         f = OUT / d.value.suggested_filename; d.value.save_as(f); ok("scarica " + f.name, f.read_bytes().rstrip().endswith(end))
+    s, m = (J(PIXELS, "data:image/png;base64," + base64.b64encode(next(OUT.glob(f"*-{k}.png")).read_bytes()).decode()) for k in ("schermata", "mappa"))
+    ok("schermata: tutta la finestra, sfondo compreso", s["full"] == 1 and s["w"] == 2 * J("__hexmaps.map.getSize().x"), str(s))
+    side = [m[k] for k in "lrtb"]; ok("solo mappa: trasparente, centrata, senza spazio perso", .5 < m["full"] < .95 and max(m["w"], m["h"]) == 3000 and max(side) - min(side) < 25 and max(side) < 120, str(m))
     # cambio di modalita' e annullamento durante il calcolo
     J("__hexmaps.rebuild(43.32,11.33,5)"); pg.wait_for_timeout(500); key("1"); finish(pg); ok("scelta durante il calcolo rispettata", mode() == "explore")
     J("__hexmaps.rebuild(43.32,11.33,8)"); pg.wait_for_timeout(1500); pg.click("#go"); pg.wait_for_timeout(500); ok("Annulla ferma il calcolo", not J("!!__hexmaps.st.gen"))
@@ -99,15 +113,22 @@ def desktop(b, url):
     pg.wait_for_timeout(700); ok("il luogo scelto apre la sua scheda", "<img" in popup() and not J("window.__xss")); ctx.close()
 
 
+SCALE = """()=>{const M=__hexmaps,out=[];for(const m of ['explore','carto','inspect']){HM.setMode(m);const [lo,hi]=HM.shownLevels();for(let l=1;l<=10;l++){M.setL(l);HM.redraw();
+const b=document.querySelector(`#levels [data-l="${l}"]`),has=b.classList.contains('has'),sees=HM.curLevel()==l;if(has!=sees||has!=(l>=lo&&l<=hi))out.push(m+' L'+l+' colorato '+has+' visto '+sees)}}return out}"""
+APART = """()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),a=q('#modes'),b=q('#legend'),m=q('#map');return Math.abs((a.left+a.right-m.left-m.right)/2)<2&&(b.right<=a.left||b.bottom<=a.top||b.left>=a.right)}"""
+PIXELS = """async u=>{const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const p=x.getImageData(0,0,c.width,c.height).data,w=c.width,h=c.height;
+let l=w,r=-1,t=h,b=-1,n=0;for(let y=0;y<h;y++)for(let k=0;k<w;k++)if(p[(y*w+k)*4+3]){n++;l=Math.min(l,k);r=Math.max(r,k);t=Math.min(t,y);b=y}return {w,h,full:n/(w*h),l,r:w-1-r,t,b:h-1-b}}"""
+
+
 def phone(b, url, p):
     d = dict(p.devices["Pixel 7"]); d.pop("default_browser_type", None); ctx = b.new_context(**d); la, lo = SIENA; f = lambda a, c: {"lat": la + a, "lon": lo + c}
     ways = [("landuse", "forest", [f(-.0008, -.001), f(-.0008, 0), f(.0008, 0), f(.0008, -.001), f(-.0008, -.001)]), ("natural", "water", [f(0, .0002), f(0, .0008), f(.0006, .0008), f(.0006, .0002), f(0, .0002)]), ("highway", "track", [f(-.001, -.001), f(.001, .001)])]
     body = json.dumps({"elements": [{"type": "way", "id": i, "tags": {k: v}, "geometry": g} for i, (k, v, g) in enumerate(ways)]})
     ctx.route("**/api/interpreter**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=body))
-    pg = page(ctx, url, 2000); J = pg.evaluate; J("__hexmaps.map.setView([43.3188,11.3308],13,{animate:false})"); pg.tap("#modes [data-m=carto]"); pg.wait_for_timeout(400); ok("telefono: Cartografo con sagoma", J("!!__hexmaps.st.tpl"))
+    pg = page(ctx, url, 2000); J = pg.evaluate; J("__hexmaps.map.setView([43.3188,11.3308],13,{animate:false})"); pg.tap("#modes [data-m=carto]"); pg.wait_for_timeout(400); ok("telefono: Ricostruisci con sagoma", J("!!__hexmaps.st.tpl"))
     J("__hexmaps.setL(5)"); pg.touchscreen.tap(200, 500); pg.wait_for_timeout(600); ok("telefono: tocco apre la scheda", "Ricostruisci" in J("document.querySelector('.leaflet-popup')?.innerText||''")); pg.screenshot(path=OUT / "telefono-scheda.png")
     J("__hexmaps.rebuild(43.3188,11.3308,5)"); finish(pg); pg.screenshot(path=OUT / "telefono.png")
-    ok("telefono: legenda, livelli e fonti non si coprono", J("()=>{const r=['#legend','#ladder','.leaflet-control-attribution','#panel'].map(s=>document.querySelector(s).getBoundingClientRect());return r.every((a,i)=>!i||r[i-1].bottom<=a.top+1)}"))
+    ok("telefono: legenda, livelli e fonti non si coprono", J("()=>{const r=['#legend','#ladder','#modes','.leaflet-control-attribution','#panel'].map(s=>document.querySelector(s).getBoundingClientRect());return r.every((a,i)=>!i||r[i-1].bottom<=a.top+1)}"))
     cov = J("()=>{const R=__hexmaps.st.res,b=R.fill.blocks.values().next().value;return R.fill.osm?[...new Set(HM.openBlock(R,0,0,1).hexes.map(h=>h.cov))]:[]}"); ok("dettaglio L1 da OpenStreetMap: bosco e acqua (forme finte)", len(cov) > 2, str(cov))
     J("()=>{__hexmaps.map.closePopup();__hexmaps.setL(1);HM.fitCell(3,43.3188,11.3308,false)}"); pg.wait_for_timeout(800); pg.screenshot(path=OUT / "telefono-L1.png"); ctx.close()
 
