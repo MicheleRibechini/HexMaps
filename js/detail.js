@@ -66,7 +66,7 @@
   const RES = 0.75, SIDE = Math.ceil(2 * EXT / RES), TRY = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 2], [-2, -2]];
   function formPainter(shapes) {
     if (!shapes.length) return () => null;
-    const cv = document.createElement("canvas"); cv.width = cv.height = SIDE;
+    const cv = new OffscreenCanvas(SIDE, SIDE);
     const x = cv.getContext("2d", { willReadFrequently: true }); x.lineCap = x.lineJoin = "round";
     return (cx, cy) => {
       const x0 = cx - EXT, y1 = cy + EXT, mine = shapes.filter(s => s.x1 >= x0 && s.x0 <= cx + EXT && s.y1 >= cy - EXT && s.y0 <= y1); if (!mine.length) return null;

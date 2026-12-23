@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   // una build = una versione: tools/build.py la riporta sugli indirizzi dei file e la controlla nel registro delle versioni e nel tag
-  const VERSION = "0.33";
+  const VERSION = "0.34";
   const HM = window.HM, { H, $, st, map, redraw, startGen, svgText, trip, rebuild, setMode, setL, setStep } = HM;
 
   // la guida (COME-FUNZIONA.md) e' in js/guide.js, scritto da tools/build.py: si carica alla prima apertura

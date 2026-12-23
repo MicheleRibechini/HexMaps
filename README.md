@@ -22,7 +22,8 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/data.js` | rilievo Terrarium e domande a Overpass |
 | `js/area.js` | l'area da calcolare: rilievo, clima, conche, fiumi che entrano da fuori (`loadArea`) |
 | `js/climate.js` | clima stimato da latitudine, quota e strada del vento |
-| `js/core.js` | stato (`st`), mappa Leaflet, livelli, geometria delle caselle, classi di copertura e terreno |
+| `js/classes.js` | classi di copertura e terreno, usate dalla pagina e dai Web Worker |
+| `js/core.js` | stato (`st`), mappa Leaflet, livelli, geometria delle caselle |
 | `js/palette.js` | tavolozze per quota, grigi, inchiostri, filtro seppia, colore di una casella |
 | `js/shapes.js` | le forme della mappa, descritte una volta sola: simboli, trame, fiumi, strade, pendenze, scena |
 | `js/brushes.js` | i due pennelli che le dipingono: canvas (schermo) e SVG (export) |
@@ -32,7 +33,9 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/places.js` | sfondi e ricerca dei luoghi |
 | `js/detail.js` | caselle L1 e L2 su tutta l'area, a blocchi compatti |
 | `js/worker.js` | avvio del motore nel Web Worker |
-| `js/levels.js` | fasce annidate (`planZone`), passaggio agli esagoni (`hexify`), livelli alti dai figli (`applySource`) |
+| `js/levels.js` | come si divide la zona (`planZone`), passaggio agli esagoni (`hexify`), livelli alti dai figli (`applySource`) |
+| `js/piece.js` | un pezzo di una zona grande, dal rilievo a L1, dentro un Web Worker |
+| `js/tiles.js` | le zone da L8 in su: squadra di Web Worker, ordine dei pezzi, cosa ricevono, medie verso l'alto, memoria |
 | `js/generate.js` | la generazione, dall'inizio alla fine: avanzamento, annulla |
 | `js/trip.js` | itinerario |
 | `js/legend.js` | legenda |
@@ -54,7 +57,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 1. Alza `VERSION` in `js/app.js` e aggiungi la riga in *Versioni*.
 2. `py tools/build.py`: rigenera la guida, riporta la versione sugli indirizzi dei file, controlla che tutto torni.
 3. `py tests/controlli.py`: codice morto, segreti, dipendenze, link, versione. Pochi secondi.
-4. `py tests/prove.py`: griglia, motore, uso da PC e da telefono, zone estreme, servizi spenti, accessibilità, memoria, apertura da file. Circa cinque minuti.
+4. `py tests/prove.py`: griglia, motore, uso da PC e da telefono, zone estreme, servizi spenti, accessibilità, memoria, apertura da file. Circa sei minuti; `py tests/prove.py pezzi intera` ne lancia solo alcune, e più finestre insieme fanno prima.
 5. `py tests/clima.py`: clima stimato contro 100 città, se cambia `js/climate.js`.
 6. `py tests/fotografia.py`: ricostruisce cinque zone e confronta le caselle con `tests/riferimento.json`. Se una mappa deve cambiare davvero, il riferimento si riscrive con `--riferimento` e lo si dice nella versione.
 7. Se sono cambiate le prove, `py tests/mutazioni.py`: mette errori apposta nel motore e controlla che la fotografia li veda.
@@ -87,6 +90,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.34** (23 dic 2026): una zona da L8 a L10 ha tutti i livelli, fino a L1, su tutta l'area e non più solo al centro. Prima si calcola la zona intera dai grandi tratti (fiumi, coste, città), poi la zona si divide in pezzi: le caselle L8, e in ognuna 625 caselle L6. Ogni pezzo riceve fiumi, mare, abitati e strade da chi lo contiene, si calcola fino a L1 e corregge le medie dei livelli sopra. Prima i pezzi che si guardano, poi gli altri. Una L8 si completa da sola in pochi minuti; per L9 e L10 il pulsante «Calcola tutto fino a L1» dice prima ore e GB. Una zona L1 resta una L10 centrata lì. Zone fino a L7 identiche alla v0.33.
 - **v0.33** (22 dic 2026): tolte le modalità *Semplice* e *Avanzato*, che erano già bloccate, con il loro codice e le tabelle europee (archetipi, regimi agrari, frazioni, crisi); resta una regola sola, uguale ovunque. I nomi dei luoghi li dava solo *Avanzato*: spariscono anche dal GeoJSON (`archetipo`, `nome`). Il motore di prima resta nel ramo `motore-completo`. Manutenzione dei file di codice: i quattro più grandi divisi per mestiere, righe corte. Corretto un errore vecchio: a L1, sui confini tra forme di OpenStreetMap sovrapposte, qualche casella prendeva una classe sbagliata o inesistente. Per il resto mappe e immagini identiche alla v0.32.
 - **v0.32** (22 dic 2026): manutenzione, stesse mappe. Una mappa L7 occupa circa il 40% di memoria in meno e la libera quando si scarta; motore un po' più veloce (code a secchi per le distanze). Corretti: abitanti del riepilogo contati anche sul mare, larghezza della mappa sbagliata di pochi pixel dopo l'apertura del pannello, legenda e fonti sovrapposte sul telefono. Risultati della ricerca raggiungibili da tastiera. Fonti del rilievo e di OpenStreetMap citate sulla mappa e nei file SVG e GeoJSON.
 - **v0.31** (22 dic 2026): una mappa ha il livello scelto e tutti quelli sotto, fino a L1, su tutta l'area (fino a L7); i livelli sopra sono la media delle caselle L1. Niente più dieci livelli fissi: solo una zona L1 vale come una L10 centrata lì. Il visualizzatore apre solo i blocchi in vista. Tolta la scelta «Livelli da generare».

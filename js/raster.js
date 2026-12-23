@@ -53,7 +53,7 @@
       return (i, g, s) => S.bridge[i] ? [255, 51, 51] : road[S.road[i]] || ground(i, g, s);
     }
   ];
-  const rasterStep = step => { const m = st.res.main; return rasterOf(step, m.S, m.lv[m.Lmin].pix).toDataURL("image/png"); };
+  const rasterStep = step => { const m = st.res; return rasterOf(step, m.S, m.lv[m.Lmin].pix).toDataURL("image/png"); };
   // immagine di un passo; pix (caselle della zona) puo' mancare: durante il calcolo si disegna tutta l'area
   function rasterOf(step, S, pix) {
     const { W, H: Hh } = S, sh = shade(S), sc = Math.max(1, Math.min(4, Math.round(1600 / Math.max(W, Hh)))), look = LOOK[step](S);
@@ -137,7 +137,7 @@
     }
   }
   function mapRender() {
-    const R = st.res.main, S = R.S, { W, H: Hh } = S, pix = R.lv[R.Lmin].pix, sh = shade(S), sm = majority(S, W, Hh);
+    const R = st.res, S = R.S, { W, H: Hh } = S, pix = R.lv[R.Lmin].pix, sh = shade(S), sm = majority(S, W, Hh);
     const sc = Math.max(2, Math.min(5, Math.round(2600 / Math.max(W, Hh)))), k = Math.max(1, W * sc / 1000), XY = i => [(i % W + .5) * sc, (((i / W) | 0) + .5) * sc];
     const ground = paint(W, Hh, i => { const b = MPAL[sm[i]], f = fixed(sm[i]) ? 1 : 0.78 + 0.3 * sh[i]; return [b[0] * f, b[1] * f, b[2] * f, pix[i] >= 0 ? 255 : 90]; });
     const cv = canvas(W * sc, Hh * sc), x = cv.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(ground, 0, 0, W * sc, Hh * sc);

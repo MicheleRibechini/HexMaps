@@ -150,6 +150,43 @@
     log(`Fiumi in entrata: ${A.inflow.length}, i maggiori ${flows.join(", ")}`);
   }
 
+  // UN PEZZO DENTRO UN'AREA GIA' CALCOLATA (v0.34). P = il ritaglio dell'area che lo contiene (tiles.js), piu' grossolana: griglia, acqua raccolta
+  // (acc, km²), dove scola (recv), mare (sea), conche (low), centri, strade, spinta ad aprire (pot). Cosi' due pezzi vicini ricevono le stesse cose e
+  // si toccano senza strappi, e il fiume che arriva da lontano ha tutta la sua acqua
+  function inherit(A, g, P) {
+    const f = 2 ** (g.z - P.z), at = (r, c) => [(P.py0 + r + 0.5) * f - g.py0, (P.px0 + c + 0.5) * f - g.px0], cell = 156543.034 * Math.cos(A.lat * Math.PI / 180) / 2 ** P.z;
+    const row = i => Math.floor((g.py0 + ((i / g.w) | 0) + 0.5) / f) - P.py0, col = i => Math.floor((g.px0 + i % g.w + 0.5) / f) - P.px0;
+    // sotto 0,3 m: mare solo dove lo e' anche per l'area grande, se no terra bassa (o conca chiusa)
+    lowParts(g, comp => {
+      const low = lowOf(g), k = comp.some(i => someNear(P, row(i), col(i), 1, j => P.sea[j])) ? 3 : 1;
+      for (const i of comp) { const r = row(i), c = col(i), in_ = P.low && r >= 0 && c >= 0 && r < P.h && c < P.w; low[i] = k == 1 && in_ && P.low[r * P.w + c] == 2 ? 2 : k; }
+    });
+    A.low = g.low; floorSea(g); A.shut = 3 * cell; A.inflow = inflows(P, g, A.cm, 5, 3 * cell);
+    // centri e strade: posizioni nelle celle del pezzo. Una strada entra da un lato ed esce da un altro, o finisce in un centro
+    const put = (r, c) => { const [y, x] = at(r, c); return { r: Math.round(y - 0.5), c: Math.round(x - 0.5) }; };
+    const inside = p => p.r >= 0 && p.c >= 0 && p.r < g.h && p.c < g.w;
+    const clip = p => ({ r: Math.max(0, Math.min(g.h - 1, p.r)), c: Math.max(0, Math.min(g.w - 1, p.c)), n: -1 });
+    const nodes = P.nodes.map(n => ({ ...put(n.r, n.c), cls: n.cls, pop: n.pop })).filter(inside);
+    const num = new Map(nodes.map((n, i) => [n.r * g.w + n.c, i])), roads = [];
+    for (const { p, cl } of P.paths) {
+      let a = null, b = null; const end = q => ({ ...q, n: num.has(q.r * g.w + q.c) ? num.get(q.r * g.w + q.c) : -1 });
+      const close = () => { if (a && b) roads.push({ a, b, cl }); a = b = null; };
+      for (let k = 0; k < p.length; k += 2) {
+        const q = put(p[k], p[k + 1]); if (!inside(q)) { if (a) { b = clip(q); close(); } continue; }
+        if (!a) a = k ? clip(put(p[k - 2], p[k - 1])) : end(q);
+        b = end(q);
+      }
+      close();
+    }
+    const pot = new Float32Array(g.w * g.h);
+    for (let r = 0; r < g.h; r++) for (let c = 0; c < g.w; c++) {
+      const y = Math.max(0, Math.min(P.h - 1.001, (g.py0 + r + 0.5) / f - P.py0 - 0.5)), x = Math.max(0, Math.min(P.w - 1.001, (g.px0 + c + 0.5) / f - P.px0 - 0.5));
+      const j = (y | 0) * P.w + (x | 0), v = y % 1, u = x % 1;
+      pot[r * g.w + c] = (P.pot[j] * (1 - u) + P.pot[j + 1] * u) * (1 - v) + (P.pot[j + P.w] * (1 - u) + P.pot[j + P.w + 1] * u) * v;
+    }
+    A.from = { nodes, roads, pot, snap: Math.max(1, Math.round(f / 2)) };
+  }
+
   // ---------------------------------------------------------------- l'area intera
   // zoom del rilievo: il piu' fine che sta in maxPx celle di lato. Non serve una cella piu' fine di cmWant, ma il motore vuole almeno ~220 celle
   function pickZoom({ W, E, S, N }, maxPx, cmWant) {
@@ -180,6 +217,10 @@
     const g = await demGrid(z, W, S, E, N, onTile), cm = cellSize(lat, z);
     const A = { w: g.w, h: g.h, cm, lat, dem: g.dem, inflow: [], grid: { z, px0: g.px0, py0: g.py0 } };
     log(`Griglia ${g.w}×${g.h} celle da ${cm.toFixed(0)} m.`); await climate(A, g, lat, (W + E) / 2, log);
+    if (opt.within) {
+      inherit(A, g, opt.within); if (!opt.within.villages) delete A.from;
+      if (A.clim) Object.assign(A, G.HexClimate.cells(A.clim, g.dem)); return A;
+    }
     // contesto largo e grossolano, 2 gradi attorno alla zona: piu' lontano ci pensano i fiumi del mondo
     const pad = 2, wide = { W: W - pad, E: E + pad, S: S - pad, N: N + pad }, zc = pickWide(z, wide), lim = v => Math.max(-80, Math.min(80, v));
     const noWorld = e => { log("Grandi fiumi da lontano non disponibili: " + e.message); return null; };

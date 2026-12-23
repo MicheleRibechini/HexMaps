@@ -12,10 +12,21 @@ from comune import ROOT, browser, finish
 
 ZONE = [("siena L6", 43.3188, 11.3308, 6), ("livorno L5", 43.55, 10.31, 5), ("aosta L7", 45.74, 7.32, 7), ("brest L8", 48.39, -4.49, 8), ("siena L3", 43.3188, 11.3308, 3)]
 REF = ROOT / "tests" / "riferimento.json"
-HEX = """()=>JSON.stringify(Object.entries(__hexmaps.st.res.lv).map(([L,l])=>[L,l.hexes.map(h=>[h.q,h.r,h.cov,h.ter,h.pace,h.elev,h.slope,h.riv,h.nav,h.road,h.pop||0,!!h.town,h.name||'',[...h.cnt]]),l.roads]))"""
+HEX = """()=>JSON.stringify(Object.entries((window.__part||__hexmaps.st.res).lv).map(([L,l])=>[L,l.hexes.map(h=>!window.__part&&HM.st.res.tiles&&h.rel?{...h,...h.rel}:h).map(h=>[h.q,h.r,h.cov,h.ter,h.pace,h.elev,h.slope,h.riv,h.nav,h.road,h.pop||0,!!h.town,h.name||'',[...h.cnt]]),l.roads]))"""
 TRIP = """([a,o,L])=>{const s=__hexmaps.st;__hexmaps.setL(Math.max(3,L-2));s.trip.pts=[[0,0],[.004*5**(L-5),.007*5**(L-5)]].map(v=>({ll:[a+v[0],o+v[1]],name:'x'}));__hexmaps.trip();
   const r=JSON.stringify(s.route.legs.map(l=>[l.kind,l.L,l.path,+l.hours.toFixed(6),+l.km.toFixed(6)]));s.trip.pts=[];s.route=null;document.getElementById('tclose').click();return r}"""
 PAL = "p=>{const s=document.getElementById('pal');s.value=p;s.dispatchEvent(new Event('change'))}"
+
+
+def cells(pg):
+    """Le caselle della zona, come testo. Da L8 in su: quelle della zona intera prima delle medie dei pezzi, piu' un pezzo intero (quello al centro)."""
+    J, out = pg.evaluate, pg.evaluate(HEX)
+    if J("!!HM.st.res.tiles"):
+        J("()=>{__hexmaps.setL(3);const s=HM.st.sel,c=HM.H.center(s.L,s.q,s.r);HM.fitCell(5,c[0],c[1],false)}")
+        pg.wait_for_function("()=>HM.st.res.tiles.partAt(3,0,0)?.fill&&!HM.st.res.waiting", timeout=60000)
+        out += J("()=>{window.__part=HM.st.res.tiles.partAt(3,0,0)}") or ""
+        out += J(HEX); J("()=>{delete window.__part}")
+    return out
 
 
 def fp(s):
@@ -31,7 +42,7 @@ def shoot(full):
         pg.goto(url); pg.wait_for_timeout(1500)
         for name, la, lo, L in ZONE:
             t = time.time(); J("([a,o,L])=>__hexmaps.rebuild(a,o,L)", [la, lo, L]); finish(pg, 0); sec = round(time.time() - t, 1); pg.wait_for_timeout(900)
-            d = out[name] = {"caselle": fp(J(HEX))}
+            d = out[name] = {"caselle": fp(cells(pg))}
             if full:
                 for pal in ("mono", "attuale", "seppia"):
                     J(PAL, pal)

@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, autoView, liveLayer, rasterOf, fillFine, zoneForms } = HM;
-  const { hydroWorker, runEngine, FULL, planZone, mergeBands, applySource, hexify } = HM, YEAR = 1300;
+  const { hydroWorker, runEngine, FULL, planZone, bboxOf, applySource, hexify, startTiles, stopTiles } = HM, YEAR = 1300;
   const pause = (ms, v) => new Promise(r => setTimeout(r, ms, v)), secs = t => ((performance.now() - t) / 1000).toFixed(1);
 
   // ---------------------------------------------------------------- avanzamento, nel pulsante che intanto fa da Annulla
@@ -49,20 +49,15 @@
   }
 
   // ---------------------------------------------------------------- i pezzi del calcolo
-  // il contorno esatto di una casella (unione dei discendenti) sporge fino al 25% oltre l'esagono regolare
-  function bboxOf({ L, q, r }) {
-    const lats = [], lngs = [], Ld = Math.max(1, L - 2);
-    for (const [a, b] of H.descendants(L, q, r, Ld)) for (const [la, lo] of H.corners(Ld, a, b)) { lats.push(la); lngs.push(lo); }
-    return { S: Math.min(...lats), N: Math.max(...lats), W: Math.min(...lngs), E: Math.max(...lngs) };
-  }
   const boundsOf = g => [[D.py2lat(g.py0 + g.h, g.z), D.px2lon(g.px0, g.z)], [D.py2lat(g.py0, g.z), D.px2lon(g.px0 + g.w, g.z)]];
   // sotto L6 le regole usano i dintorni: il rilievo e' quello della casella L6 che contiene la zona (una casella L4 sola sarebbe 15 pixel)
   const around = t => { if (t.L >= 6) return t; const [q, r] = H.ancestor(t.L, t.q, t.r, 6); return { L: 6, q, r }; };
 
-  // una fascia: rilievo, motore, esagoni. run = {tok, P, T, chk, lg, prog}
-  async function runBand({ tok, P, T, chk, lg, prog }, { top, bot }) {
-    const cmWant = Math.sqrt(H.lv(bot).areaM2 / 6), need = Math.ceil(Math.sqrt(H.lv(top.L).areaM2 * 1.5) / cmWant);
-    const maxPx = P.full && top.L == FULL ? 3400 : Math.max(900, Math.min(2400, need));
+  // la zona intera: rilievo, motore, esagoni. run = {tok, P, T, chk, lg, prog}
+  async function runZone({ tok, P, T, chk, lg, prog }) {
+    const { top, bot } = P, side = Math.sqrt(H.lv(top.L).areaM2 * 1.5);
+    // fino a L7 il rilievo piu' fine che serve; da L8 in su circa 900-1.800 celle di lato, il resto lo fanno i pezzi
+    const cmWant = P.full ? Math.sqrt(H.lv(bot).areaM2 / 6) : side / 900, maxPx = !P.full ? 2000 : top.L == FULL ? 3400 : Math.max(900, Math.min(2400, Math.ceil(side / cmWant)));
     // il rilievo si disegna un pezzo per volta, mentre arriva
     let live = null;
     const onTile = (G, tx, ty) => {
@@ -75,7 +70,7 @@
       hydro: (d, w, h, low, ns) => hydroWorker(d, w, h, low, ns, tok), hydroWorld: (d, w, h, low) => hydroWorker(d, w, h, low, null, {})
     }, lg, onTile); chk();
     live.push("base", { img: reliefImg({ ...A.grid, w: A.w, h: A.h, dem: A.dem }, 0, 0, Math.max(A.w, A.h)) });
-    lg("Applico le regole…"); const t0 = performance.now();
+    A.parent = !P.full; lg("Applico le regole…"); const t0 = performance.now();
     const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, tok, live), (op, o) => { if (!tok.dead) live.push(op, o); }); chk();
     for (const k of ["dem", "low", "flow", "arid", "warm", "clim"]) delete A[k]; // il motore li ha gia' usati: qui basta la griglia
     lg(`Regole applicate in ${secs(t0)} s. Passo agli esagoni…`); stepUI(5);
@@ -85,7 +80,7 @@
     if (R.Lmin > bot) lg(`Nota: il rilievo scaricato non basta per L${bot}; qui il livello più fine è L${R.Lmin}.`);
     return R;
   }
-  // L1-L2 su tutta la fascia piu' fine. Se OpenStreetMap non ha ancora risposto si usano le regole, e le forme si aggiungono all'arrivo (lateForms)
+  // L1-L2 su tutta la zona. Se OpenStreetMap non ha ancora risposto si usano le regole, e le forme si aggiungono all'arrivo (lateForms)
   async function fillLow({ tok, chk, lg }, R, forms) {
     const els = forms ? await Promise.race([forms, pause(1500)]) : null; chk();
     tok.late = els === undefined; if (forms && els === null) lg("OpenStreetMap non risponde: L1 e L2 vengono dalle sole regole.");
@@ -97,7 +92,7 @@
     try {
       const els = await forms; if (st.res !== R) return;
       if (!els) { log("OpenStreetMap non risponde: L1 e L2 restano dalle sole regole."); return; }
-      const f = await fillFine(R.fine, els, () => { if (st.res !== R) throw new Error("annullato"); }); if (st.res !== R) return;
+      const f = await fillFine(R, els, () => { if (st.res !== R) throw new Error("annullato"); }); if (st.res !== R) return;
       R.fill = f; applySource(R); HM.debugInfo(); redraw(); log(`L1-L2: aggiunte ${fmt(els.length)} forme di OpenStreetMap.`);
     } catch (e) { if (e.message != "annullato") console.error(e); }
   }
@@ -110,37 +105,35 @@
   async function startGen() {
     if (!st.sel || st.gen) return;
     const tok = st.gen = { dead: false, t0: performance.now(), moved: false }, sel = st.sel, c = H.center(sel.L, sel.q, sel.r);
-    const P = st.plan = planZone(sel), nb = P.bands.length; let bi = 0, autoV = st.L.view;
+    const P = st.plan = planZone(sel); let autoV = st.L.view;
     // il livello mostrato segue il calcolo finche' l'utente non ne sceglie uno
     const showLevel = () => { if (st.L.view != autoV) return; st.L.view = 0; st.L.view = autoV = autoView(); };
     // la camera segue il calcolo finche' l'utente non la muove
     const frameCell = t => { if (tok.moved) return; const at = H.center(t.L, t.q, t.r); HM.fitCell(t.L, at[0], at[1]); };
-    const prog = p => setProg((bi + p / 100) / nb * 100), chk = () => { if (tok.dead) throw new Error("annullato"); };
+    const prog = p => setProg(p), chk = () => { if (tok.dead) throw new Error("annullato"); };
     const lg = m => { if (tok.dead) return; log(m); const s = STAGE.find(([re]) => re.test(m)); if (s) prog(s[1]); };
     frameCell(P.top); waitAnim(); $("log").textContent = ""; st.route = null; busy(true); prog(1);
     await pause(20);
     try {
-      const T = { k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) }, run = { tok, P, T, chk, lg, prog }, done = [];
-      lg(`${P.sets.length} livelli da riempire, dal più basso: ${P.sets.map(s => `L${s.L} ${fmt(s.n)}`).join(", ")} caselle. ` +
-        `Fasce di calcolo: ${P.bands.map(b => `L${b.bot}-L${b.top.L}`).join(", ")}.`);
+      const T = { k: Object.fromEntries(HM.KN.map(([k]) => [k, +$("k_" + k).value])) }, run = { tok, P, T, chk, lg, prog };
+      const count = [...Array(P.top.L).keys()].map(i => `L${P.top.L - i} ${fmt(25 ** i)}`).join(", ");
+      lg(`Caselle della zona: ${count}.` + (P.full ? "" : " Prima la zona intera, poi i pezzi che la compongono."));
       // le forme di OpenStreetMap si chiedono subito e arrivano mentre il motore lavora. Fino a L6: una L7 sarebbero centinaia di MB, li' valgono
       // solo le regole
-      const forms = P.nFine && P.top.L <= 6 ? zoneForms(bboxOf(P.top)) : null;
-      for (const band of P.bands) {
-        if (bi) { frameCell(band.top); lg(`Area L${band.top.L} (${H.lv(band.top.L).area})…`); }
-        const R = await runBand(run, band), fill = bi ? st.res.fill : P.nFine ? await fillLow(run, R, forms) : null; done.push(R);
-        st.res = tok.res = mergeBands(done, { year: YEAR, fill, mainAt: P.main }); applySource(st.res); dropLive();
-        $("result").hidden = $("resbar").hidden = $("diary").hidden = false; $("regen").classList.remove("dirty");
-        HM.summary(); showLevel(); HM.setStep(7); bi++; prog(0);
-      }
+      const forms = P.nFine && P.top.L <= 6 ? zoneForms(bboxOf(P.top)) : null, R = await runZone(run), fill = P.nFine ? await fillLow(run, R, forms) : null;
+      st.res = tok.res = Object.assign(R, { full: P.full, year: YEAR, fill, rasters: {}, cmp: [] }); applySource(R); dropLive();
+      $("result").hidden = $("resbar").hidden = $("diary").hidden = false; $("regen").classList.remove("dirty");
+      if (P.full) { stopTiles(); $("fill").hidden = true; } else startTiles(R, P, T);
+      HM.summary(); showLevel(); HM.setStep(7);
       if (st.trip.pts.length > 1) HM.trip();
-      warnUniform(st.res.main); if (tok.late) lateForms(st.res, forms);
+      warnUniform(R); if (tok.late) lateForms(R, forms);
       // fine: la camera torna sulla zona (se l'utente non l'ha mossa), il livello e' il piu' fine che li' si legge, e il cursore passa a Ispeziona se
       // l'utente non ha scelto altro
       if (!tok.moved) HM.fitCell(sel.L, c[0], c[1], false);
       showLevel(); if (!tok.modeSet) HM.setMode("inspect");
       HM.levelChanged(); HM.updTpl(); HM.selInfo(); HM.debugInfo();
-      lg(`Fatto: da L${st.res.Lmin - (st.res.fill ? P.nFine : 0)} a L${st.res.Lsel}. Shift + rotella o la scala a destra cambiano il livello mostrato.`);
+      lg(P.full ? `Fatto: da L1 a L${R.Lsel}. Shift + rotella o la scala a destra cambiano il livello mostrato.` :
+        `Zona intera pronta (L${R.Lmin}-L${R.Lsel}). Ora i pezzi, dal più vicino a ciò che guardi: ognuno arriva fino a L1.`);
     } catch (e) {
       if (tok.dead) return;
       dropLive(); if (e.message == "annullato") return;

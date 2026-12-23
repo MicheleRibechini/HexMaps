@@ -34,14 +34,14 @@
     $("viewopts").hidden = k != 7; legend(); redraw();
   }
   function summary() {
-    const R = st.res.main, S = R.S, top = R.lv[R.Lsel].hexes[0], tot = top.n || 1, pix = R.lv[R.Lmin].pix;
+    const R = st.res, S = R.S, top = R.lv[R.Lsel].hexes[0], tot = top.n || 1, pix = R.lv[R.Lmin].pix;
     const people = R.T.d * ((tot - top.cnt[7] - top.cnt[9]) * S.ckm); // la densita' e' per km² di terra: l'acqua non conta
     $("bars").innerHTML = [...top.cnt].map((v, i) => [v / tot * 100, i]).filter(e => e[0] > 0).map(([v, i]) => `<div class="bar"><span>${COV[i][0]}</span>` +
       `<span style="width:${Math.max(0.5, v)}%;background:${COV[i][1]}"></span><span>${fmt(v, 1)}%</span></div>`).join("");
     const nodes = S.nodes.filter(n => pix[n.r * S.W + n.c] >= 0), towns = nodes.filter(n => n.cls == "town").length, { roads, edges, giri } = S.roadStats;
     $("info").textContent = `${H.lv(R.Lsel).area}, circa ${people >= 1 ? fmt(people) : "meno di 1"} abitanti, terra aperta obiettivo ${fmt(S.qa * 100)}%. ` +
       `Nella zona: ${towns} città, ${nodes.length - towns} villaggi. Strade: ${roads} collegamenti su ${edges}, ${giri} giri del ciclo. ` +
-      `Esagoni da L${st.res.Lmin} a L${st.res.Lsel}.`;
+      `Esagoni da L1 a L${R.Lsel}.`;
   }
 
   // ---------------------------------------------------------------- colori e linee

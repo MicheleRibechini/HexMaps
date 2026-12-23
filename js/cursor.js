@@ -23,8 +23,8 @@
       set("zone", R && st.sel && l == st.sel.L);
     }
     const small = view && (dist / mpp() < 3 || st.tooMany), t = `${view ? "Caselle" : "Zona"} L${Ls}, ${area}: ${example.toLowerCase()}` +
-      (small ? ". Troppo piccole a questo zoom: avvicinati, o scegli un livello più alto" : "");
-    const el = $("lvinfo"), id = key + Ls + small; if (el.textContent == t) return;
+      (small ? ". Troppo piccole a questo zoom: avvicinati, o scegli un livello più alto" : view && R.waiting ? `. Le sto calcolando: ancora ${R.waiting}` : "");
+    const el = $("lvinfo"), id = key + Ls + small + !!(view && R.waiting); if (el.textContent == t) return;
     el.textContent = t;
     if (shown && shown != id) { el.classList.add("flash"); clearTimeout(flash); flash = setTimeout(() => el.classList.remove("flash"), small ? 3000 : 1400); }
     shown = id;
@@ -169,7 +169,7 @@
   // Vai al centro: la casella centrale al livello piu' basso che ha dati; resta evidenziata finche' non si muove il mouse
   $("gocentre").onclick = () => {
     const R = st.res; if (!R) return;
-    const L = R.fill ? 1 : R.Lmin, c = H.center(st.sel.L, st.sel.q, st.sel.r);
+    const L = R.fill || R.tiles ? 1 : R.Lmin, c = H.center(st.sel.L, st.sel.q, st.sel.r);
     jump(() => map.setView(c, snapZoom(zoomForLevel(L, 90)), { animate: false }), L); st.mouse = map.getCenter(); updHover(); redraw();
   };
 

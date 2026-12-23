@@ -1,47 +1,28 @@
-// HexMaps: i LIVELLI. Decide quali caselle riempire (planZone), passa dal risultato del motore agli esagoni (hexify), unisce le fasce (mergeBands) e
-// ricava i livelli alti dai bassi (applySource). Le caselle L1 e L2 le riempie detail.js.
+// HexMaps: i LIVELLI. Decide come si riempie la zona (planZone), passa dal risultato del motore agli esagoni (hexify) e ricava i livelli alti dai bassi
+// (applySource). Le caselle L1 e L2 le riempie detail.js. Gira nella pagina e nei Web Worker (piece.js): qui niente interfaccia.
 (function () {
   "use strict";
   const HM = window.HM, { H, D, st, NC, covOf, terOf, COV, fineCount } = HM;
 
   // ---------------------------------------------------------------- quali caselle
-  // PRIMA LE CASELLE, POI I DATI (v0.24). La mappa ha il livello scelto e tutti quelli sotto, fino a L1, su tutta l'area (v0.31): L1 si calcola per
-  // intero e i livelli sopra ne sono la media. Si puo' fare fino a L7 (244 milioni di caselle L1). Da L8 in su sarebbero miliardi: il calcolo si fa
-  // a FASCE annidate attorno al centro, ognuna col suo rilievo, e L1 copre solo la fascia piu' piccola. Una casella L1 da sola non e' una mappa:
-  // vale come una mappa L10 centrata li'
-  const FULL = 7, SPAN = 3; // zona piu' grande coperta per intero; livelli sotto la casella piu' grande di una fascia
-  const pixels = (L, cm) => H.lv(L).areaM2 / (cm * cm); // quante celle del rilievo stanno in una casella
+  // LA ZONA SCELTA SI RIEMPIE TUTTA, A OGNI LIVELLO, FINO A L1 (v0.34). Fino a L7 (244 milioni di caselle L1) in un calcolo solo. Da L8 in su si divide:
+  // prima la zona intera, grossolana, che serve ai fiumi lunghi e ai livelli piu' alti; poi i pezzi che la compongono, L8 e dentro ognuno L6, ciascuno
+  // col suo rilievo (tiles.js). Ogni pezzo riceve fiumi, centri e strade da quello che lo contiene e gli restituisce le medie: sopra resta solo cio'
+  // che viene da sotto. Una casella L1 da sola non e' una mappa: vale come una mappa L10 centrata li'
+  const FULL = 7, pixels = (L, cm) => H.lv(L).areaM2 / (cm * cm); // zona piu' grande in un calcolo solo; celle del rilievo in una casella
   function planZone(sel) {
     const c = H.center(sel.L, sel.q, sel.r), cm13 = 156543.034 * Math.cos(c[0] * Math.PI / 180) / 8192;
     let floor = 1; while (floor < 10 && pixels(floor, cm13) < 6) floor++; // il livello piu' fine che il rilievo regge: L3 o L4, sotto riempie detail.js
-    const full = sel.L > 1 && sel.L <= FULL, Lbot = Math.min(10, floor), Ltop = sel.L == 1 ? 10 : Math.max(sel.L, Lbot);
-    // la casella di livello T che contiene la zona, o quella al suo centro se la zona e' piu' grande
-    const cell = T => {
-      if (T >= sel.L) { const [q, r] = H.ancestor(sel.L, sel.q, sel.r, T); return { L: T, q, r }; }
-      const k = 5 ** (sel.L - T); return { L: T, q: sel.q * k, r: sel.r * k };
-    };
-    const bands = full ? [{ top: cell(Ltop), bot: Lbot }] : [];
-    for (let b = Lbot; !full; b += SPAN) {
-      const t = Math.min(Ltop, b + SPAN); bands.push({ top: cell(t), bot: Math.min(b, Math.max(Lbot, t - SPAN)) });
-      if (t >= Ltop) break;
-    }
-    const nFine = Lbot <= 4 ? Lbot - 1 : 0, sets = [];
-    for (let L = Lbot - nFine; L <= Ltop; L++) {
-      const top = L < Lbot ? bands[0].top : [...bands].reverse().find(b => b.bot <= L && L <= b.top.L).top;
-      sets.push({ L, top, n: 25 ** (top.L - L) });
-    }
-    return { full, Lbot, Ltop, bands, sets, nFine, top: bands[0].top, main: Math.max(0, bands.findIndex(b => b.top.L >= sel.L)) };
+    const full = sel.L > 1 && sel.L <= FULL, Ltop = sel.L == 1 ? 10 : Math.max(sel.L, floor);
+    const [q, r] = Ltop > sel.L ? H.ancestor(sel.L, sel.q, sel.r, Ltop) : [sel.q, sel.r];
+    const bot = full ? Math.min(Ltop, floor) : Ltop == 8 ? 5 : 7, tiers = full ? [] : [...(Ltop > 8 ? [{ top: 8, bot: 5 }] : []), { top: 6, bot: 3 }];
+    return { full, bot, top: { L: Ltop, q, r }, tiers, nFine: full && floor <= 4 ? floor - 1 : 0 };
   }
-  // unisce le fasce in una mappa sola: per ogni livello vale la fascia che copre piu' terreno. main = la fascia della zona (passi 1-7, riepilogo),
-  // fine = la piu' fine (dettaglio)
-  function mergeBands(bands, info) {
-    const by = [...bands].sort((a, b) => b.Lsel - a.Lsel), lv = {};
-    for (const b of by) for (let L = b.Lmin; L <= b.Lsel; L++) if (!lv[L]) { lv[L] = b.lv[L]; lv[L].band = b; }
-    const top = by[0], fine = by[by.length - 1], main = bands[Math.min(info.mainAt, bands.length - 1)];
-    return {
-      ...info, bands: by, main, fine, lv, S: main.S, A: main.A, T: main.T, sel: top.sel, Lsel: top.Lsel, Lmin: fine.Lmin,
-      eMin: Math.min(...by.map(b => b.eMin)), eMax: Math.max(...by.map(b => b.eMax)), rasters: {}
-    };
+  // l'unione dei discendenti di una casella sporge fino al 25% oltre l'esagono regolare
+  function bboxOf({ L, q, r }) {
+    const lats = [], lngs = [], Ld = Math.max(1, L - 2);
+    for (const [a, b] of H.descendants(L, q, r, Ld)) for (const [la, lo] of H.corners(Ld, a, b)) { lats.push(la); lngs.push(lo); }
+    return { S: Math.min(...lats), N: Math.max(...lats), W: Math.min(...lngs), E: Math.max(...lngs) };
   }
 
   // classe, terreno e marcia di una casella dai suoi dati
@@ -57,16 +38,16 @@
   }
 
   // ---------------------------------------------------------------- DA DOVE VENGONO I LIVELLI ALTI (prova A/B, pannello Debug)
-  // A «rilievo»: ogni livello dal rilievo della sua fascia. B «figli»: dal basso verso l'alto, una casella con tutti e 25 i figli prende la loro
+  // A «rilievo»: ogni livello dal rilievo della sua area. B «figli»: dal basso verso l'alto, una casella con tutti e 25 i figli prende la loro
   // media, e il rilievo resta solo dove i figli non ci sono. Si media cio' che si puo' mediare (copertura, quota, pendenza, abitanti); fiumi, strade
   // e verso dell'acqua sono una rete e restano quelli del livello. I valori del rilievo si tengono da parte (h.rel): si passa da A a B e ritorno
   // senza ricalcolare
   const KEEP = ["cnt", "elev", "slope", "pop", "town", "townPop", "cov", "ter", "pace"];
   const KEEP1 = ["cnt", "cov", "pace"]; // al livello piu' basso cambia solo la copertura
-  // media dei 25 figli di h, o null se ne manca uno o se la casella e' gia' la loro somma (stessa fascia)
-  function fromKids(h, lvd, low) {
+  // media dei 25 figli di h, o null se ne manca uno o se la casella e' gia' la loro somma (nessuno e' cambiato)
+  function fromKids(h, low) {
     const kids = H.children(h.q, h.r).map(([q, r]) => low.hexes[low.idx.get(H.key(q, r))]);
-    if (kids.some(k => !k || !k.n) || (low.band === lvd.band && !kids.some(k => k.rel))) return null;
+    if (kids.some(k => !k || !k.n) || !kids.some(k => k.rel)) return null;
     const cnt = new Array(NC).fill(0), o = { elev: 0, slope: 0, pop: 0, town: undefined, townPop: undefined };
     for (const k of kids) {
       for (let c = 0; c < NC; c++) cnt[c] += k.cnt[c] / k.n / 25;
@@ -79,7 +60,7 @@
     const lvd = R.lv[L], low = R.lv[L - 1], first = L == R.Lmin, buf = new Float32Array(lvd.hexes.length * NC);
     const cmp = { L, n: 0, cov: 0, elev: 0, slope: 0, of: lvd.hexes.length }; // confronto A/B per il pannello Debug
     for (const h of lvd.hexes) {
-      const cnt = first && fineCount(R, L, h.q, h.r), m = first ? cnt && { cnt, o: {} } : fromKids(h, lvd, low); if (!m) continue; // first: dalle caselle L1
+      const cnt = first && fineCount(R, L, h.q, h.r), m = first ? cnt && { cnt, o: {} } : fromKids(h, low); if (!m) continue; // first: dalle caselle L1
       h.rel = {}; for (const k of first ? KEEP1 : KEEP) h.rel[k] = h[k];
       const at = cmp.n * NC; for (let c = 0; c < NC; c++) buf[at + c] = m.cnt[c] * h.n;
       h.cnt = buf.subarray(at, at + NC); Object.assign(h, m.o); classify(h);
@@ -93,6 +74,23 @@
     R.cmp = [];
     for (let L = R.Lmin; L <= R.Lsel; L++) for (const h of R.lv[L].hexes) if (h.rel) { Object.assign(h, h.rel); h.rel = null; }
     if (st.src == "figli") for (let L = R.Lmin; L <= R.Lsel; L++) levelFromKids(R, L);
+    if (st.src == "figli" && R.tiles) R.tiles.raiseAll();
+  }
+  // una casella gia' calcolata meglio in un pezzo (k) sostituisce quella dell'area grande (h). Stesso posto, stesso livello: valgono anche fiume e verso
+  const NET = ["riv", "nav", "down"];
+  function replaceCell(h, k) {
+    if (!k || !k.n || !h.n) return;
+    if (!h.rel) { h.rel = {}; for (const f of [...KEEP, ...NET]) h.rel[f] = h[f]; }
+    for (const f of [...KEEP, ...NET]) h[f] = k[f];
+    h.cnt = Float32Array.from(k.cnt, v => v * h.n / k.n);
+  }
+  // rifa' la media degli antenati di una casella, dal livello L + 1 in su
+  function raiseFrom(R, L, q, r) {
+    for (; L < R.Lsel; L++) {
+      [q, r] = H.parent(q, r); const up = R.lv[L + 1], h = up.hexes[up.idx.get(H.key(q, r))], m = h && fromKids(h, R.lv[L]); if (!m) return;
+      if (!h.rel) { h.rel = {}; for (const f of KEEP) h.rel[f] = h[f]; }
+      h.cnt = Float32Array.from(m.cnt, v => v * h.n); Object.assign(h, m.o); classify(h);
+    }
   }
 
   // ---------------------------------------------------------------- DAL MOTORE AGLI ESAGONI
@@ -101,19 +99,22 @@
   const RGB = COV.map(c => [1, 3, 5].map(i => parseInt(c[1].slice(i, i + 2), 16)));
   // livello piu' basso: le caselle si creano vuote prima di guardare il rilievo; ogni pixel va poi alla sua (quelli fuori dall'insieme non contano)
   async function lowest(S, sel, L, lats, lngs, live, breathe) {
-    const { W, H: Hh } = S, idx = new Map(), pix = new Int32Array(W * Hh).fill(-1), img = document.createElement("canvas"); img.width = W; img.height = Hh;
+    const { W, H: Hh } = S, idx = new Map(), pix = new Int32Array(W * Hh).fill(-1), img = new OffscreenCanvas(live ? W : 1, live ? Hh : 1);
     const hexes = H.descendants(sel.L, sel.q, sel.r, L).map(([q, r], i) => { idx.set(H.key(q, r), i); return { q, r }; });
     const x = img.getContext("2d"), row = x.createImageData(W, 1), d = row.data; let shown = 0;
     for (let r = 0; r < Hh; r++) {
       for (let c = 0; c < W; c++) {
         const [q, rr] = H.fromLatLng(L, lats[r], lngs[c]), i = pix[r * W + c] = idx.get(H.key(q, rr)) ?? -1, o = c * 4;
+        if (!live) continue;
         if (i < 0) { d[o + 3] = 0; continue; }
         const b = RGB[covOf(S, r * W + c)], f = 0.8 + 0.2 * ((i * 7919) % 5) / 4; d[o] = b[0] * f; d[o + 1] = b[1] * f; d[o + 2] = b[2] * f; d[o + 3] = 255;
       }
-      x.putImageData(row, 0, r); if (performance.now() - shown > 60) { shown = performance.now(); live.now("cells", { img, f: r / Hh }); }
+      if (live) x.putImageData(row, 0, r);
+      if (live && performance.now() - shown > 60) { shown = performance.now(); live.now("cells", { img, f: r / Hh }); }
       await breathe(0.6 * r / Hh);
     }
-    live.now("cells", { img, f: 1 }); return { hexes, idx, pix };
+    if (live) live.now("cells", { img, f: 1 });
+    return { hexes, idx, pix };
   }
   // livello sopra: i padri delle caselle di prev
   function parents(prev) {
@@ -173,11 +174,12 @@
     hexes.forEach(h => { if (h.road >= 2 && h.pace == "lenta") h.pace = "normale"; });
     return out;
   }
-  async function hexify(S, A, sel, T, Lwant, live, onProg) {
+  // least: quante celle del rilievo servono almeno in una casella
+  async function hexify(S, A, sel, T, Lwant, live, onProg, least = 6) {
     let tY = performance.now();
     const breathe = async f => { if (performance.now() - tY < 40) return; onProg(f); await new Promise(r => setTimeout(r, 0)); tY = performance.now(); };
     const { W, H: Hh, cm } = S, { z, px0, py0 } = A.grid, want = Math.max(1, Lwant || 1), lv = {};
-    let Lmin = Math.min(sel.L, Math.max(sel.L - 1, want)); while (Lmin > want && pixels(Lmin - 1, cm) >= 6) Lmin--;
+    let Lmin = Math.min(sel.L, Math.max(sel.L - 1, want)); while (Lmin > want && pixels(Lmin - 1, cm) >= least) Lmin--;
     if (pixels(Lmin, cm) < 4) Lmin = sel.L; // area troppo grossolana anche per i figli
     const lats = Float64Array.from({ length: Hh }, (_, r) => D.py2lat(py0 + r + 0.5, z));
     const lngs = Float64Array.from({ length: W }, (_, c) => D.px2lon(px0 + c + 0.5, z));
@@ -194,5 +196,5 @@
     return { S, A, T, sel, Lmin, Lsel: sel.L, lv, eMin, eMax };
   }
 
-  Object.assign(HM, { FULL, planZone, mergeBands, applySource, hexify });
+  Object.assign(HM, { FULL, planZone, bboxOf, applySource, levelFromKids, replaceCell, raiseFrom, hexify });
 })();

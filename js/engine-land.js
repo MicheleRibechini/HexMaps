@@ -64,7 +64,7 @@ function HM_ENGINE_LAND({ DR, DC, DD, sortIdx, boxBlur, gauss, slide, distT, hyd
   // acqua che si raccoglie scendendo. f = rilievo con le conche riempite, recv = dove scola ogni cella, acc = acqua raccolta (in celle
   // equivalenti), hand = altezza sul corso d'acqua dove la cella scola, rq = acqua di quel corso (km² equivalenti)
   function drainage(C) {
-    const { A, K, W, H, N, cm, ckm, dem, low, flow, due, frame } = C, noSeed = new Uint8Array(N), R0 = Math.round(4000 / cm);
+    const { A, K, W, H, N, cm, ckm, dem, low, flow, due, frame } = C, noSeed = new Uint8Array(N), R0 = Math.round((A.shut || 4000) / cm);
     for (const [i0] of A.inflow || []) {
       const r0 = (i0 / W) | 0, c0 = i0 % W, z0 = dem[i0];
       for (let r = Math.max(0, r0 - R0); r <= Math.min(H - 1, r0 + R0); r++)

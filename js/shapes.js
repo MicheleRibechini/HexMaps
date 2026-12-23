@@ -157,9 +157,11 @@
     const segs = [], all = lvd.all || lvd.hexes;
     for (const h of lvd.hexes) {
       if (h.riv < thr || !h.down || h.cov == 9 || isWater(h)) continue;
-      const dn = h.down.ll ? null : all[h.down.i], a = M.center(L, h.q, h.r); let b = dn ? M.center(L, dn.q, dn.r) : M.ll(h.down.ll);
+      // dove scende: il numero della casella, il suo indirizzo (pezzi di una zona grande) o un punto fuori dalla zona
+      const to = h.down, j = to.ll ? undefined : to.q === undefined ? to.i : lvd.idx.get(H.key(to.q, to.r)), dn = j === undefined ? null : all[j];
+      const a = M.center(L, h.q, h.r); let b = dn ? M.center(L, dn.q, dn.r) : to.ll ? M.ll(to.ll) : M.center(L, to.q, to.r);
       if (dn && isWater(dn)) b = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      segs.push({ a, b, nav: !!h.nav, h, dn, ek: dn ? ekey(lvd.idx.get(H.key(h.q, h.r)), h.down.i) : null });
+      segs.push({ a, b, nav: !!h.nav, h, dn, ek: dn ? ekey(lvd.idx.get(H.key(h.q, h.r)), j) : null });
     }
     return segs;
   }

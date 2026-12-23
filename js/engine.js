@@ -79,7 +79,8 @@ function HM_ENGINE() {
       live("mask", { kind, m, w, h });
     };
     const C = {
-      A, T, S, W, H, N, cm, ckm: cm * cm / 1e6, dem: A.dem, low: A.low, K: { ...KNOBS, ...T.k }, log, live, due, frame,
+      A, T, S, W, H, N, cm, from: A.from, // from: cio' che un pezzo riceve dall'area che lo contiene (area.js)
+      ckm: cm * cm / 1e6, dem: A.dem, low: A.low, K: { ...KNOBS, ...T.k }, log, live, due, frame,
       // CLIMA (v0.28): flow = acqua che scorre dalla cella (1 = Siena), arid = pioggia / acqua che l'aria puo' togliere. Da qui in poi i km² di
       // bacino sono «equivalenti»: km² con l'acqua di Siena. Senza clima valgono i numeri della Toscana
       flow: A.flow || new Float32Array(N).fill(1), arid: A.arid || new Float32Array(N).fill(0.9), warm: A.warm || new Float32Array(N).fill(13),
@@ -94,6 +95,7 @@ function HM_ENGINE() {
     people.openAndRoads(C); snap(3, pick("rank", "nland", "qa", "land"));
     log("Copertura"); cover(C); builtUp(C);
     Object.assign(S, pick(...LAND, "slope", "nodes", "built", "rank", "nland", "qa", "cls", "road", "bridge", "site", "roadStats", "paths"));
+    if (A.parent) Object.assign(S, pick("pot"), { low: A.low }); // quest'area sara' divisa in pezzi: servira' a loro
     S.A = { dem: A.dem }; // il resto dell'area non serve piu': non si rimanda indietro
     return S;
   }

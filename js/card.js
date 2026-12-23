@@ -1,12 +1,13 @@
 // HexMaps: la casella sotto un punto: la riga accanto al mouse e la scheda del clic.
 (function () {
   "use strict";
-  const HM = window.HM, { H, fmt, esc, st, map, reqRedraw, curLevel, zoneLevel, isWater, elevOf, settle, COV, USE, TER, PACE, ROADN, openBlock } = HM;
+  const HM = window.HM, { H, fmt, esc, st, map, reqRedraw, curLevel, zoneLevel, isWater, partAt, elevOf, settle, COV, USE, TER, PACE, ROADN, openBlock } = HM;
 
   // la casella disegnata sotto un punto, al livello mostrato (null fuori dai dati)
   function cellAt(lat, lng) {
-    const R = st.res; if (!R || st.step != 7) return null;
-    const L = curLevel(), [q, r] = H.fromLatLng(L, lat, lng), lvd = L < R.Lmin ? openBlock(R, ...H.ancestor(L, q, r, 4), L) : R.lv[L];
+    if (!st.res || st.step != 7) return null;
+    const L = curLevel(), [q, r] = H.fromLatLng(L, lat, lng), R = partAt(L, q, r); if (!R) return null;
+    const lvd = L < R.Lmin ? openBlock(R, ...H.ancestor(L, q, r, 4), L) : R.lv[L];
     const i = lvd ? lvd.idx.get(H.key(q, r)) : undefined; return i === undefined ? null : { L, h: lvd.hexes[i] };
   }
   // riga accanto al mouse: abitato, copertura, quota
@@ -23,9 +24,9 @@
   }
   // cosa c'e' in una casella: terreno, coperture principali e, dove il motore le ha calcolate, strade, marcia, fiume, abitanti
   function describe({ L, h }) {
-    const own = L >= st.res.Lmin, e = elevOf(L, h), tot = h.n || 1, out = [`<b>${H.id(L, h.q, h.r)}</b> · ${H.lv(L).area}`];
+    const { Lmin } = partAt(L, h.q, h.r) || st.res, own = L >= Lmin, e = elevOf(L, h), tot = h.n || 1, out = [`<b>${H.id(L, h.q, h.r)}</b> · ${H.lv(L).area}`];
     if (own) out.push(`${muted("Terreno")} <b>${TER[h.ter][0]}</b>, quota media ${fmt(h.elev)} m, pendenza media ${fmt(h.slope)}%`);
-    else if (e != null) out.push(`${muted("Terreno")} quota ${fmt(e)} m (dalla casella L${st.res.Lmin})`);
+    else if (e != null) out.push(`${muted("Terreno")} quota ${fmt(e)} m (dalla casella L${Lmin})`);
     const top = [...h.cnt].map((v, k) => [v / tot, k]).filter(v => v[0] >= 0.03).sort((a, b) => b[0] - a[0]).slice(0, 4);
     const line = ([f, k]) => `<i class="sw" style="background:${COV[k][1]}"></i>${COV[k][0]} ${fmt(f * 100)}% ${muted(`(${USE[k]})`)}`;
     out.push(muted("Copertura"), ...top.map(line)); if (!own) return out.join("<br>");

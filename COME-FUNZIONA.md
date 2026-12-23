@@ -40,7 +40,9 @@ La mappa racconta l'anno 1300, con gente e campi dedotti da clima e terreno. Le 
 
 ## Leggere la mappa
 
-**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Vale fino a L7 (244 milioni di caselle L1, circa un minuto e più di 1 GB di memoria: meglio dal computer). Da L8 in su le caselle L1 sarebbero miliardi: i livelli bassi coprono solo il centro. Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
+**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Fino a L7 si calcola tutto insieme (244 milioni di caselle L1, circa un minuto e più di 1 GB di memoria: meglio dal computer). Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
+
+**Zone grandi (da L8 a L10).** Qui le caselle L1 sono miliardi. Prima arriva la zona intera ai livelli alti, poi l'app la divide in pezzi e li calcola uno per uno, fino a L1: prima quelli che guardi, poi gli altri dal centro verso fuori. Ogni pezzo finito corregge le medie dei livelli sopra. Il riquadro in alto nel pannello dice a che punto è. Una L8 si completa da sola in qualche minuto. Per L9 e L10 servono ore e molti GB: i pezzi si calcolano dove guardi, oppure tutti con **Calcola tutto fino a L1**, che si può mettere in pausa. In memoria restano le medie; le caselle piccole di un pezzo lontano si ricalcolano uguali quando ci torni. Chiudendo la pagina il lavoro si perde.
 
 **Un canale, un significato.**
 
@@ -71,7 +73,7 @@ Formule, soglie e fonti di ogni regola stanno nel manuale della generazione, tra
 
 ## Le caselle più piccole (L1 e L2)
 
-Il rilievo ha celle da circa 14 m: sotto L3 le regole direbbero sempre la stessa cosa. Il dettaglio più fine quindi **non si inventa**: fino alle mappe L6 viene dalle forme di OpenStreetMap, filtrate per plausibilità storica. Possono arrivare dopo la mappa, che allora si aggiorna da sola. Nelle mappe L7 sarebbero troppe, e se OpenStreetMap non risponde non ci sono: lì L1 e L2 vengono dalle sole regole. I livelli sopra sono la media delle caselle L1.
+Il rilievo ha celle da circa 14 m: sotto L3 le regole direbbero sempre la stessa cosa. Il dettaglio più fine quindi **non si inventa**: fino alle mappe L6 viene dalle forme di OpenStreetMap, filtrate per plausibilità storica. Possono arrivare dopo la mappa, che allora si aggiorna da sola. Nelle mappe L7 sarebbero troppe; da L8 in su si chiedono solo per i pezzi che guardi a L1 o L2. Dove mancano, o se OpenStreetMap non risponde, L1 e L2 vengono dalle sole regole. I livelli sopra sono la media delle caselle L1.
 
 Chiese, castelli, mura e torri entrano sempre; le altre case solo vicino a un abitato del motore; campi e prati solo dove il motore non dice bosco; boschi, rocce e acque sempre, tranne invasi, canali e fossi. Le strade di oggi non si usano. Dove OpenStreetMap non ha forme, L1 ripete la cella del motore.
 

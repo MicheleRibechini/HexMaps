@@ -51,9 +51,21 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, g
     }
   }
 
+  // i centri che il pezzo riceve dall'area che lo contiene: li' la cella e' piu' grossa, qui ognuno va nel sito migliore dentro quella cella
+  function placeGiven({ W, H, land, site, from: { nodes, snap } }) {
+    return nodes.map(n => {
+      let b = -1, bs = -1;
+      for (let r = Math.max(0, n.r - snap); r <= Math.min(H - 1, n.r + snap); r++) for (let c = Math.max(0, n.c - snap); c <= Math.min(W - 1, n.c + snap); c++) {
+        const i = r * W + c, s = land[i] ? site[i] : -0.5; if (s > bs) { bs = s; b = i; }
+      }
+      const r = (b / W) | 0, c = b % W; return { x: c, y: r, r, c, cls: n.cls, pop: n.pop };
+    });
+  }
+
   // citta' e villaggi nei siti migliori
   function settlements(C) {
-    sites(C); const { K, W, H, N, cm, land, site, urban, rural } = C;
+    sites(C); if (C.from) { C.nodes = placeGiven(C); return; }
+    const { K, W, H, N, cm, land, site, urban, rural } = C;
     // distanza minima di ~2 km. Villaggio medio ~180 ab (ipotesi; Domesday ~20 famiglie)
     const cand = [], nWant = Math.round(rural / K.vil), sp = Math.max(2, Math.round(2000 / cm)), taken = new Uint8Array(N);
     for (const i of topK(site, land, Math.min(N, Math.max(nWant * 400, 20000)))) {
@@ -81,8 +93,9 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, g
   // APERTURA: quale terra si apre, dalla gente vicina e dalla fatica per arrivarci. Restituisce la funzione che apre, dato il costo del cammino
   function opener(C) {
     const { K, W, H, N, cm, slope, wet, core, land, moist, nodes, nopen, due, frame } = C;
-    const popr = new Float32Array(N); for (const n of nodes) popr[n.r * W + n.c] += n.pop;
-    const g1 = gauss(popr, W, H, 1500 / cm), g2 = gauss(popr, W, H, 6000 / cm);
+    // un pezzo riceve la spinta ad aprire dall'area che lo contiene: conta anche la gente che abita fuori dal pezzo
+    const given = C.from && C.from.pot, popr = new Float32Array(N); for (const n of nodes) popr[n.r * W + n.c] += n.pop;
+    const g1 = !given && gauss(popr, W, H, 1500 / cm), g2 = !given && gauss(popr, W, H, 6000 / cm);
     // distanza dal centro abitato piu' vicino: in linea d'aria (senza costo) o a fatica (costo medio tra le due celle, per la distanza)
     const dij = cost => {
       const d = new Float64Array(N).fill(Infinity), hq = new Buckets(); let np = 0;
@@ -98,10 +111,10 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, g
       }
       return d;
     };
-    const de = dij(null);
+    const de = !given && dij(null);
     return cost => {
-      const dc = dij(cost), pot = new Float32Array(N), score = new Float32Array(N), rank = new Uint32Array(N), op = new Uint8Array(N);
-      for (let i = 0; i < N; i++) pot[i] = (g1[i] + 0.15 * g2[i]) * Math.exp(-Math.max(0, dc[i] - de[i]) * cm / (K.fatica * 1000));
+      const dc = !given && dij(cost), pot = given || new Float32Array(N), score = new Float32Array(N), rank = new Uint32Array(N), op = new Uint8Array(N);
+      if (!given) for (let i = 0; i < N; i++) pot[i] = (g1[i] + 0.15 * g2[i]) * Math.exp(-Math.max(0, dc[i] - de[i]) * cm / (K.fatica * 1000));
       const lv = Float32Array.from(pot.filter((_, i) => i % 7 == 0 && land[i])).sort(), p99 = lv[Math.floor(lv.length * 0.99)] || 1;
       for (let i = 0; i < N; i++) {
         const soil = core[i] ? 0 : wet[i] ? 0.9 : moist[i];
@@ -109,7 +122,7 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, g
       }
       const ord = sortIdx(score, false); for (let k = 0; k < N; k++) rank[ord[k]] = k;
       for (let i = 0; i < N; i++) op[i] = rank[i] < nopen && land[i] && !core[i] ? 1 : 0;
-      return { op, rank, score };
+      return { op, rank, score, pot };
     };
   }
 
@@ -196,10 +209,33 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, g
     return ({ r0, r1, c0, c1 }) => sum[(r1 + 1) * W1 + c1 + 1] - sum[r0 * W1 + c1 + 1] - sum[(r1 + 1) * W1 + c0] + sum[r0 * W1 + c0];
   }
 
+  // le strade di un pezzo: quelle dell'area che lo contiene, con la loro classe, ritracciate qui da dove entrano a dove escono (o al loro centro)
+  function givenRoads({ W, H, N, cm, ckm, stream, acc, nodes, from }, baseCost, find) {
+    const m = Math.round(800 / cm), near = p => p.n >= 0 ? nodes[p.n] : p;
+    return op => {
+      const road = new Uint8Array(N), bridge = new Uint8Array(N), paths = [], cost = new Float32Array(N);
+      for (let i = 0; i < N; i++) cost[i] = baseCost[i] * (op[i] ? 0.7 : 1.3);
+      for (const { a, b, cl } of [...from.roads].sort((x, y) => y.cl - x.cl)) {
+        const A = near(a), B = near(b); if (A.r == B.r && A.c == B.c) continue;
+        const { p } = find(A, B, cost, {
+          r0: Math.max(0, Math.min(A.r, B.r) - m), r1: Math.min(H - 1, Math.max(A.r, B.r) + m),
+          c0: Math.max(0, Math.min(A.c, B.c) - m), c1: Math.min(W - 1, Math.max(A.c, B.c) + m)
+        });
+        paths.push({ p, cl });
+        for (let j = 0; j < p.length; j += 2) {
+          const i = p[j] * W + p[j + 1]; road[i] = Math.max(road[i], cl); cost[i] = Math.min(cost[i], 0.4); // due strade vicine si uniscono
+          if (cl == 3 && stream[i] && acc[i] * ckm >= 100) bridge[i] = 1;
+        }
+      }
+      return { road, bridge, roadStats: { edges: paths.length, roads: paths.filter(p => p.cl > 1).length }, paths };
+    };
+  }
+
   // STRADE: restituisce la funzione che, data la terra aperta, traccia i percorsi e ne decide la classe (3 maestra, 2 strada, 1 sentiero)
   function roadBuilder(C, baseCost) {
-    const { K, W, H, N, cm, ckm, stream, acc, nodes, dMean, uMean, due, live } = C, edges = links(nodes), find = pathFinder(W), m = 15;
+    const { K, W, H, N, cm, ckm, stream, acc, nodes, dMean, uMean, due, live } = C, edges = C.from ? [] : links(nodes), find = pathFinder(W), m = 15;
     let cost0 = null, paths0 = null;
+    if (C.from) return givenRoads(C, baseCost, find);
     return op => {
       const road = new Uint8Array(N), bridge = new Uint8Array(N), roadStats = { edges: edges.length, roads: 0 }, paths = [];
       if (!edges.length) return { road, bridge, roadStats, paths };
@@ -244,7 +280,7 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, g
     const open = opener(C), build = roadBuilder(C, baseCost);
     log("Apertura 1"); let O = open(baseCost);
     log("Strade"); let RD = build(O.op), iter = 1;
-    for (; iter < 5; iter++) {
+    for (; iter < 5 && !C.from; iter++) { // in un pezzo la spinta ad aprire e' gia' decisa: un giro basta
       log("Apertura " + (iter + 1)); const cost = new Float32Array(N), old = O.op; let ch = 0;
       for (let i = 0; i < N; i++) cost[i] = RD.road[i] >= 2 ? Math.min(baseCost[i], 0.6) : baseCost[i];
       O = open(cost); for (let i = 0; i < N; i++) if (O.op[i] != old[i]) ch++;

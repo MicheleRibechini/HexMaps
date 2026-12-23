@@ -12,7 +12,7 @@
   }
   // via la mappa pronta: si torna a scegliere
   function newZone() {
-    st.res = st.route = st.hover = null; if (st.mode == "inspect") st.mode = "explore";
+    st.res = st.route = st.hover = null; HM.stopTiles(); $("fill").hidden = true; if (st.mode == "inspect") st.mode = "explore";
     HM.modeUI(); $("regen").classList.remove("dirty"); setTimeout(selInfo, 0); HM.dropOverlay();
     $("result").hidden = $("resbar").hidden = $("diary").hidden = true; $("routeinfo").textContent = ""; HM.legend(); redraw();
   }

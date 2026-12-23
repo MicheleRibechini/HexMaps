@@ -43,23 +43,35 @@
   }
   function drawResult(x) {
     const R = st.res, L = curLevel(); st.tooMany = false;
-    if (L < R.Lmin) { drawDetail(x, L); return; }
-    if (L > R.Lsel) return; // solo il livello scelto: se non c'e', niente al suo posto
-    const lvd = crop(R.lv[L], L); if (!lvd) return;
+    R.waiting = 0; if (L > R.Lsel) return; // solo il livello scelto: se non c'e', niente al suo posto
+    let full = R.lv[L];
+    if (L < R.Lmin) {
+      if (!R.tiles) { drawDetail(x, L, [R]); return; }
+      if (!visible(L, MAXVIS)) { tooMany(); return; }
+      const { lvd, parts, missing } = R.tiles.show(L); drawMissing(x, missing); if (!lvd) { drawDetail(x, L, parts); return; }
+      full = lvd;
+    }
+    const lvd = crop(full, L); if (!lvd) return;
     const M = canvasMedium(x, margin(L)), vis = lvd.hexes.filter(h => M.on(L, h));
     paintFills(M, L, vis); hexLines(x, M, L, vis); paintScene(M, L, lvd, vis);
   }
+  // i pezzi in vista ancora da calcolare: esagono velato e tratteggiato
+  function drawMissing(x, cells) {
+    if (!cells.length) return;
+    x.save(); x.beginPath(); for (const c of cells) pathHex(x, geo(c.L, c.q, c.r));
+    x.fillStyle = "rgba(201,162,39,.10)"; x.fill(); x.setLineDash([6, 6]); x.lineWidth = 1; x.strokeStyle = "rgba(201,162,39,.7)"; x.stroke(); x.restore();
+  }
   // sotto il livello piu' fine del motore (L1-L2) le caselle stanno in blocchi compatti (detail.js): si aprono solo quelli in vista
-  function drawDetail(x, L) {
-    const R = st.res, F = R.fine; if (!R.fill) return;
+  function drawDetail(x, L, parts) {
+    const F = parts[0], whole = F === st.res; if (!F || !F.fill) return;
     const seen = visible(L, MAXVIS), row = new Map(), all = []; if (!seen) { tooMany(); return; }
     for (const [q, r] of seen) { // per ogni riga, da dove a dove si vede
       const w = row.get(r); if (w) { w[0] = Math.min(w[0], q); w[1] = Math.max(w[1], q); } else row.set(r, [q, q]);
     }
-    const M = canvasMedium(x, margin(L)), small = F.Lsel < 4 && L < F.Lsel, inRow = h => { const w = row.get(h.r); return w && h.q >= w[0] && h.q <= w[1]; };
+    const M = canvasMedium(x, margin(L)), small = whole && F.Lsel < 4 && L < F.Lsel, inRow = h => { const w = row.get(h.r); return w && h.q >= w[0] && h.q <= w[1]; };
     const inZone = h => { const [a, b] = H.ancestor(L, h.q, h.r, F.Lsel); return a == F.sel.q && b == F.sel.r; };
     for (const [q, r] of visible(4, 1e5) || []) {
-      const lvd = HM.openBlock(R, q, r, L); if (lvd) for (const h of lvd.hexes) if (inRow(h) && M.on(L, h) && (!small || inZone(h))) all.push(h);
+      const R = whole ? F : st.res.tiles.partAt(4, q, r), lvd = R && HM.openBlock(R, q, r, L); if (lvd) for (const h of lvd.hexes) if (inRow(h) && M.on(L, h) && (!small || inZone(h))) all.push(h);
     }
     paintFills(M, L, all); hexLines(x, M, L, all);
     if (byElev()) {
@@ -67,7 +79,7 @@
       if (M.px(L) >= ICON_MIN) paintIcons(M, { hexes: all }, L); else M.dots(L, all);
     }
     if (st.show.towns) paintTowns(M, L, { hexes: all });
-    if (st.show.hedges) for (const l of R.fill.lines) {
+    if (st.show.hedges) for (const l of parts.flatMap(p => p.fill ? p.fill.lines : [])) {
       const hedge = l.k == "siepe"; x.beginPath(); polyline(x, l.ll.map(P));
       x.setLineDash(hedge ? [2, 3] : []); x.lineWidth = hedge ? 3 : 4; x.strokeStyle = hedge ? "#1d5a2a" : "#4a4038"; x.stroke(); x.setLineDash([]);
     }

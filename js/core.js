@@ -2,7 +2,7 @@
 // Gli altri file (disegno, raster, generazione, export, interfaccia) lo usano tramite window.HM; qui non c'e' disegno ne' interfaccia.
 (function () {
   "use strict";
-  const H = window.HexGrid, D = window.HexData, $ = id => document.getElementById(id);
+  const HM = window.HM, { H } = HM, $ = id => document.getElementById(id);
   const fmt = (v, d = 0) => Number(v).toLocaleString("it", { maximumFractionDigits: d, minimumFractionDigits: d });
   const st = {
     mode: "explore", // modalita' del cursore (v0.24): explore (mano), carto (penna), inspect (lente)
@@ -41,7 +41,7 @@
   const finest = px => { const m = mpp(); let l = 1; while (l < 10 && H.lv(l).dist / m < px) l++; return l; }; // il livello piu' fine con caselle di almeno px pixel
   const minVisLevel = () => finest(3);
   // «A» sulla mappa pronta: il livello piu' fine le cui caselle sono grandi abbastanza da leggerne i simboli
-  const autoView = () => { const l = finest(20), R = st.res; return R ? Math.max(R.fill ? 1 : R.Lmin, Math.min(R.Lsel, l)) : l; };
+  const autoView = () => { const l = finest(20), R = st.res; return R ? Math.max(R.fill || R.tiles ? 1 : R.Lmin, Math.min(R.Lsel, l)) : l; };
   const zoneLevel = () => st.L.zone || autoLevel(); // taglia della zona da ricostruire, da L1 a L10
   const viewLevel = () => st.L.view || autoView();
   // la scala a destra e Shift + rotella muovono uno dei due livelli: la zona finche' si sceglie dove ricostruire, le caselle quando c'e' una mappa
@@ -140,22 +140,7 @@
     const v = g.p6, [x, y] = g.pc, s = Math.sqrt(3); return [x - OX, y - OY, v[5][0] + v[0][0] - 2 * x, v[5][1] + v[0][1] - 2 * y, (v[1][0] - x) * s, (v[1][1] - y) * s];
   }
 
-  // ---------------------------------------------------------------- modello a strati: TERRENO (quota, pendenza), COPERTURA (cosa c'e' sopra), ELEMENTI
-  // nomi in una parola. Mare e acque interne sono un concetto solo (Acqua): il motore li tiene distinti (fiumi, navigazione), la mappa no.
-  // La classe 0 esiste solo nel dettaglio fine (edifici OSM) e si chiama Villaggio
-  const COV = [
-    ["Villaggio", "#6e2a2a"], ["Campo", "#f0d978"], ["Frutteto", "#b98fcb"], ["Prato", "#bfe08a"], ["Landa", "#d8b49c"], ["Bosco", "#2f7a3e"],
-    ["Palude", "#7cbfae"], ["Acqua", "#4f8fd6"], ["Roccia", "#b4b4b4"], ["Mare", "#4f8fd6"], ["Ghiaccio", "#8fc8e3"], ["Sabbia", "#d9a95b"]
-  ];
-  // uso che deriva dalla copertura (solo nella scheda della casella e nei calcoli)
-  const USE = [
-    "case, botteghe, orti", "grano e altri cereali", "vino, olio, frutta", "fieno e pascolo", "pascolo magro, legna minuta",
-    "legna, ghiande e castagne, pascolo in bosco", "canne, pesca, caccia", "pesca, trasporto", "pietra", "pesca, trasporto", "nessuno (valichi d'estate)",
-    "pesca, sale, pascolo magro sulle dune"
-  ];
-  const NC = COV.length, covOf = (S, i) => { const c = S.cls[i]; return c == 7 && S.sea[i] ? 9 : c; }; // l'acqua del motore, divisa in Acqua e Mare
-  // terreno dalla pendenza media della casella (ipotesi): pianura < 5%, collina < 15%, montagna < 35%, ripido oltre
-  const TER = [["Piano", "#ece6c8", 5], ["Colle", "#cdb98a", 15], ["Monte", "#a27b55", 35], ["Dirupo", "#6b4a35", 1e9]], terOf = sl => TER.findIndex(t => sl < t[2]);
+  // ---------------------------------------------------------------- strade, marcia, insediamenti
   const ROADN = ["", "sentiero", "strada", "strada"];
   const PACE = { normale: ["Normale", 5, "#f2efe6"], lenta: ["Lenta", 2.5, "#d9822b"], ostacolo: ["Ostacolo", 0, "#3a3a3a"] }; // nome, km/h, colore
   const isWater = h => h.cnt && (h.cnt[7] + h.cnt[9]) / (h.n || 1) >= 0.5;
@@ -167,10 +152,13 @@
     if (h.town) return 2;
     return (h.pop && h.pop / (H.lv(L).areaM2 / 1e6) >= SETTLE_D) || (h.cnt && h.n && h.cnt[0] >= 0.4 * h.n) ? 1 : 0;
   }
+  // la mappa che tiene la casella L:q:r: quella intera, o il pezzo (tiles.js) che la contiene. null = pezzo non ancora calcolato
+  const partAt = (L, q, r) => { const R = st.res; return !R.tiles || L >= R.Lmin ? R : R.tiles.partAt(L, q, r); };
   // quota di una casella: sotto il rilievo (L1-L2) e' quella della casella piu' fine del motore che la contiene
   function elevOf(L, h) {
     if (h.elev !== undefined) return h.elev;
-    const { Lmin, lv } = st.res, low = lv[Lmin], i = low.idx.get(H.key(...H.ancestor(L, h.q, h.r, Lmin))); return h.elev = i === undefined ? null : low.hexes[i].elev;
+    const R = partAt(L, h.q, h.r); if (!R) return null;
+    const low = R.lv[R.Lmin], i = low.idx.get(H.key(...H.ancestor(L, h.q, h.r, R.Lmin))); return h.elev = i === undefined ? null : low.hexes[i].elev;
   }
 
   // coordinate scritte a mano («43,32 11,33»), e il nome di un punto che non ne ha
@@ -180,9 +168,9 @@
   }
   const ptName = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
-  window.HM = {
-    H, D, $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, lvKey,
+  Object.assign(HM, {
+    $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, lvKey,
     geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, cellBounds,
-    COV, USE, NC, covOf, TER, terOf, ROADN, PACE, isWater, settle, elevOf, parseCoord, ptName
-  };
+    ROADN, PACE, isWater, settle, partAt, elevOf, parseCoord, ptName
+  });
 })();
