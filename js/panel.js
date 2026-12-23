@@ -38,9 +38,9 @@
     const people = R.T.d * ((tot - top.cnt[7] - top.cnt[9]) * S.ckm); // la densita' e' per km² di terra: l'acqua non conta
     $("bars").innerHTML = [...top.cnt].map((v, i) => [v / tot * 100, i]).filter(e => e[0] > 0).map(([v, i]) => `<div class="bar"><span>${COV[i][0]}</span>` +
       `<span style="width:${Math.max(0.5, v)}%;background:${COV[i][1]}"></span><span>${fmt(v, 1)}%</span></div>`).join("");
-    const nodes = S.nodes.filter(n => pix[n.r * S.W + n.c] >= 0), towns = nodes.filter(n => n.cls == "town").length, { roads, edges, giri } = S.roadStats;
+    const nodes = S.nodes.filter(n => pix[n.r * S.W + n.c] >= 0), towns = nodes.filter(n => n.cls == "town").length, { roads, edges } = S.roadStats;
     $("info").textContent = `${H.lv(R.Lsel).area}, circa ${people >= 1 ? fmt(people) : "meno di 1"} abitanti, terra aperta obiettivo ${fmt(S.qa * 100)}%. ` +
-      `Nella zona: ${towns} città, ${nodes.length - towns} villaggi. Strade: ${roads} collegamenti su ${edges}, ${giri} giri del ciclo. ` +
+      `Nella zona: ${towns} città, ${nodes.length - towns} villaggi. Strade: ${roads} collegamenti su ${edges}. ` +
       `Esagoni da L1 a L${R.Lsel}.`;
   }
 
@@ -74,8 +74,12 @@
   const KN = [
     ["town", "Distanza minima tra città (km)", "", 1], ["minTown", "Taglia minima di una città (ab)", "", 100],
     ["vil", "Abitanti medi per villaggio", "", 10], ["river", "Bacino per far nascere un corso d'acqua (km²)", "", 0.1],
-    ["hand", "Umido: altezza massima sul fiume (m)", "", 0.5], ["fatica", "Scala della fatica (km)", "quanto pesa la salita nell'arrivare ai campi", 0.5],
-    ["roads", "Moltiplicatore delle strade", "quota di collegamenti che diventano strade", 0.1]
+    ["hand", "Umido: altezza massima sul fiume (m)", "", 0.5], ["roads", "Moltiplicatore delle strade", "quota di collegamenti che diventano strade", 0.1],
+    ["open", "Moltiplicatore della terra aperta", "più alto, meno bosco", 0.05],
+    ["low", "Quanto si preferisce il basso", "per villaggi e terra aperta; 0 = non conta", 0.1],
+    ["sun", "Quanto si preferisce il versante al sole", "per villaggi e terra aperta; 0 = non conta", 0.1],
+    ["home", "Quanto conta il villaggio vicino", "terra aperta entro circa 1 km; 0 = non conta", 0.2],
+    ["meadow", "Quota di prato", "parte della terra aperta, nei punti bassi", 0.02], ["rough", "Landa in più dove è freddo o secco", "parte della terra aperta, nei punti alti", 0.05]
   ];
   $("knobs").innerHTML = KN.map(([k, name, help, step]) =>
     `<label for="k_${k}" title="${help}">${name}</label><input type="number" id="k_${k}" step="${step}" value="${KNOBS[k]}">`).join("");

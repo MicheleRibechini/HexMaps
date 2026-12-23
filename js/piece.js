@@ -24,8 +24,8 @@
   }
   // del motore restano: a un pezzo piccolo le classi (per le forme di OpenStreetMap), a uno grande cio' che passera' ai pezzi che contiene
   function keep(S, low) {
-    const { W, H: h, cm, ckm, cls, sea, built, acc, recv, pot, nodes, paths } = S, base = { W, H: h, cm, ckm, sea }; if (low) return { ...base, cls, built };
-    return { ...base, acc, recv, pot, low: S.low, nodes, paths };
+    const { W, H: h, cm, ckm, cls, sea, built, acc, recv, nodes, paths } = S, base = { W, H: h, cm, ckm, sea }; if (low) return { ...base, cls, built };
+    return { ...base, acc, recv, low: S.low, nodes, paths };
   }
   // la casella dove scende l'acqua diventa un indirizzo (q, r), che vale anche nel pezzo accanto; le quote stanno in un vettore solo, piu' leggero da passare
   function finish(lvd, L) {

@@ -5,46 +5,45 @@
 function HM_ENGINE() {
   const E = HM_ENGINE_BASE(), land = HM_ENGINE_LAND(E), people = HM_ENGINE_PEOPLE(E), { topK, ramp } = E;
   // Manopole (pannello Debug). Valori predefiniti = regole come scritte; tutte ipotesi da tarare
-  const KNOBS = { town: 10, minTown: 2000, vil: 180, river: 4.3, hand: 3, fatica: 2, roads: 1 };
+  const KNOBS = { town: 10, minTown: 2000, vil: 180, river: 4.3, hand: 3, roads: 1, open: 1, low: 0.4, sun: 0.6, home: 1.2, meadow: 0.18, rough: 0.5 };
 
   // COPERTURA: 1 campo, 2 frutteto, 3 prato, 4 landa, 5 bosco, 7 acqua, 8 roccia
   function cover(C) {
-    const { W, N, dem, arid, warm, slope, asp, wet, hum, land, op, score, latOf, frame } = C;
+    const { K, W, N, dem, arid, warm, slope, asp, wet, land, op, score, rel, latOf, frame } = C;
     let nop = 0; for (let i = 0; i < N; i++) nop += op[i];
-    // quote di campo, frutteto e landa: cella per cella dal clima (v0.30). Il prato e' il resto. Frutteti dove e' caldo e non troppo umido;
-    // landa dove piove troppo (suoli lavati) o troppo poco; quasi tutto campo nella piana irrigata; prato dove fa freddo
+    // quote di frutteto, prato e landa: cella per cella dal clima. Il campo e' il resto. Frutteti dove e' caldo e non troppo umido; landa e pascolo dove
+    // fa freddo o piove troppo poco (v0.35, misurato: con 7-9 °C di media e' pascolo meta' della terra aperta); quasi tutto campo nella piana irrigata
     const share = i => {
-      const a = arid[i], t = warm[i]; if (wet[i] && a < 0.5) return [0.8, 0.04, 0];
-      const orchard = 0.18 * ramp(t, 8.5, 13) * (1 - ramp(a, 0.9, 1.3)), heath = 0.04 + 0.16 * Math.max(ramp(a, 1, 1.5), 1 - ramp(a, 0.3, 0.5));
-      const meadow = 0.25 + 0.38 * (1 - ramp(t, 4, 9)); return [Math.max(0, 1 - orchard - heath - meadow), orchard, heath];
+      const a = arid[i], t = warm[i]; if (wet[i] && a < 0.5) return [0.04, 0.16, 0];
+      const rough = 0.05 + K.rough * Math.max(1 - ramp(t, 7, 11), 1 - ramp(a, 0.3, 0.5));
+      return [0.18 * ramp(t, 8.5, 13) * (1 - ramp(a, 0.9, 1.3)), K.meadow, rough];
     };
-    let field = 0, orchard = 0, heath = 0;
-    for (let i = 0; i < N; i++) if (op[i]) { const s = share(i); field += s[0] / nop; orchard += s[1] / nop; heath += s[2] / nop; }
+    const part = [0, 0, 0]; for (let i = 0; i < N; i++) if (op[i]) share(i).forEach((s, k) => part[k] += s / nop);
     const cls = C.cls = new Uint8Array(N).fill(5), show = () => frame("cover", i => land[i] ? cls[i] : 7);
-    const by = k => score.map((v, i) => op[i] ? v * share(i)[k] : 0); // punteggio per un uso: conta anche la quota locale
-    // le celle aperte migliori (o peggiori) tra quelle ammesse, per una parte della terra aperta
-    const assign = (k, scores, part, allowed, worst) => {
-      const mask = new Uint8Array(N); for (let i = 0; i < N; i++) mask[i] = op[i] && allowed(i) ? 1 : 0;
-      for (const i of topK(scores, mask, Math.floor(part * nop), worst)) cls[i] = k;
+    // le celle aperte migliori per un uso, tra quelle ammesse, per la sua parte della terra aperta. Conta anche la quota che quell'uso ha in quel punto
+    const assign = (cl, k, fit, allowed) => {
+      const mask = new Uint8Array(N), v = new Float32Array(N);
+      for (let i = 0; i < N; i++) if (op[i] && cls[i] == 1 && allowed(i)) { mask[i] = 1; v[i] = share(i)[k] * fit(i); }
+      for (const i of topK(v, mask, Math.floor(part[k] * nop))) cls[i] = cl;
     };
     // versante al sole: entro 70° dal sud (dal nord nell'emisfero sud)
     const sunny = i => (latOf((i / W) | 0) < 0 ? Math.min(asp[i], 360 - asp[i]) : Math.abs(asp[i] - 180)) < 70;
-    for (let i = 0; i < N; i++) if (op[i]) cls[i] = 3;
-    show(); assign(2, by(1), orchard, i => slope[i] > 2 && slope[i] < 15 && sunny(i) && !wet[i] && share(i)[1] > 0);
-    show(); assign(1, by(0), field, i => (!wet[i] || arid[i] < 0.4) && cls[i] != 2);
-    show(); if (heath > 0) assign(4, score, heath, i => cls[i] == 3 && !wet[i], true);
+    // prati nei punti piu' bassi, lande e pascoli in quelli piu' alti, campi in mezzo
+    for (let i = 0; i < N; i++) if (op[i]) cls[i] = 1;
+    show(); assign(2, 0, i => score[i], i => slope[i] > 2 && slope[i] < 15 && sunny(i) && !wet[i] && share(i)[0] > 0);
+    show(); assign(3, 1, i => 1.01 - rel[i], () => true);
+    show(); assign(4, 2, i => 1.01 + rel[i], i => share(i)[2] > 0);
     // LIMITE DEL BOSCO (v0.19, approssimazione di un fatto misurato: Koerner e Paulsen 2004, isoterma ~6,4 °C della stagione vegetativa):
     // ~2.100 m nelle Alpi a 46°N, ~90 m in meno per grado di latitudine. Sopra, il bosco lascia il posto al prato alpino.
     // SECCO (v0.28): sotto 0,4 il bosco non sta in piedi e diventa Landa (macchia, steppa); sotto 0,15 il suolo e' nudo (Roccia: deserto).
     // Lungo i fiumi resta bosco.
-    // ROCCIA (v0.19, ipotesi da studi di versante): dove la pendenza non trattiene il suolo. Oltre 40° ovunque; oltre 30° se il suolo e' arido
-    // (la soglia di copertura vegetale scende nei versanti piu' secchi). L'umido non aperto resta bosco
+    // ROCCIA (v0.35): oltre 40° la pendenza non trattiene il suolo
     const treeAt = r => Math.max(0, Math.min(4000, 2100 - 90 * (Math.abs(latOf(r)) - 46)));
     for (let i = 0, tree = 0; i < N; i++) {
       if (i % W == 0) tree = treeAt(i / W);
       if (cls[i] == 5 && dem[i] > tree) cls[i] = 3;
       if (cls[i] == 5 && !wet[i] && arid[i] < 0.4) cls[i] = arid[i] < 0.15 ? 8 : 4;
-      if (land[i] && !op[i] && (slope[i] > 40 || (hum[i] == 0 && slope[i] > 30))) cls[i] = 8;
+      if (land[i] && !op[i] && slope[i] > 40) cls[i] = 8;
       if (!land[i]) cls[i] = 7;
     }
     show();
@@ -95,7 +94,7 @@ function HM_ENGINE() {
     people.openAndRoads(C); snap(3, pick("rank", "nland", "qa", "land"));
     log("Copertura"); cover(C); builtUp(C);
     Object.assign(S, pick(...LAND, "slope", "nodes", "built", "rank", "nland", "qa", "cls", "road", "bridge", "site", "roadStats", "paths"));
-    if (A.parent) Object.assign(S, pick("pot"), { low: A.low }); // quest'area sara' divisa in pezzi: servira' a loro
+    if (A.parent) S.low = A.low; // quest'area sara' divisa in pezzi: servira' a loro
     S.A = { dem: A.dem }; // il resto dell'area non serve piu': non si rimanda indietro
     return S;
   }

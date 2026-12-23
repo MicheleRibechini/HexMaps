@@ -141,6 +141,10 @@ FULL = """()=>{const R=__hexmaps.st.res,H=HM.H,z=R.Lsel,out={};let n=0,bad=0;for
 PEOPLE = """()=>{const R=__hexmaps.st.res,m=R,km2=HM.H.lv(R.Lsel).areaM2/1e6;let land=0;for(const h of R.lv[R.Lmin].hexes)land+=1-(h.cnt[7]+h.cnt[9])/(h.n||1);
   return [+document.getElementById('info').textContent.match(/circa ([\\d.]+) abitanti/)[1].replace(/\\./g,''),Math.round(m.T.d*km2*land/R.lv[R.Lmin].hexes.length)]}"""
 
+# la mappa non sparisce mai: per ogni livello scelto e ogni zoom, dal piu' lontano al piu' vicino, il centro dello schermo e' disegnato
+SEEN = """async()=>{const S=HM.st.sel,c=HM.H.center(S.L,S.q,S.r),out=[];for(const V of [1,2,3,5]){if(V>HM.st.res.Lsel)continue;__hexmaps.setL(V);
+  for(let F=10;F>=V+1;F--){HM.fitCell(F,c[0],c[1],false);HM.redraw();const L=HM.curLevel(),v=HM.visible(L,HM.MAXVIS);if(L<V||!(v&&v.length)&&L<HM.st.res.Lsel)out.push([V,F,L])}}return out.length==0}"""
+
 
 def whole(b, url):
     """Mappa completa fino a L1 su tutta l'area (v0.31), senza OpenStreetMap."""
@@ -152,6 +156,7 @@ def whole(b, url):
         for k, v in J(FULL).items(): ok(f"L{L}: {k}", v)
         ms = J("z=>{const o=[];for(let V=1;V<=z;V++){__hexmaps.setL(V);HM.fitCell(Math.min(10,V+2),43.32,11.33,false);HM.redraw();const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}", L); ok(f"L{L}: ridisegno sotto 250 ms a ogni livello", max(ms) < 250, str(ms))
         J("()=>{__hexmaps.setL(1);HM.fitCell(7,43.32,11.33,false)}"); pg.wait_for_timeout(300); ok(f"L{L}: da lontano dice di avvicinarsi", "avvicinati" in J("document.getElementById('lvinfo').textContent"))
+        ok(f"L{L}: a ogni zoom e livello la mappa si vede", J(SEEN))
     a = mega(); J("document.getElementById('discard').click()"); pg.wait_for_timeout(500); z = mega(); ok("memoria: L7 sotto 1.100 MB, sotto 200 dopo averla scartata", a < 1100 and z < 200, f"{a} e {z} MB"); ctx.close()
 
 

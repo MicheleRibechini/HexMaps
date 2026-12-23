@@ -3,10 +3,10 @@
 (function () {
   "use strict";
   const HM = window.HM, { H, st, geo, border, visible, P, frameOff, PC, pathHex, yHex, halfHex, regionMask } = HM;
-  const { curLevel, resLevel, minVisLevel, mpp, mono, ink, ICON_MIN, byElev, paintFills, waterFill, paintIcons, paintTowns, paintScene, paintSample, canvasMedium, svgMedium } = HM;
+  const { MAXVIS, curLevel, resLevel, minVisLevel, mpp, mono, ink, ICON_MIN, byElev, paintFills, waterFill, paintIcons, paintTowns, paintScene, paintSample, canvasMedium, svgMedium } = HM;
 
   // di un livello con tante caselle (una L7 ha 390.625 L3) si guardano solo quelle in vista
-  const MAXVIS = 40000, tooMany = () => { st.tooMany = true; return null; }, margin = L => 1.3 * H.lv(L).dist / mpp() + 20;
+  const margin = L => 1.3 * H.lv(L).dist / mpp() + 20;
   const polyline = (x, pts) => pts.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y));
   const segments = (x, segs) => { for (const [a, b] of segs) polyline(x, [P(a), P(b)]); };
 
@@ -30,7 +30,7 @@
   // solo le caselle in vista. all = tutte, per chi le cerca per numero (fiumi, strade)
   function crop(lvd, L) {
     if (lvd.hexes.length < 20000) return lvd;
-    const v = visible(L, MAXVIS), hexes = []; if (!v) return tooMany();
+    const v = visible(L, MAXVIS), hexes = []; if (!v) return null;
     for (const [q, r] of v) { const i = lvd.idx.get(H.key(q, r)); if (i !== undefined) hexes.push(lvd.hexes[i]); }
     return { ...lvd, hexes, all: lvd.hexes, seen: new Set(hexes) };
   }
@@ -42,29 +42,33 @@
     x.stroke();
   }
   function drawResult(x) {
-    const R = st.res, L = curLevel(); st.tooMany = false;
+    const R = st.res, L = curLevel();
     R.waiting = 0; if (L > R.Lsel) return; // solo il livello scelto: se non c'e', niente al suo posto
     let full = R.lv[L];
     if (L < R.Lmin) {
       if (!R.tiles) { drawDetail(x, L, [R]); return; }
-      if (!visible(L, MAXVIS)) { tooMany(); return; }
-      const { lvd, parts, missing } = R.tiles.show(L); drawMissing(x, missing); if (!lvd) { drawDetail(x, L, parts); return; }
+      if (!visible(L, MAXVIS)) return;
+      const { lvd, parts, missing } = R.tiles.show(L); drawMissing(x, L, missing); if (!lvd) { drawDetail(x, L, parts); return; }
       full = lvd;
     }
     const lvd = crop(full, L); if (!lvd) return;
     const M = canvasMedium(x, margin(L)), vis = lvd.hexes.filter(h => M.on(L, h));
     paintFills(M, L, vis); hexLines(x, M, L, vis); paintScene(M, L, lvd, vis);
   }
-  // i pezzi in vista ancora da calcolare: esagono velato e tratteggiato
-  function drawMissing(x, cells) {
+  // i pezzi in vista ancora da calcolare: intanto la mappa della zona intera, al suo livello piu' fine, sotto un velo tratteggiato
+  function drawMissing(x, L, cells) {
     if (!cells.length) return;
-    x.save(); x.beginPath(); for (const c of cells) pathHex(x, geo(c.L, c.q, c.r));
+    const R = st.res, B = R.Lmin, top = cells[0].L, want = new Set(cells.map(c => H.key(c.q, c.r))), M = canvasMedium(x, margin(B));
+    const under = (h => { const [q, r] = top > B ? H.ancestor(B, h.q, h.r, top) : [h.q, h.r]; return want.has(H.key(q, r)); });
+    x.save(); x.beginPath(); for (const c of cells) pathHex(x, geo(c.L, c.q, c.r)); x.clip();
+    const lvd = R.lv[B], hs = top >= B ? lvd.hexes.filter(h => M.on(B, h) && under(h)) : lvd.hexes.filter(h => M.on(B, h)); paintFills(M, B, hs); paintScene(M, B, lvd, hs);
+    x.restore(); x.save(); x.beginPath(); for (const c of cells) pathHex(x, geo(c.L, c.q, c.r));
     x.fillStyle = "rgba(201,162,39,.10)"; x.fill(); x.setLineDash([6, 6]); x.lineWidth = 1; x.strokeStyle = "rgba(201,162,39,.7)"; x.stroke(); x.restore();
   }
   // sotto il livello piu' fine del motore (L1-L2) le caselle stanno in blocchi compatti (detail.js): si aprono solo quelli in vista
   function drawDetail(x, L, parts) {
     const F = parts[0], whole = F === st.res; if (!F || !F.fill) return;
-    const seen = visible(L, MAXVIS), row = new Map(), all = []; if (!seen) { tooMany(); return; }
+    const seen = visible(L, MAXVIS), row = new Map(), all = []; if (!seen) return;
     for (const [q, r] of seen) { // per ogni riga, da dove a dove si vede
       const w = row.get(r); if (w) { w[0] = Math.min(w[0], q); w[1] = Math.max(w[1], q); } else row.set(r, [q, q]);
     }

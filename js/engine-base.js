@@ -35,33 +35,6 @@ function HM_ENGINE_BASE() {
     clear() { this.size = 0; }
   }
 
-  // coda a secchi per le distanze: ogni secchio copre un tratto lungo 1 e dentro l'ordine non conta, perche' chi migliora rientra in coda.
-  // Stesse distanze del mucchio, in meno tempo
-  class Buckets {
-    constructor(cap = 4096) {
-      this.head = new Int32Array(1024).fill(-1); this.nx = new Int32Array(cap); this.v = new Int32Array(cap); this.k = new Float64Array(cap);
-      this.n = 0; this.free = -1; this.b = 0; this.size = 0; this.lastKey = 0;
-    }
-    push(key, val) {
-      const b = Math.min(key | 0, 4e6);
-      if (b >= this.head.length) { const h = new Int32Array(Math.max(b + 1, 2 * this.head.length)).fill(-1); h.set(this.head); this.head = h; }
-      let e = this.free;
-      if (e >= 0) this.free = this.nx[e];
-      else {
-        e = this.n++;
-        if (e == this.v.length) for (const p of ["nx", "v", "k"]) { const a = new this[p].constructor(2 * e); a.set(this[p]); this[p] = a; }
-      }
-      this.k[e] = key; this.v[e] = val; this.nx[e] = this.head[b]; this.head[b] = e; this.size++;
-      if (b < this.b) this.b = b;
-    }
-    pop() {
-      while (this.head[this.b] < 0) this.b++;
-      const e = this.head[this.b];
-      this.head[this.b] = this.nx[e]; this.nx[e] = this.free; this.free = e; this.size--; this.lastKey = this.k[e];
-      return this.v[e];
-    }
-  }
-
   // indici ordinati per valore (Float32Array), a parita' per indice: ordinamento per cifre sui bit del numero, molto piu' veloce di sort con
   // una funzione. idx: solo questi indici, gia' in ordine crescente (se manca, tutti)
   function sortIdx(val, asc, idx) {
@@ -183,5 +156,5 @@ function HM_ENGINE_BASE() {
   };
   const ramp = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a))); // da 0 (in a) a 1 (in b)
 
-  return { DR, DC, DD, Heap, Buckets, sortIdx, topK, boxBlur, gauss, slide, distT, hydroCore, interp, ramp };
+  return { DR, DC, DD, Heap, sortIdx, topK, boxBlur, gauss, slide, distT, hydroCore, interp, ramp };
 }

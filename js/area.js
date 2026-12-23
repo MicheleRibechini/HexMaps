@@ -151,7 +151,7 @@
   }
 
   // UN PEZZO DENTRO UN'AREA GIA' CALCOLATA (v0.34). P = il ritaglio dell'area che lo contiene (tiles.js), piu' grossolana: griglia, acqua raccolta
-  // (acc, km²), dove scola (recv), mare (sea), conche (low), centri, strade, spinta ad aprire (pot). Cosi' due pezzi vicini ricevono le stesse cose e
+  // (acc, km²), dove scola (recv), mare (sea), conche (low), centri, strade. Cosi' due pezzi vicini ricevono le stesse cose e
   // si toccano senza strappi, e il fiume che arriva da lontano ha tutta la sua acqua
   function inherit(A, g, P) {
     const f = 2 ** (g.z - P.z), at = (r, c) => [(P.py0 + r + 0.5) * f - g.py0, (P.px0 + c + 0.5) * f - g.px0], cell = 156543.034 * Math.cos(A.lat * Math.PI / 180) / 2 ** P.z;
@@ -178,13 +178,7 @@
       }
       close();
     }
-    const pot = new Float32Array(g.w * g.h);
-    for (let r = 0; r < g.h; r++) for (let c = 0; c < g.w; c++) {
-      const y = Math.max(0, Math.min(P.h - 1.001, (g.py0 + r + 0.5) / f - P.py0 - 0.5)), x = Math.max(0, Math.min(P.w - 1.001, (g.px0 + c + 0.5) / f - P.px0 - 0.5));
-      const j = (y | 0) * P.w + (x | 0), v = y % 1, u = x % 1;
-      pot[r * g.w + c] = (P.pot[j] * (1 - u) + P.pot[j + 1] * u) * (1 - v) + (P.pot[j + P.w] * (1 - u) + P.pot[j + P.w + 1] * u) * v;
-    }
-    A.from = { nodes, roads, pot, snap: Math.max(1, Math.round(f / 2)) };
+    A.from = { nodes, roads, snap: Math.max(1, Math.round(f / 2)) };
   }
 
   // ---------------------------------------------------------------- l'area intera

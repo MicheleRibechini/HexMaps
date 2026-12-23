@@ -33,9 +33,9 @@
     const c0 = lim(Math.floor(D.lon2px(b.W - dx, z)) - px0 - 4, S.W - 2), c1 = lim(Math.ceil(D.lon2px(b.E + dx, z)) - px0 + 4, S.W);
     const r0 = lim(Math.floor(D.lat2py(b.N + dy, z)) - py0 - 4, S.H - 2), r1 = lim(Math.ceil(D.lat2py(b.S - dy, z)) - py0 + 4, S.H);
     const w = Math.max(2, c1 - c0), h = Math.max(2, r1 - r0), n = w * h, sea = new Uint8Array(n), acc = new Float32Array(n), recv = new Int32Array(n).fill(-1);
-    const pot = new Float32Array(n), low = S.low && new Uint8Array(n); let dry = 0;
+    const low = S.low && new Uint8Array(n); let dry = 0;
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
-      const i = (r + r0) * S.W + c + c0, j = r * w + c, to = S.recv[i]; sea[j] = S.sea[i]; acc[j] = S.acc[i] * S.ckm; pot[j] = S.pot[i]; if (!sea[j]) dry++;
+      const i = (r + r0) * S.W + c + c0, j = r * w + c, to = S.recv[i]; sea[j] = S.sea[i]; acc[j] = S.acc[i] * S.ckm; if (!sea[j]) dry++;
       if (low) low[j] = S.low[i];
       if (to >= 0) { const a = ((to / S.W) | 0) - r0, d = to % S.W - c0; if (a >= 0 && d >= 0 && a < h && d < w) recv[j] = a * w + d; }
     }
@@ -46,7 +46,7 @@
       let hit = false; for (let k = 0; k < p.length && !hit; k += 2) hit = inside(p[k], p[k + 1]);
       if (hit) paths.push({ cl, p: p.map((v, k) => k % 2 ? v - c0 : v - r0) });
     }
-    return { z, px0: px0 + c0, py0: py0 + r0, w, h, sea, acc, recv, pot, low, nodes, paths, dry, villages: cell.L == 6 };
+    return { z, px0: px0 + c0, py0: py0 + r0, w, h, sea, acc, recv, low, nodes, paths, dry, villages: cell.L == 6 };
   }
 
   // ---------------------------------------------------------------- la mappa a pezzi

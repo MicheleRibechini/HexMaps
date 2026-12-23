@@ -16,15 +16,15 @@
   // il livello scelto, quello in uso, quelli della mappa pronta; il nome del livello compare per un attimo quando cambia
   let shown = 0, flash = 0;
   function levelUI() {
-    const key = lvKey(), lock = st.L[key], Ls = selLevel(), R = st.res, view = key == "view", { dist, area, example } = H.lv(Ls);
+    const key = lvKey(), lock = st.L[key], Ls = selLevel(), R = st.res, view = key == "view", shownL = HM.curLevel(), { area, example } = H.lv(Ls);
     for (const b of levels) {
       const l = +b.dataset.l, set = (name, v) => b.classList.toggle(name, !!v);
-      set("on", l == lock); set("cur", l == Ls); set("has", R && l >= R.Lmin && l <= R.Lsel); set("fine", R && l > 0 && l < R.Lmin);
+      set("on", l == lock); set("cur", l == (view ? shownL : Ls)); set("has", R && l >= R.Lmin && l <= R.Lsel); set("fine", R && l > 0 && l < R.Lmin);
       set("zone", R && st.sel && l == st.sel.L);
     }
-    const small = view && (dist / mpp() < 3 || st.tooMany), t = `${view ? "Caselle" : "Zona"} L${Ls}, ${area}: ${example.toLowerCase()}` +
-      (small ? ". Troppo piccole a questo zoom: avvicinati, o scegli un livello più alto" : view && R.waiting ? `. Le sto calcolando: ancora ${R.waiting}` : "");
-    const el = $("lvinfo"), id = key + Ls + small + !!(view && R.waiting); if (el.textContent == t) return;
+    const small = view && shownL > Ls, t = `${view ? "Caselle" : "Zona"} L${Ls}, ${area}: ${example.toLowerCase()}` +
+      (small ? `. Da qui sono troppo piccole: vedi le L${shownL}, avvicinati per vederle` : view && R.waiting ? `. Le sto calcolando: ancora ${R.waiting}` : "");
+    const el = $("lvinfo"), id = key + Ls + (small && shownL) + !!(view && R.waiting); if (el.textContent == t) return;
     el.textContent = t;
     if (shown && shown != id) { el.classList.add("flash"); clearTimeout(flash); flash = setTimeout(() => el.classList.remove("flash"), small ? 3000 : 1400); }
     shown = id;

@@ -47,10 +47,17 @@
   // la scala a destra e Shift + rotella muovono uno dei due livelli: la zona finche' si sceglie dove ricostruire, le caselle quando c'e' una mappa
   const lvKey = () => st.mode == "carto" || !st.res ? "zone" : "view";
   const selLevel = () => lvKey() == "zone" ? zoneLevel() : viewLevel();
-  // UN LIVELLO SOLO SULLO SCHERMO (v0.24): si disegnano solo i dati del livello scelto, mai quelli di un altro
-  const curLevel = () => st.res ? viewLevel() : selLevel();
-  // livello delle caselle del risultato (motore). Sotto Lmin (L1-L2) i dati sono nei blocchi compatti (R.fill)
-  const resLevel = () => Math.min(st.res.Lsel, Math.max(st.res.Lmin, curLevel()));
+  // UN LIVELLO SOLO SULLO SCHERMO (v0.24): quello scelto. Se da qui le sue caselle sono troppo piccole o troppe, il piu' fine che si legge (v0.35):
+  // la mappa non sparisce mai. Avvicinandosi torna quello scelto
+  const MAXVIS = 40000, legible = { at: "", L: 1 };
+  function drawable() {
+    const c = map.getCenter(), s = map.getSize(), at = [map.getZoom(), c.lat, c.lng, s.x, s.y, H.origin()].join();
+    if (legible.at != at) { let l = minVisLevel(); while (l < 10 && !span(l, MAXVIS)) l++; Object.assign(legible, { at, L: l }); }
+    return legible.L;
+  }
+  const curLevel = () => { const l = st.res ? viewLevel() : selLevel(); return st.res && l < st.res.Lsel ? Math.min(st.res.Lsel, Math.max(l, drawable())) : l; };
+  // livello delle caselle del risultato (motore), per viaggi, file e legenda: quello scelto, non cambia con lo zoom. Sotto Lmin (L1-L2) i dati sono nei blocchi compatti (R.fill)
+  const resLevel = () => Math.min(st.res.Lsel, Math.max(st.res.Lmin, viewLevel()));
 
   // ---------------------------------------------------------------- geometria delle caselle in coordinate geografiche
   const geoCache = new Map(), borderCache = new Map(), clearGeo = () => { geoCache.clear(); borderCache.clear(); };
@@ -77,15 +84,21 @@
   }
   // caselle in vista al livello L (null se troppe)
   function visible(L, max) {
-    const s = map.getSize(), xs = [], ys = [], R = H.lv(L).R, dx = R * Math.sqrt(3), out = [];
+    const v = span(L, max), out = []; if (!v) return null;
+    const { x0, x1, r0, r1, dx } = v;
+    for (let r = r0; r <= r1; r++) for (let q = Math.floor(x0 / dx - r / 2), q1 = Math.ceil(x1 / dx - r / 2); q <= q1; q++) out.push([q, r]);
+    return out;
+  }
+  // il riquadro che le contiene, in righe e metri
+  function span(L, max) {
+    const s = map.getSize(), xs = [], ys = [], R = H.lv(L).R, dx = R * Math.sqrt(3);
     for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
       const ll = map.containerPointToLatLng([s.x * i / 4, s.y * j / 4]); if (Math.abs(ll.lat) >= 85) continue;
       const [x, y] = H.fwd(ll.lat, Math.max(-180, Math.min(180, ll.lng))); xs.push(x); ys.push(y);
     }
     const x0 = Math.min(...xs) - 2 * R, x1 = Math.max(...xs) + 2 * R, y0 = Math.min(...ys) - 2 * R, y1 = Math.max(...ys) + 2 * R;
     const r0 = Math.floor(y0 / (1.5 * R)), r1 = Math.ceil(y1 / (1.5 * R)); if ((r1 - r0 + 1) * ((x1 - x0) / dx + 2) > max) return null;
-    for (let r = r0; r <= r1; r++) for (let q = Math.floor(x0 / dx - r / 2), q1 = Math.ceil(x1 / dx - r / 2); q <= q1; q++) out.push([q, r]);
-    return out;
+    return { x0, x1, r0, r1, dx };
   }
   function cellBounds(Lt, lat, lng) {
     const [q, r] = H.fromLatLng(Lt, lat, lng), la = [], lo = [], Ld = Math.max(1, Lt - 2);
@@ -169,7 +182,7 @@
   const ptName = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
   Object.assign(HM, {
-    $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, selLevel, curLevel, resLevel, zoneLevel, lvKey,
+    $, fmt, esc, st, log, busy, map, redraw, reqRedraw, mpp, autoLevel, autoView, minVisLevel, MAXVIS, selLevel, curLevel, resLevel, zoneLevel, lvKey,
     geo, border, visible, clearGeo, P, frame, frameOff, proj, PC, onScreen, pathHex, yHex, halfHex, regionMask, basis, cellBounds,
     ROADN, PACE, isWater, settle, partAt, elevOf, parseCoord, ptName
   });

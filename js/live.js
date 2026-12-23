@@ -7,7 +7,7 @@
   const HM = window.HM, { map, COV } = HM, NONE = [0, 0, 0, 0];
   // colori delle maschere, valore per valore
   const LOOK = {
-    flood: [NONE, [96, 170, 224, 95]], rivers: [NONE, [38, 98, 190, 255]], reach: [NONE, [232, 190, 70, 120]],
+    flood: [NONE, [96, 170, 224, 95]], rivers: [NONE, [38, 98, 190, 255]],
     cover: COV.map(c => [1, 3, 5].map(i => parseInt(c[1].slice(i, i + 2), 16)).concat(235))
   };
   const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };

@@ -11,6 +11,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 SIENA = (43.3188, 11.3308)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128  # di serie 5: con il PC carico rifiuta qualche script e la pagina parte a meta'
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -19,7 +23,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 @contextmanager
 def browser():
     """Da' (browser, indirizzo della pagina, playwright) e chiude tutto alla fine."""
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
+    srv = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:

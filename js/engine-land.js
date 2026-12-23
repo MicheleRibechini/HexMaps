@@ -1,4 +1,4 @@
-// Motore di HexMaps, terra e acqua: pulizia del rilievo, pendenza, fiumi, mare, laghi, umidita' del suolo.
+// Motore di HexMaps, terra e acqua: pulizia del rilievo, pendenza, fiumi, mare, laghi, terreno comodo.
 // Ogni passo riceve lo stato comune C (preparato da generate in engine.js), lo legge e ci aggiunge cio' che ha calcolato.
 function HM_ENGINE_LAND({ DR, DC, DD, sortIdx, boxBlur, gauss, slide, distT, hydroCore }) {
   // PULIZIA DEL RILIEVO (v0.20): il rilievo Terrarium ha macchie di pochi pixel (errori dei dati, anche in mare) che diventano «monti».
@@ -230,22 +230,20 @@ function HM_ENGINE_LAND({ DR, DC, DD, sortIdx, boxBlur, gauss, slide, distT, hyd
     Object.assign(C, { land, nland });
   }
 
-  // UMIDITA' DEL SUOLO in 4 classi (v0.19). Indici pubblicati: TWI (Beven e Kirkby 1979) per l'umidita' relativa, HAND (Renno' 2008, Nobre 2011)
-  // per la falda vicina alla superficie. 0 arido = TWI basso: il 30% piu' asciutto della zona con il clima di Siena, di piu' dove piove meno
-  // (v0.28); 1 medio = il resto; 2 umido = falda vicina (HAND < 3 m e quasi piano, o conca); 3 allagato = gia' trasformato in acqua
-  function soil(C) {
-    const { W, H, N, cm, arid, slope, acc, land, core, wet } = C;
-    const twi = new Float32Array(N), hum = new Uint8Array(N), moist = new Float32Array(N), ts = new Float32Array(Math.ceil(N / 5));
-    for (let i = 0; i < N; i++) twi[i] = Math.log(acc[i] * cm / (Math.tan(slope[i] * Math.PI / 180) + 0.001));
-    for (let i = 0, k = 0; i < N; i += 5) ts[k++] = twi[i];
-    ts.sort();
-    const dryAt = i => ts[Math.max(0, Math.floor(ts.length * Math.max(0.05, Math.min(0.95, 0.27 / arid[i]))) - 1)];
-    // fertilita' per classe (ipotesi): arido 0,75, medio 1, umido 0,6 (suoli pesanti, ristagno); lisciata a scala di campo
-    const FERTILE = [0.75, 1, 0.6, 0];
-    for (let i = 0; i < N; i++) { hum[i] = !land[i] ? (core[i] ? 3 : 1) : wet[i] ? 2 : dryAt(i) < twi[i] ? 1 : 0; moist[i] = FERTILE[hum[i]]; }
-    Object.assign(C, { hum, moist: gauss(moist, W, H, Math.max(1, 400 / cm)) });
+  // TERRENO COMODO (v0.35): quanto un posto e' buono per abitarci e per aprirlo, da 0 a circa 2,7. Tre misure sole: pendenza media attorno (300 m),
+  // quota rispetto ai 5 km attorno (rel: si preferisce il basso), versante (si preferisce il sole). Pesi e scelta delle misure vengono dal confronto
+  // con la carta francese dello Stato Maggiore (1820-1866): vedi il manuale della generazione. Decide villaggi, terra aperta e uso della terra
+  function comfort(C) {
+    const { K, W, H, N, cm, dem, slope, asp, land, latOf } = C, sl = boxBlur(slope, W, H, 150 / cm), mean = boxBlur(dem, W, H, 2500 / cm);
+    const good = C.good = new Float32Array(N), rel = C.rel = new Float32Array(N);
+    for (let i = 0, sun = 0; i < N; i++) {
+      if (i % W == 0) sun = Math.max(-1, Math.min(1, latOf(i / W) / 45)); // a sud dell'equatore l'ombra sta a sud, sull'equatore non conta
+      rel[i] = Math.tanh((dem[i] - mean[i]) / 50); // -1 fondovalle, +1 cima
+      const shade = Math.cos(asp[i] * Math.PI / 180) * sun * Math.min(1, slope[i] / 10);
+      if (land[i]) good[i] = Math.exp(-K.low * rel[i] - K.sun * shade) / (1 + sl[i]);
+    }
   }
 
-  const waters = C => { for (const step of [drainage, seas, wetland, floodplain, riverbeds, lakes, split, soil]) step(C); };
+  const waters = C => { for (const step of [drainage, seas, wetland, floodplain, riverbeds, lakes, split, comfort]) step(C); };
   return { cleanRelief, slopes, waters };
 }

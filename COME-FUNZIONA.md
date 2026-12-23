@@ -40,7 +40,7 @@ La mappa racconta l'anno 1300, con gente e campi dedotti da clima e terreno. Le 
 
 ## Leggere la mappa
 
-**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Fino a L7 si calcola tutto insieme (244 milioni di caselle L1, circa un minuto e più di 1 GB di memoria: meglio dal computer). Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala; dove non ha dati resta lo sfondo.
+**Dieci livelli.** Ogni casella si divide in 25 caselle del livello sotto. La mappa ha il livello che scegli e tutti quelli sotto, fino a L1, su tutta l'area. Fino a L7 si calcola tutto insieme (244 milioni di caselle L1, circa un minuto e più di 1 GB di memoria: meglio dal computer). Una casella L1 da sola non è una mappa: vale come una mappa L10 centrata lì. Si vede un livello solo, quello scelto sulla scala. Se da lontano le sue caselle sarebbero troppo piccole per leggerle, la mappa mostra il livello più fine che si legge da lì e torna a quello scelto quando ti avvicini. Dove un pezzo non è ancora calcolato si vede la mappa dei livelli alti, sotto un velo.
 
 **Zone grandi (da L8 a L10).** Qui le caselle L1 sono miliardi. Prima arriva la zona intera ai livelli alti, poi l'app la divide in pezzi e li calcola uno per uno, fino a L1: prima quelli che guardi, poi gli altri dal centro verso fuori. Ogni pezzo finito corregge le medie dei livelli sopra. Il riquadro in alto nel pannello dice a che punto è. Una L8 si completa da sola in qualche minuto. Per L9 e L10 servono ore e molti GB: i pezzi si calcolano dove guardi, oppure tutti con **Calcola tutto fino a L1**, che si può mettere in pausa. In memoria restano le medie; le caselle piccole di un pezzo lontano si ricalcolano uguali quando ci torni. Chiudendo la pagina il lavoro si perde.
 
@@ -62,12 +62,15 @@ La legenda in basso ripete sempre cosa c'è sullo schermo.
 | Clima | Stimato solo dalla geografia: il vento arriva dal lato giusto per quella latitudine, si carica d'acqua sul mare, la perde a terra e salendo sui monti. La temperatura scende con latitudine e quota. È una stima di massima: 8 città su 10 stanno tra metà e doppio della pioggia vera. |
 | Fiumi | L'acqua scende verso il punto più basso; dove se ne raccoglie abbastanza nasce un corso d'acqua. Più pioggia, più fiumi e più larghi. L'acqua dei grandi fiumi (Nilo, Danubio) arriva da un calcolo sul mondo intero. Navigabile se il bacino è grande e la pendenza minima. |
 | Laghi e mare | Superfici piatte del rilievo, più basse delle rive; mare = quota zero o meno collegata al bordo; una conca chiusa sotto il livello del mare (mar Morto) è terra. Il suolo allagato diventa acqua. |
-| Umidità del suolo | Quattro classi: arido, medio, umido, allagato. Dall'altezza sul fiume più vicino, dalla forma del terreno e dal clima. Dove è secco, la piana dei grandi fiumi è umida e si coltiva. |
-| Città e villaggi | Clima e terreno dicono quanta gente può vivere lì: tanta dove c'è acqua, caldo giusto e poca pendenza; i siti migliori (piani, difendibili, vicini a terra buona, acqua, confluenze, coste) dicono dove. |
-| Terra aperta | Più gente, più terra aperta. Si apre prima quella fertile, poco ripida e vicina ai villaggi in ore di cammino. |
-| Strade | Ogni abitato si collega ai vicini sul percorso meno faticoso. Strada dove c'è traffico, altrimenti Sentiero. Con le strade si arriva a terra nuova: il ciclo si ripete finché non cambia più niente. |
-| Campo, Frutteto, Prato, Landa | La terra aperta si divide secondo il clima: più frutteti dove è caldo e asciutto, più prati dove fa freddo, più landa dove piove troppo o troppo poco. Dentro la zona: frutteti sui versanti al sole, campi sulla terra migliore, landa sulla peggiore, prato il resto. |
+| Suolo umido | Dove la quota è di poco sopra il fiume più vicino, secondo il clima. Dove è secco, la piana dei grandi fiumi è umida e si coltiva. |
+| Terreno comodo | Tre misure: poca pendenza, più in basso dei dintorni, versante al sole. Decide villaggi e terra aperta. |
+| Città e villaggi | Clima e terreno dicono quanta gente può vivere lì: tanta dove c'è acqua, caldo giusto e poca pendenza; il terreno più comodo dice dove. Le città preferiscono anche mare, fiumi navigabili e confluenze. |
+| Terra aperta | Più gente, più terra aperta. Si apre prima il terreno più comodo, meglio se vicino a un villaggio. |
+| Strade | Ogni abitato si collega ai vicini sul percorso meno faticoso. Strada dove c'è traffico, altrimenti Sentiero. |
+| Campo, Frutteto, Prato, Landa | La terra aperta si divide secondo il clima: più frutteti dove è caldo e asciutto, più landa e pascolo dove fa freddo o piove poco. Dentro la zona: frutteti sui versanti al sole, prati nei punti bassi, landa in quelli alti, campi in mezzo. |
 | Bosco e Roccia | Bosco dove la terra non è aperta, fino al limite del bosco in quota (sopra, prato alpino). Dove piove poco il bosco lascia il posto alla Landa (macchia, steppa), poi al suolo nudo (Roccia). Roccia anche dove è troppo ripido. |
+
+**Quanto ci prende.** Le regole sono confrontate con la carta francese dello Stato Maggiore (1820-1866). Su 15 zone mai usate per scriverle, bosco e terra aperta sono giusti in 72 celle su 100 (celle da circa 55 m). Dire «tutto aperto» ne azzeccherebbe 77, perché il bosco era poco: la mappa dà un paesaggio credibile, non dice dove stava davvero ogni bosco.
 
 Formule, soglie e fonti di ogni regola stanno nel manuale della generazione, tra i documenti del progetto.
 

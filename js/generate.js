@@ -9,9 +9,8 @@
   // ---------------------------------------------------------------- avanzamento, nel pulsante che intanto fa da Annulla
   // ipotesi di peso delle fasi: scarico 0-30%, regole 30-88%, esagoni 88-100%
   const STAGE = [
-    [/Scarico il rilievo \(/, 4], [/rilievo largo/, 18], [/Applico le regole/, 30], [/^ *Acque/, 34], [/^ *Insediamenti/, 44], [/^ *Apertura 1/, 52],
-    [/^ *Strade/, 58], [/^ *Apertura 2/, 66], [/^ *Apertura 3/, 72], [/^ *Apertura 4/, 77], [/^ *Apertura 5/, 80],
-    [/^ *Copertura/, 84], [/Passo agli esagoni/, 88]
+    [/Scarico il rilievo \(/, 4], [/rilievo largo/, 18], [/Applico le regole/, 30], [/^ *Acque/, 34], [/^ *Insediamenti/, 44], [/^ *Apertura/, 58],
+    [/^ *Strade/, 64], [/^ *Copertura/, 84], [/Passo agli esagoni/, 88]
   ];
   function setProg(p) {
     const b = $("go"); b.hidden = b.disabled = false; b.classList.add("running"); b.style.setProperty("--p", p + "%");
