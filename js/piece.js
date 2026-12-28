@@ -5,7 +5,7 @@
   const worker = typeof document == "undefined";
   if (worker) {
     G.window = G; const v = G.location.search, lib = new URLSearchParams(v).get("d3"); if (lib) G.importScripts(lib);
-    const files = ["grid", "engine-base", "engine-land", "engine-people", "engine", "data", "area", "climate", "classes", "detail"];
+    const files = ["grid", "engine-base", "engine-land", "engine-people", "engine", "worlds", "data", "area", "climate", "classes", "detail"];
     G.importScripts(...files.map(f => f + ".js" + v)); G.HM.st = { src: "figli" }; G.importScripts("levels.js" + v);
   }
   const HM = G.HM, { H, D, NC, fillFine, bboxOf, levelFromKids, hexify } = HM, none = () => { };

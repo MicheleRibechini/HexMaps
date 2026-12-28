@@ -12,8 +12,9 @@
   // ---------------------------------------------------------------- la squadra: un Web Worker per pezzo in corso
   let team = [];
   function hire() {
-    const me = document.querySelector('script[src*="js/piece.js"]').src, d3 = (document.querySelector('script[src*="d3"]') || {}).src || "";
-    try { return new Worker(`${me}${me.includes("?") ? "&" : "?"}d3=${encodeURIComponent(d3)}`); } catch (e) { return null; } // da file: niente worker
+    const me = document.querySelector('script[src*="js/piece.js"]').src, d3 = (document.querySelector('script[src*="d3"]') || {}).src || "", world = HexWorld.world;
+    const ask = `d3=${encodeURIComponent(d3)}${world ? "&mappa=" + world.id : ""}`;
+    try { return new Worker(`${me}${me.includes("?") ? "&" : "?"}${ask}`); } catch (e) { return null; } // da file: niente worker
   }
   function dismiss() { for (const w of team) if (w.k) w.k.terminate(); team = []; }
   function run(job) {

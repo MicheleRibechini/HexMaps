@@ -26,6 +26,15 @@ Tre pulsanti in basso al centro. Alt + rotella passa dall'una all'altra. Si part
 - **Un livello solo, in ogni modalità**: la scala a destra cambia sempre la mappa; in Ricostruisci dice anche la taglia della zona. Gli esagoni **colorati** sono i livelli che da questo zoom si vedono, quelli **grigi** no: si ricolorano a ogni zoom. «A» = il livello segue lo zoom.
 - **Telefono**: in Ricostruisci il contorno sta al centro dello schermo e si muove la mappa sotto; in Ispeziona si tocca la casella.
 
+## Scegliere la mappa
+
+Il primo menu in alto sceglie il mondo; la pagina si ricarica e la mappa ricostruita si perde.
+
+- **Terra di oggi**: il rilievo com'è.
+- **Ilvameer (ArPlagenn)**: la mappa ufficiale dell'ambientazione. È la Terra di oggi con un cambiamento: l'Elba non è in Toscana, ma in un mare d'acqua dolce tra Würzburg, Rothenburg e Heilbronn. L'acqua sta a 125 m ed esce solo dal Meno; verso il Neckar resta una soglia di terra. Si ricostruisce come ogni altra zona.
+
+I nomi sulla mappa di Ilvameer si vedono sopra il *Rilievo ombreggiato*; gli altri sfondi e la ricerca dei luoghi mostrano la Terra di oggi. Dove il rilievo è cambiato le forme fini di OpenStreetMap non si usano. La profondità del mare non c'è: per il calcolo è una superficie piatta.
+
 ## Scegliere la zona
 
 In Ricostruisci, sotto il puntatore compare la zona che verrebbe ricostruita, da L1 a L10: il contorno frastagliato è l'area vera dei suoi 25 figli. Il punto scelto diventa il centro della griglia. Il pulsante ⬡ mostra la griglia intera. La L10 si può ricostruire, ma a quella scala il rilievo dice poco: le regole sono pensate per regioni.

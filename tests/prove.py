@@ -1,5 +1,5 @@
 """Prove automatiche: `py tests/prove.py`. Griglia, motore, uso da PC, telefono, accessibilità, servizi spenti, zone estreme, apertura da file. Circa cinque minuti;
-`py tests/prove.py pezzi intera` ne lancia solo alcune (pc telefono accesso guasti forme intera pezzi estremi file).
+`py tests/prove.py pezzi intera` ne lancia solo alcune (pc telefono accesso guasti forme intera pezzi estremi file mondi).
 
 Ogni riga e' OK o NO; se c'e' un NO o un errore della pagina, esce con errore. Le immagini vanno in una cartella temporanea (la stampa alla fine).
 """
@@ -230,6 +230,18 @@ def failures(b, url):
         ctx.close()
 
 
+def worlds(b, url):
+    """La mappa di Ilvameer: mare e Ilva in Franconia, niente Elba in Toscana. La Terra di oggi non legge niente da mondi/."""
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}); mine = []; ctx.on("request", lambda r: "/mondi/" in r.url and mine.append(r.url))
+    wet = "()=>{const h=__hexmaps.st.res.lv[4].hexes;return h.filter(x=>x.cov==7||x.cov==9).length/h.length}"
+    pg = page(ctx, url); ok("Terra di oggi: nessuna tessera cambiata", not mine and pg.evaluate("document.getElementById('world').value") == "")
+    pg = page(ctx, url + "?mappa=ilvameer"); J = pg.evaluate
+    ok("Ilvameer: tessere cambiate e nomi", bool(mine) and J("document.querySelectorAll('.wplace').length") > 5)
+    for name, la, lo, L, low, high in (("mare aperto", 49.55, 9.6, 5, 1, 1), ("Ilva a Freikap", 49.4171, 9.9268, 6, .05, .95), ("dove stava l'Elba", 42.78, 10.2, 6, 1, 1)):
+        J("([a,o,L])=>__hexmaps.rebuild(a,o,L)", [la, lo, L]); finish(pg); v = J(wet); ok(f"Ilvameer, {name}: quota d'acqua", low <= v <= high, f"{v:.2f}")
+    ctx.close()
+
+
 CONTRAST = """()=>{const lum=c=>{const v=c.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]},cx=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=s=>{cx.fillStyle='#000';cx.fillStyle=s;cx.fillRect(0,0,1,1);return [...cx.getImageData(0,0,1,1).data].slice(0,3)},css=getComputedStyle(document.documentElement),v=n=>rgb(css.getPropertyValue(n).trim()),out=[];
   for(const [a,b] of [['--ink','--pan'],['--ink','--pan2'],['--mut','--pan'],['--mut','--pan2'],['--acc-ink','--acc']]){const x=lum(v(a)),y=lum(v(b)),k=(Math.max(x,y)+.05)/(Math.min(x,y)+.05);if(k<4.5)out.push(a+' su '+b+' '+k.toFixed(1))}return out}"""
 
@@ -271,7 +283,7 @@ if __name__ == "__main__":
     parts = {
         "pc": lambda b, url, p: desktop(b, url), "telefono": phone, "accesso": lambda b, url, p: access(b, url), "guasti": lambda b, url, p: failures(b, url),
         "forme": lambda b, url, p: overlaps(b, url), "intera": lambda b, url, p: whole(b, url), "pezzi": lambda b, url, p: tiled(b, url),
-        "estremi": lambda b, url, p: extremes(b, url), "file": lambda b, url, p: from_file(b)
+        "estremi": lambda b, url, p: extremes(b, url), "file": lambda b, url, p: from_file(b), "mondi": lambda b, url, p: worlds(b, url)
     }
     with browser() as (b, url, p):
         for name in sys.argv[1:] or parts:

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const HM = window.HM, { H, $, st, map, geo, COV, TER, ROADN, STEPS, rasterStep, mapRender, inkCanvas, INK_DEFS, sceneSvg } = HM;
-  const SOURCES = "Fonti: rilievo Terrain Tiles (Mapzen/AWS); forme fini © OpenStreetMap contributors, licenza ODbL";
+  const SOURCES = "Fonti: rilievo Terrain Tiles (Mapzen/AWS)" + (HexWorld.world ? ", modificato: " + HexWorld.world.name : "") + "; forme fini © OpenStreetMap contributors, licenza ODbL";
   const zoneId = R => H.id(R.sel.L, R.sel.q, R.sel.r), fileId = R => `hexmaps-${zoneId(R).replace(/:/g, "_")}-${R.year}`;
   // un file da un blob o da un indirizzo data:
   function download(src, name) {

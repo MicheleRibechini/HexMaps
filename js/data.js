@@ -2,6 +2,7 @@
 (function (G) {
   "use strict";
   const TERRARIUM = G.TERRARIUM_URL || "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
+  const world = G.HexWorld.world;
   // gradi e pixel del mondo a un certo zoom (proiezione Web Mercator)
   const lon2px = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
   const lat2py = (lat, z) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 256 * 2 ** z;
@@ -11,14 +12,21 @@
   // una tessera di 256 × 256 quote in metri; le ultime 400 restano in memoria
   const cache = new Map();
   async function fetchTile(z, x, y) {
-    const r = await fetch(`${TERRARIUM}/${z}/${x}/${y}.png`); if (!r.ok) throw new Error("rilievo non disponibile (" + r.status + ")");
+    const r = await fetch(`${world && world.has(z, x, y) ? world.dir : TERRARIUM}/${z}/${x}/${y}.png`); if (!r.ok) throw new Error("rilievo non disponibile (" + r.status + ")");
     const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const cx = new OffscreenCanvas(256, 256).getContext("2d", { willReadFrequently: true }); cx.drawImage(bm, 0, 0);
     const d = cx.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536);
     for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
     return o;
   }
+  // un pezzo di una tessera piu' larga, ingrandito
+  async function zoomed(z, x, y, up) {
+    const f = 2 ** up, t = await tile(z - up, x >> up, y >> up), x0 = x % f * 256 / f, y0 = y % f * 256 / f, o = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) o[i] = t[(y0 + ((i >> 8) / f | 0)) * 256 + x0 + ((i & 255) / f | 0)];
+    return o;
+  }
   async function tile(z, x, y) {
+    const up = world ? z - world.top : 0; if (up > 0 && world.has(world.top, x >> up, y >> up)) return zoomed(z, x, y, up);
     const k = z + "/" + x + "/" + y; if (cache.has(k)) return cache.get(k);
     const p = fetchTile(z, x, y); cache.set(k, p); if (cache.size > 400) cache.delete(cache.keys().next().value);
     p.catch(() => cache.delete(k)); return p;
@@ -53,7 +61,14 @@
     'way["building"]', 'way["landuse"]', 'rel["landuse"]', 'way["natural"]', 'rel["natural"]', 'way["waterway"]', 'way["water"]',
     'way["barrier"~"^(hedge|wall|city_wall)$"]', 'way["historic"]', 'way["amenity"="place_of_worship"]', 'way["leisure"~"^(park|garden)$"]'
   ];
-  const fine = (S, W, N, E) => ask(`[out:json][timeout:60];(${FORMS.map(f => `${f}(${S},${W},${N},${E});`).join("")});out geom;`);
+  // dove il rilievo e' cambiato le forme di oggi non valgono (citta' sott'acqua): nessuna forma
+  function changed(S, W, N, E) {
+    if (!world) return false;
+    const z = world.top, at = v => Math.floor(v / 256);
+    for (let x = at(lon2px(W, z)); x <= at(lon2px(E, z)); x++) for (let y = at(lat2py(N, z)); y <= at(lat2py(S, z)); y++) if (world.has(z, x, y)) return true;
+    return false;
+  }
+  const fine = async (S, W, N, E) => changed(S, W, N, E) ? [] : ask(`[out:json][timeout:60];(${FORMS.map(f => `${f}(${S},${W},${N},${E});`).join("")});out geom;`);
 
   G.HexData = { tile, demGrid, fine, lon2px, lat2py, px2lon, py2lat };
 })(window);

@@ -44,7 +44,7 @@ ok("niente stili per elementi spariti", sorted({c for c in re.findall(r"[.#]([a-
 # sicurezza e dipendenze
 SECRET = r"AKIA[0-9A-Z]{16}|gh[pousr]_\w{30,}|sk-[\w-]{20,}|AIza[\w-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|(?i:password|api_?key|secret)\s*[:=]\s*[\"'][^\"']{8,}"
 tracked = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
-tracked = [f for f in tracked if f and (ROOT / f).exists()]
+tracked = [f for f in tracked if f and not f.endswith(".png") and (ROOT / f).exists()]
 ok("nessun segreto nel repo", [f for f in tracked if f != "tests/controlli.py" and re.search(SECRET, read(f))])
 ok("librerie esterne con impronta e versione fissa", [t[:90] for t in re.findall(r"<(?:script|link)[^>]*https://cdnjs[^>]*>", PAGE) if "integrity=" not in t or not re.search(r"/\d+\.\d+\.\d+/", t)])
 ok("niente eval, new Function, document.write", re.findall(r"\beval\(|new Function|document\.write", CODE))

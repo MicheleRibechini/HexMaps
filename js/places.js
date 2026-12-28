@@ -6,6 +6,7 @@
   // ---------------------------------------------------------------- mappa e sfondi
   L.control.zoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
+  const { WORLDS, world } = HexWorld;
   const Relief = L.GridLayer.extend({
     createTile(co, done) {
       const cv = document.createElement("canvas"); cv.width = cv.height = 256;
@@ -16,7 +17,7 @@
           const i = r * 256 + c, z = d[i], gx = (d[r * 256 + Math.min(255, c + 1)] - d[r * 256 + Math.max(0, c - 1)]) / (2 * cm) * 3;
           const gy = (d[Math.min(255, r + 1) * 256 + c] - d[Math.max(0, r - 1) * 256 + c]) / (2 * cm) * 3;
           const sh = Math.max(0, Math.min(1, 0.75 + (-gx + gy) * 0.35)), o = i * 4;
-          const col = z <= 0 ? [170, 200, 225] : z < 200 ? [200, 215, 170] : z < 600 ? [220, 210, 170] : z < 1500 ? [205, 180, 150] : [235, 235, 235];
+          const col = z <= 0 || world && Math.abs(z - world.lake) < 0.003 ? [170, 200, 225] : z < 200 ? [200, 215, 170] : z < 600 ? [220, 210, 170] : z < 1500 ? [205, 180, 150] : [235, 235, 235];
           im.data[o] = col[0] * sh; im.data[o + 1] = col[1] * sh; im.data[o + 2] = col[2] * sh; im.data[o + 3] = 255;
         }
         x.putImageData(im, 0, 0); done(null, cv);
@@ -43,7 +44,20 @@
   }
   $("basemap").innerHTML = Object.entries(BASE).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("");
   $("basemap").onchange = e => setBase(e.target.value);
-  setBase("osm");
+  setBase(world ? "relief" : "osm"); // gli altri sfondi mostrano la Terra di oggi
+  // la mappa si cambia ricaricando la pagina: rilievo, clima e fiumi del mondo ripartono da zero
+  $("world").innerHTML = '<option value="">Terra di oggi</option>' + Object.entries(WORLDS).map(([k, w]) => `<option value="${k}">${w.name}</option>`).join("");
+  $("world").value = world ? world.id : "";
+  $("world").onchange = e => { const q = new URLSearchParams(location.search); q.delete("mappa"); if (e.target.value) q.set("mappa", e.target.value); location.search = q; };
+  // i nomi di un mondo modificato: sul rilievo ombreggiato non ce ne sono
+  function names() {
+    const tag = ([n, lat, lng], cls) => L.marker([lat, lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: cls, html: `<span>${n}</span>`, iconSize: [0, 0] }) });
+    const all = L.layerGroup([...world.places.map(p => tag(p, "wplace")), tag(world.sea, "wsea")]);
+    const show = () => { if (map.getZoom() >= 7) all.addTo(map); else all.remove(); };
+    map.on("zoomend", show); map.setView(world.view.slice(0, 2), world.view[2], { animate: false }); show();
+    map.attributionControl.addAttribution("Ilvameer: rilievo modificato");
+  }
+  if (world) names();
 
   // ---------------------------------------------------------------- ricerca (Nominatim): la usano la barra in alto e le tappe del viaggio
   const NOMINATIM = "https://nominatim.openstreetmap.org/search?format=json";
