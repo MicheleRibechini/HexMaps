@@ -1,7 +1,7 @@
 // HexMaps: legenda. Dice sempre cosa c'e' sullo schermo: il passo mostrato, il significato del colore, i segni accesi.
 (function () {
   "use strict";
-  const HM = window.HM, { $, fmt, st, resLevel, COV, TER, PACE, hypso, rgb, greyOf, mono, glyphURL, MPAL } = HM;
+  const HM = window.HM, { $, fmt, st, resLevel, COV, TER, PACE, hypso, rgb, greyOf, mono, glyphURL, MPAL, WAY } = HM;
   const swatch = (c, n) => `<span><i style="background:${c}"></i>${n}</span>`, swatches = list => list.map(([c, n]) => swatch(c, n)).join("");
 
   // ---------------------------------------------------------------- campioni dei segni, come sulla mappa: in bianco e nero su fondo bianco, o a colori
@@ -57,10 +57,11 @@
   // elementi per categoria, con un titoletto (nessun nome ripetuto tra titolo e voce)
   function elements() {
     const IC = icons(), item = (i, n) => `<span>${IC[i]} ${n}</span>`, group = (t, items) => `<span class="lgc"><em>${t}</em>${items.join("")}</span>`;
-    const { rivers, roads, paths, towns } = st.show, slope = st.show.slope && (st.color == "elev" || st.color == "cov"), out = [];
+    const { rivers, roads, paths, towns } = st.show, slope = st.show.slope && !st.show.ways && (st.color == "elev" || st.color == "cov"), out = [];
     if (rivers) out.push(group("Acque", [item("nav", "Fiume"), item("river", "Fiumiciattolo")]));
-    if (roads) out.push(group("Vie", [item("main", "Strada"), ...(paths ? [item("path", "Sentiero")] : [])]));
+    if (roads) out.push(group("Strade", [item("main", "Strada"), ...(paths ? [item("path", "Sentiero")] : [])]));
     if (slope) out.push(group("Pendenza", [item("cliff", "Ostacolo"), item("acc", "Intralcio")]));
+    if (st.show.ways) out.push(group("Vie, uscendo dalla casella", Object.values(WAY).map(([n, c]) => swatch(c, n))));
     if (rivers || slope) out.push(group("Verso della discesa", [`<span>${mono() ? IC.cur : (rivers ? IC.cur : "") + (slope ? IC.curs : "")} Corrente</span>`]));
     if (towns) out.push(group("Insediamenti", [item("town", "Città"), item("vil", "Villaggio")]));
     return out.join("");

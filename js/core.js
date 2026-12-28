@@ -10,7 +10,7 @@
     src: "figli", fit: 0.22, yArm: 0.22, // pannello Debug: da dove vengono i livelli alti, raggio dei simboli, bracci della griglia
     gridOn: false, tpl: null, mouse: null, gen: null, dark: true, sel: null, res: null, step: 7,
     color: "elev", // cosa dice il colore delle caselle: elev (quota), cov (copertura), slope (pendenza media), pace (marcia)
-    show: { rivers: true, roads: true, paths: true, towns: true, slope: true, hedges: false },
+    show: { rivers: true, roads: true, paths: true, towns: true, slope: true, ways: false, hedges: false },
     pal: "mono", sepia: false, opacity: 1, route: null, trip: { pts: [] },
     live: null, overlay: null // il calcolo dal vivo (generazione) e il passo mostrato (interfaccia)
   };

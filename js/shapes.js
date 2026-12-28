@@ -3,7 +3,7 @@
 // Il pennello (M) porta con se' solo lo spazio: pixel dello schermo oppure metri della griglia. Misure e colori stanno qui, in frazioni della casella.
 (function () {
   "use strict";
-  const HM = window.HM, { H, st, COV, isWater, settle, mono, ink, hexColor } = HM;
+  const HM = window.HM, { H, st, COV, isWater, settle, mono, ink, hexColor, paintWays } = HM;
 
   const byElev = () => st.color == "elev"; // colore = quota: sopra vanno i simboli delle coperture e l'acqua
   // Un percorso e' una lista di comandi: ["M",x,y] ["L",x,y] ["Q",cx,cy,x,y] ["O",x,y,r] (cerchio) ["R",x,y,larg,alt] ["Z"];
@@ -290,12 +290,14 @@
   // riv = fiumi casella per casella, solo dove si vedono i simboli (altrimenti linee da centro a centro)
   function paintScene(M, L, lvd, vis) {
     const px = M.px(L), plain = byElev(), icons = px >= ICON_MIN, segs = st.show.rivers ? riverSegs(M, L, lvd, M.thr(L)) : [];
-    const edges = st.show.slope && (plain || st.color == "cov") && px >= 10 ? slopeEdges(M, L, lvd) : [], riv = plain && icons ? riverPieces(M, L, segs) : null;
+    const ways = st.show.ways && px >= ICON_MIN; // le Vie contano gia' i pendii e stanno sugli stessi lati: al posto delle pendenze
+    const edges = st.show.slope && !ways && (plain || st.color == "cov") && px >= 10 ? slopeEdges(M, L, lvd) : [], riv = plain && icons ? riverPieces(M, L, segs) : null;
     if (plain) { waterFill(M, L, vis.filter(isWater)); if (icons) paintIcons(M, lvd, L, riv); else M.dots(L, vis); }
     if (px < 1.5) return; // da cosi' lontano le linee coprirebbero tutto
     paintSlopes(M, L, edges); paintRivers(M, L, segs, riv);
     paintRoads(M, L, lvd, roadList(M, L, lvd), new Set(segs.map(s => s.ek).filter(Boolean)), riv);
     if (icons) paintFlow(M, L, segs, edges);
+    if (ways) paintWays(M, L, lvd);
     if (st.show.towns) paintTowns(M, L, lvd);
   }
 

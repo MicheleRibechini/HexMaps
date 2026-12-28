@@ -1,7 +1,7 @@
 // HexMaps: la casella sotto un punto: la riga accanto al mouse e la scheda del clic.
 (function () {
   "use strict";
-  const HM = window.HM, { H, fmt, esc, st, map, reqRedraw, curLevel, zoneLevel, isWater, partAt, elevOf, settle, COV, USE, TER, PACE, ROADN, openBlock } = HM;
+  const HM = window.HM, { H, fmt, esc, st, map, reqRedraw, curLevel, zoneLevel, isWater, partAt, elevOf, settle, COV, USE, TER, PACE, ROADN, openBlock, waysOf } = HM;
 
   // la casella disegnata sotto un punto, al livello mostrato (null fuori dai dati)
   function cellAt(lat, lng) {
@@ -32,6 +32,7 @@
     out.push(muted("Copertura"), ...top.map(line)); if (!own) return out.join("<br>");
     out.push(`${muted("Elementi")} ${h.road ? ROADN[h.road] : "nessuno"}`, `Marcia: <b>${PACE[h.pace][0]}</b>`);
     out.push(`Fiume: ${river(h)}`, `Abitanti nei centri: ${people(h)}`);
+    if (st.show.ways) out.push(muted("Vie") + " " + (waysOf(L, h).join("<br>") || "tutte normali"));
     if (h.rel) out.push(small("Valori dalla media delle 25 caselle sotto."));
     return out.join("<br>");
   }
