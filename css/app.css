@@ -156,13 +156,20 @@ body.busy,body.busy *{cursor:progress!important}
 #levels{display:flex;flex-direction:column-reverse;align-items:center;gap:3px}
 #levels .lv{
   --s:calc(16px + var(--k,0) * 3.4px);width:var(--s);height:calc(var(--s) * 1.1547);min-height:0;padding:0;border:0;border-radius:0;
-  font-size:12px;font-weight:600;background:var(--pan2);color:var(--mut);
+  font-size:12px;font-weight:600;--bg:var(--pan2);background:var(--bg);color:var(--mut);position:relative;isolation:isolate;
   clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:background .15s,color .15s,transform .15s}
-#levels .lv:hover{background:var(--line);color:var(--ink);transform:scale(1.08)}
+#levels .lv:hover{--bg:var(--line);color:var(--ink);transform:scale(1.08)}
 /* in tinta d'ottone i livelli che da questo zoom si vedono; pieno quello in vista; grigi gli altri */
-#levels .lv.has{background:color-mix(in srgb,var(--acc) 42%,var(--pan2));color:var(--ink)}
-#levels .lv.cur{background:var(--acc);color:var(--acc-ink)}
-#levels .lv.on:not(.cur){background:var(--ink);color:var(--pan)}
+#levels .lv.has{--bg:color-mix(in srgb,var(--acc) 42%,var(--pan2));color:var(--ink)}
+#levels .lv.cur{--bg:var(--acc);color:var(--acc-ink)}
+#levels .lv.on:not(.cur){--bg:var(--ink);color:var(--pan)}
+/* livello ancora da finire: il bordo si riempie in senso orario con la parte fatta; mentre lavora una luce gli gira attorno */
+#levels .lv.todo{background:conic-gradient(var(--acc) var(--p,0%),color-mix(in srgb,var(--ink) 22%,var(--pan)) 0)}
+#levels .lv.todo::before{content:"";position:absolute;inset:3px;z-index:-1;clip-path:inherit;background:var(--bg)}
+#levels .lv.work::after{
+  content:"";position:absolute;inset:-20%;z-index:-2;background:conic-gradient(transparent 62%,var(--ink));animation:lvwork 1.5s linear infinite}
+@keyframes lvwork{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){#levels .lv.work::after{animation:none;opacity:0}}
 #levels .lv[data-l="0"]{--k:0;clip-path:none;border-radius:999px;width:30px;height:22px;margin-top:4px;font-size:12px}
 #levels .lv[data-l="0"].on{background:var(--ink);color:var(--pan)}
 #lvinfo{

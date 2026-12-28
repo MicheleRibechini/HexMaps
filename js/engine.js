@@ -87,9 +87,14 @@ function HM_ENGINE() {
       latOf: r => Math.atan(Math.sinh(Math.PI * (1 - 2 * (A.grid.py0 + r + 0.5) / (256 * 2 ** A.grid.z)))) * 180 / Math.PI
     };
     const pick = (...names) => Object.fromEntries(names.map(n => [n, C[n]]));
+    const GROUND = ["slope", "asp", "arid", "warm", "wet", "good", "rel", "nland"]; // con LAND, tutto cio' che la gente legge della terra
     const LAND = ["W", "H", "cm", "ckm", "wet", "core", "rivers", "openW", "nav", "acc", "recv", "stream", "land", "sea"];
-    land.cleanRelief(C); land.slopes(C);
-    log("Acque"); land.waters(C); people.population(C); snap(1, pick("dem", ...LAND));
+    // TERRA GIA' FATTA (v0.42): rilievo, pendenze e acque dipendono solo da zona, clima e LAND_KNOBS. Se la zona e' la stessa e cambia solo la gente
+    // arrivano pronte in A.ready e si riparte da qui
+    if (A.ready) Object.assign(C, A.ready);
+    else { land.cleanRelief(C); land.slopes(C); log("Acque"); land.waters(C); }
+    if (A.keep) S.ready = pick("dem", ...LAND, ...GROUND);
+    people.population(C); snap(1, pick("dem", ...LAND));
     log("Insediamenti"); people.settlements(C); snap(2, pick("site", "land", "nodes"));
     people.openAndRoads(C); snap(3, pick("rank", "nland", "qa", "land"));
     log("Copertura"); cover(C); builtUp(C);
@@ -98,7 +103,7 @@ function HM_ENGINE() {
     S.A = { dem: A.dem }; // il resto dell'area non serve piu': non si rimanda indietro
     return S;
   }
-  return { Heap: E.Heap, KNOBS, generate, hydroCore: E.hydroCore };
+  return { Heap: E.Heap, KNOBS, LAND_KNOBS: ["river", "hand", "low", "sun"], generate, hydroCore: E.hydroCore };
 }
 // il motore come testo, per il Web Worker
 const engineSource = () => [HM_ENGINE_BASE, HM_ENGINE_LAND, HM_ENGINE_PEOPLE, HM_ENGINE].join("\n");

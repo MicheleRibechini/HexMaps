@@ -188,6 +188,7 @@
 
     // ------------------------------------------------ avanzamento
     function status() {
+      HM.levelWork();
       const el = $("filltext"), nw = wide ? wides.filter(c => !done.has(idOf(c))).length : 0, left = total - seen;
       const time = (n, { n: k, ms }) => { const s = n * ms / (k || 1) / TEAM / 1000;
         return k < 3 ? "" : s < 90 ? ", meno di due minuti" : s < 5400 ? `, circa ${fmt(s / 60)} minuti` : `, circa ${fmt(s / 3600)} ore`;
@@ -204,6 +205,11 @@
     R.tiles = {
       show, partAt: (L, q, r) => parts.get(idOf(up({ L, q, r }, tierOf(L).top))) || null,
       raiseAll: () => { for (const p of parts.values()) raise(p); },
+      // quanto manca a un livello che la zona intera non aveva: [parte fatta, 0-1; si sta lavorando?]
+      progress: L => {
+        const nw = wide && L >= wide.bot ? wides.filter(c => !done.has(idOf(c))).length : -1, f = nw < 0 ? seen / total : 1 - nw / nWide;
+        return [f, working.size > 0];
+      },
       stats: () => ({ total, seen, skipped, made, working: working.size, parts: parts.size, wides: wide ? nWide - wides.filter(c => !done.has(idOf(c))).length : 0 })
     };
     setTimeout(pump, 500); // prima si vede cosa si guarda

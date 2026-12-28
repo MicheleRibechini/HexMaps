@@ -55,7 +55,9 @@ Il calcolo gira in background e si vede mentre procede: il rilievo che arriva, i
 
 - **Inquadra la mappa**: tutta la mappa, al livello che a quello zoom si legge.
 - **Vai al centro**: la casella centrale, al livello più basso che ha dati.
-- **Ricostruisci di nuovo** (si evidenzia se cambi un valore in Debug) e **Scarta la mappa**.
+- **Ricostruisci di nuovo** (si evidenzia se cambi la società o un valore in Debug) e **Scarta la mappa**. Se la zona è la stessa e cambi solo la società, rilievo, fiumi e laghi non si rifanno: si riprendono dalla mappa di prima, e il risultato è identico. Vale fino a L7 per tutta la mappa; da L8 in su per la zona intera, mentre i pezzi si rifanno. Sul telefono solo per zone piccole, per non riempire la memoria.
+
+Sulla scala a destra, un livello **ancora in calcolo** ha il bordo che si riempie con la parte fatta e una luce che gli gira attorno; il bordo spento vuol dire che aspetta il suo turno.
 
 La mappa racconta l'anno 1300, con gente e campi dedotti da clima e terreno. Le regole sono le stesse ovunque.
 

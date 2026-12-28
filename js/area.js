@@ -202,7 +202,7 @@
       A.clim = await G.HexClimate.forGrid({ ...A.grid, w: g.w, h: g.h }); const r10 = v => Math.round(v / 10) * 10;
       const k = G.HexClimate.here(A.clim, lat, lng, g.dem[(g.h >> 1) * g.w + (g.w >> 1)]);
       log(`Clima stimato al centro: pioggia ${r10(k.P)} mm l'anno, ${Math.round(k.T)} °C, ${r10(k.Q)} mm scorrono nei fiumi.`);
-    } catch (e) { log("Clima non stimato, uso quello della Toscana: " + e.message); }
+    } catch (e) { A.weak = true; log("Clima non stimato, uso quello della Toscana: " + e.message); }
   }
   // b: {W,E,S,N} in gradi. opt: {maxPx, cmWant, onWide, hydro, hydroWorld}; hydro e' hydroCore in un worker, cosi' la pagina non si ferma.
   // Restituisce l'input del motore + la geometria della griglia
@@ -219,13 +219,13 @@
     }
     // contesto largo e grossolano, 2 gradi attorno alla zona: piu' lontano ci pensano i fiumi del mondo
     const pad = 2, wide = { W: W - pad, E: E + pad, S: S - pad, N: N + pad }, zc = pickWide(z, wide), lim = v => Math.max(-80, Math.min(80, v));
-    const noWorld = e => { log("Grandi fiumi da lontano non disponibili: " + e.message); return null; };
+    const noWorld = e => { A.weak = true; log("Grandi fiumi da lontano non disponibili: " + e.message); return null; };
     const big = A.clim && zc > WZ ? worldRivers(opt.hydroWorld || G.hydroCore).catch(noWorld) : null;
     log(`Scarico il rilievo largo per i fiumi da monte (zoom ${zc})…`);
     try {
       const C = await demGrid(zc, wide.W, Math.min(79, lim(wide.S)), wide.E, Math.max(-79, lim(wide.N)), opt.onWide);
       await context(A, g, C, big, opt.hydro || G.hydroCore, log);
-    } catch (e) { floorSea(g); log("Contesto per i fiumi non disponibile: " + e.message); }
+    } catch (e) { A.weak = true; floorSea(g); log("Contesto per i fiumi non disponibile: " + e.message); }
     if (A.clim) Object.assign(A, G.HexClimate.cells(A.clim, g.dem));
     return A;
   }

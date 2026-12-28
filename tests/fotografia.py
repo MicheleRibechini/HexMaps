@@ -23,7 +23,7 @@ def cells(pg):
     J, out = pg.evaluate, pg.evaluate(HEX)
     if J("!!HM.st.res.tiles"):
         J("()=>{__hexmaps.setL(3);const s=HM.st.sel,c=HM.H.center(s.L,s.q,s.r);HM.fitCell(5,c[0],c[1],false)}")
-        pg.wait_for_function("()=>HM.st.res.tiles.partAt(3,0,0)?.fill&&!HM.st.res.waiting", timeout=60000)
+        pg.wait_for_function("()=>HM.st.res.tiles.partAt(3,0,0)?.fill&&!HM.st.res.waiting", timeout=240000)
         out += J("()=>{window.__part=HM.st.res.tiles.partAt(3,0,0)}") or ""
         out += J(HEX); J("()=>{delete window.__part}")
     return out

@@ -10,7 +10,7 @@
   const distTxt = m => m < 1000 ? fmt(m, m < 10 ? 1 : 0) + " m" : fmt(m / 1000, m < 1e4 ? 1 : 0) + " km";
   $("levels").innerHTML = `<button class="lv" data-l="0" title="Livello automatico secondo lo zoom">A</button>` + H.LEVELS.map(({ L, example, area, dist }) =>
     `<button class="lv" data-l="${L}" style="--k:${L}" title="L${L}: ${example}\nArea ${area}, lato a lato ${distTxt(dist)}">${L}</button>`).join("");
-  const levels = [...$("levels").children]; levels.forEach(b => b.onclick = () => setL(+b.dataset.l));
+  const levels = [...$("levels").children]; levels.forEach(b => { b.dataset.name = b.title; b.onclick = () => setL(+b.dataset.l); });
   // fuori da Ricostruisci un livello piu' largo della mappa non esiste: vale il piu' largo che c'e'
   function setL(l) { st.L = Math.max(0, Math.min(picking() ? 10 : st.res.Lsel, l)); levelChanged(); }
   function levelChanged() { updTpl(); updHover(); redraw(); }
@@ -29,6 +29,28 @@
     el.textContent = t;
     if (shown && shown != id) { el.classList.add("flash"); clearTimeout(flash); flash = setTimeout(() => el.classList.remove("flash"), small ? 3000 : 1400); }
     shown = id;
+  }
+  // I LIVELLI IN CALCOLO (v0.42): il bordo dell'esagono si riempie con la parte fatta e una luce gli gira attorno finche' il livello lavora. Vale durante
+  // la ricostruzione, mentre i pezzi di una zona grande arrivano fino a L1, e mentre si aspettano le forme di OpenStreetMap (L1 e L2).
+  // Restituisce [parte fatta o null se non si sa, si sta lavorando?], o null se il livello e' a posto
+  function workOf(l) {
+    const g = st.gen, P = st.plan, R = st.res;
+    if (g && !g.res) {
+      if (l > P.top.L) return null;
+      if (l >= P.bot) return g.p < 100 && g.low === undefined ? [g.p / 100, true] : null;
+      return P.nFine && g.low !== undefined ? [g.low, true] : [0, false];
+    }
+    if (!R || l > R.Lsel) return null;
+    if (R.tiles && l < R.Lmin) { const w = R.tiles.progress(l); return w[0] < 1 ? w : null; }
+    return R.late && l <= 2 ? [null, true] : null;
+  }
+  function levelWork() {
+    for (const b of levels) {
+      const l = +b.dataset.l, w = l ? workOf(l) : null, pc = w && w[0] !== null ? Math.floor(w[0] * 100) : 0;
+      b.classList.toggle("todo", !!w); b.classList.toggle("work", !!w && w[1]); b.style.setProperty("--p", pc + "%");
+      b.dataset.work = !w ? "" : !w[1] ? `${pc}%, in attesa` : w[0] === null ? "aggiungo le forme di OpenStreetMap" : `in calcolo, ${pc}%`;
+      b.title = b.dataset.name + (w ? `\nL${l}: ${b.dataset.work}` : "");
+    }
   }
   const gridUI = () => $("gridtoggle").classList.toggle("off", !st.gridOn); gridUI();
   $("gridtoggle").onclick = () => { st.gridOn = !st.gridOn; gridUI(); st.tpl = null; redraw(); };
@@ -181,5 +203,5 @@
 
   // il primo consiglio, finche' non si e' scelta una zona
   const welcome = () => modeHint("Per cominciare scegli «Ricostruisci»" + (touch ? "" : " (tasto 2, o Alt + rotella)"), 7000);
-  Object.assign(HM, { setL, levelUI, levelChanged, modeNow, modeUI, setMode, updTpl, fitCell, welcome });
+  Object.assign(HM, { setL, levelUI, levelWork, levelChanged, modeNow, modeUI, setMode, updTpl, fitCell, welcome });
 })();

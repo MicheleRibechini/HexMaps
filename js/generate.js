@@ -4,6 +4,8 @@
   "use strict";
   const HM = window.HM, { H, D, $, fmt, st, log, busy, map, redraw, autoView, liveLayer, rasterOf, fillFine, zoneForms } = HM;
   const { hydroWorker, runEngine, FULL, planZone, bboxOf, applySource, hexify, startTiles, stopTiles } = HM, YEAR = 1300;
+  // celle fino a cui si tiene da parte la terra per rifare solo la gente: circa 30 byte l'una in piu' (una L7 sono 350 MB; sul telefono solo zone piccole)
+  const KEEP_MAX = matchMedia("(hover: none)").matches ? 3e6 : 13e6;
   const pause = (ms, v) => new Promise(r => setTimeout(r, ms, v)), secs = t => ((performance.now() - t) / 1000).toFixed(1);
 
   // ---------------------------------------------------------------- avanzamento, nel pulsante che intanto fa da Annulla
@@ -13,10 +15,12 @@
     [/^ *Strade/, 64], [/^ *Copertura/, 84], [/Passo agli esagoni/, 88]
   ];
   function setProg(p) {
+    if (st.gen) st.gen.p = p;
+    HM.levelWork();
     const b = $("go"); b.hidden = b.disabled = false; b.classList.add("running"); b.style.setProperty("--p", p + "%");
     b.textContent = `Ricostruendo… ${Math.round(p)}%  ·  Annulla`;
   }
-  function endProg() { $("go").classList.remove("running"); setTimeout(HM.selInfo, 0); }
+  function endProg() { $("go").classList.remove("running"); setTimeout(HM.selInfo, 0); setTimeout(HM.levelWork, 0); }
   const dropLive = () => { if (st.live) { st.live.remove(); st.live = null; } };
   function cancelGen() {
     dropLive(); const t = st.gen; if (!t) return;
@@ -64,14 +68,24 @@
       if (!live) { dropLive(); live = st.live = liveLayer(boundsOf(G), G.w, G.h, st.opacity); }
       live.push("tile", { img: reliefImg(G, tx, ty, 256), tx: Math.max(0, tx), ty: Math.max(0, ty) });
     };
-    const A = await D.loadArea(bboxOf(around(top)), {
+    // la terra della mappa di prima, se la zona e' la stessa e sono cambiate solo le leve della gente
+    const key = JSON.stringify([H.origin(), top, bot, LAND_KNOBS.map(k => T.k[k])]), old = st.ground && st.ground.key == key ? st.ground : null;
+    if (!old) st.ground = null; // un'altra zona: la memoria serve a lei
+    if (old) {
+      lg("Rilievo, pendenze, fiumi e laghi non cambiano: li riprendo dalla mappa di prima.");
+      dropLive(); live = st.live = liveLayer(boundsOf({ ...old.A.grid, w: old.A.w, h: old.A.h }), old.A.w, old.A.h, st.opacity);
+    }
+    const A = old ? { ...old.A, ready: old.ready, low: old.low } : await D.loadArea(bboxOf(around(top)), {
       maxPx, cmWant, onWide: (g, a, b, f) => { if (!tok.dead && live) live.push("row", { f }); },
       hydro: (d, w, h, low, ns) => hydroWorker(d, w, h, low, ns, tok), hydroWorld: (d, w, h, low) => hydroWorker(d, w, h, low, null, {})
     }, lg, onTile); chk();
-    live.push("base", { img: reliefImg({ ...A.grid, w: A.w, h: A.h, dem: A.dem }, 0, 0, Math.max(A.w, A.h)) });
-    A.parent = !P.full; lg("Applico le regole…"); const t0 = performance.now();
+    const dem = A.dem || A.ready.dem, low = A.low;
+    live.push("base", { img: reliefImg({ ...A.grid, w: A.w, h: A.h, dem }, 0, 0, Math.max(A.w, A.h)) });
+    A.parent = !P.full; A.dem = dem; A.keep = !A.weak && A.w * A.h <= KEEP_MAX; // weak: qualcosa non si e' scaricato, la prossima volta si riprova
+    lg("Applico le regole…"); const t0 = performance.now();
     const S = await runEngine(A, T, s => lg("  " + s), tok, (k, o) => snapStep(k, o, tok, live), (op, o) => { if (!tok.dead) live.push(op, o); }); chk();
-    for (const k of ["dem", "low", "flow", "arid", "warm", "clim"]) delete A[k]; // il motore li ha gia' usati: qui basta la griglia
+    for (const k of ["dem", "low", "flow", "arid", "warm", "clim", "ready", "keep"]) delete A[k]; // il motore li ha gia' usati: qui basta la griglia
+    if (S.ready) { st.ground = { key, A: { ...A }, ready: S.ready, low }; delete S.ready; }
     lg(`Regole applicate in ${secs(t0)} s. Passo agli esagoni…`); stepUI(5);
     const t1 = performance.now(); live.now("base", { img: rasterOf(5, S, null) });
     const R = await hexify(S, A, top, S.T, bot, live, f => { chk(); prog(88 + 12 * f); }); chk();
@@ -83,17 +97,18 @@
   async function fillLow({ tok, chk, lg }, R, forms) {
     const els = forms ? await Promise.race([forms, pause(1500)]) : null; chk();
     tok.late = els === undefined; if (forms && els === null) lg("OpenStreetMap non risponde: L1 e L2 vengono dalle sole regole.");
-    const t = performance.now(), f = await fillFine(R, els || null, k => { chk(); if ($("status")) $("status").textContent = `Caselle L1: ${fmt(k * 100)}%`; });
+    const t = performance.now(), f = await fillFine(R, els || null, k => { chk(); tok.low = k; HM.levelWork(); if ($("status")) $("status").textContent = `Caselle L1: ${fmt(k * 100)}%`; });
     lg(`L1: ${fmt(f.n)} caselle${els ? ` con ${fmt(els.length)} forme di OpenStreetMap` : " dalle sole regole"}, in ${secs(t)} s.`); chk();
     return f;
   }
   async function lateForms(R, forms) {
+    R.late = true; HM.levelWork();
     try {
       const els = await forms; if (st.res !== R) return;
       if (!els) { log("OpenStreetMap non risponde: L1 e L2 restano dalle sole regole."); return; }
       const f = await fillFine(R, els, () => { if (st.res !== R) throw new Error("annullato"); }); if (st.res !== R) return;
       R.fill = f; applySource(R); HM.debugInfo(); redraw(); log(`L1-L2: aggiunte ${fmt(els.length)} forme di OpenStreetMap.`);
-    } catch (e) { if (e.message != "annullato") console.error(e); }
+    } catch (e) { if (e.message != "annullato") console.error(e); } finally { R.late = false; HM.levelWork(); }
   }
   function warnUniform(R) {
     const h = R.lv[R.Lsel].hexes[0], mx = Math.max(...h.cnt) / (h.n || 1); if (mx <= 0.95) return;

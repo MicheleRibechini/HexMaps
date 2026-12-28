@@ -63,8 +63,9 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 4. `py tests/prove.py`: griglia, motore, uso da PC e da telefono, zone estreme, servizi spenti, accessibilità, memoria, apertura da file. Circa sei minuti; `py tests/prove.py pezzi intera` ne lancia solo alcune, e più finestre insieme fanno prima.
 5. `py tests/clima.py`: clima stimato contro 100 città, se cambia `js/climate.js`.
 6. `py tests/fotografia.py`: ricostruisce cinque zone e confronta le caselle con `tests/riferimento.json`. Se una mappa deve cambiare davvero, il riferimento si riscrive con `--riferimento` e lo si dice nella versione.
-7. Se sono cambiate le prove, `py tests/mutazioni.py`: mette errori apposta nel motore e controlla che la fotografia li veda.
-8. Commit, tag `vX.Y`, push di ramo e tag. GitHub Pages pubblica da `main`.
+7. `py tests/parziale.py`: la mappa rifatta riprendendo rilievo e acque è uguale a quella rifatta da zero. Si può dare un nome di zona (`siena`, `aosta`…).
+8. Se sono cambiate le prove, `py tests/mutazioni.py`: mette errori apposta nel motore e controlla che la fotografia li veda.
+9. Commit, tag `vX.Y`, push di ramo e tag. GitHub Pages pubblica da `main`.
 
 ## La griglia
 
@@ -93,6 +94,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.42** (28 dic 2026): i livelli ancora in calcolo si vedono sulla scala a destra (il bordo dell'esagono si riempie e una luce gli gira attorno). *Ricostruisci di nuovo* sulla stessa zona riprende rilievo, clima e acque dalla mappa di prima se sono cambiate solo le leve della gente (tutte tranne `river`, `hand`, `low`, `sun`), con lo stesso risultato: `tests/parziale.py`. Le mappe non cambiano.
 - **v0.41** (28 dic 2026): sezione *Società*: sette tipi di società, più *In crisi* e quattro leve da regolare a mano (densità, quota urbana, tetto urbano, terra aperta). Con *Agraria matura*, la scelta di partenza, le mappe restano quelle della v0.40.
 - **v0.40** (28 dic 2026): soglia di nascita dei fiumi raddoppiata, da 4,3 a 8,6 km² a Siena (la manopola `river`), su tutta la mappa. Provata su 17 zone francesi. I fiumi cambiano di proposito: riferimento della fotografia riscritto.
 - **v0.39** (28 dic 2026): nuova mappa *Elysion*, la Terra con il mare 25 m più alto, centrata sulla conca dell'Olimpo. Una mappa può ora alzare il mare ovunque senza tessere proprie. Il rilievo ombreggiato e gli altri sfondi riconoscono il mare con la stessa regola.
