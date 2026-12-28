@@ -31,6 +31,7 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/draw.js` | disegno sullo schermo: caselle in vista, griglia, sagoma del mouse, attesa, percorso |
 | `js/raster.js` | passi 1-7 come immagini |
 | `js/live.js` | calcolo dal vivo sopra la mappa |
+| `js/remade.js` | gli sfondi di oggi ritoccati su un mondo modificato: mare nuovo, isola spostata |
 | `js/places.js` | sfondi e ricerca dei luoghi |
 | `js/detail.js` | caselle L1 e L2 su tutta l'area, a blocchi compatti |
 | `js/worker.js` | avvio del motore nel Web Worker |
@@ -91,6 +92,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.38** (28 dic 2026): nella mappa di Ilvameer anche OpenStreetMap, OpenTopoMap ed Esri mostrano il mare in Franconia, Ilva al suo posto e il mare dove stava l'Elba. Ricerca dei luoghi e forme fini di OpenStreetMap seguono l'isola. Sul rilievo restano solo i nomi inventati.
 - **v0.37** (28 dic 2026): si sceglie la mappa, *Terra di oggi* o *Ilvameer (ArPlagenn)*: la Terra con il mare di Ilvameer in Franconia, Ilva dentro il mare e nessuna Elba in Toscana. Cambiano solo le tessere del rilievo in `mondi/ilvameer/`; dove il rilievo è cambiato le forme di OpenStreetMap non si usano.
 - **v0.36** (23 dic 2026): un livello solo in ogni modalità, la mappa cambia sempre; sulla scala sono colorati i livelli che da quello zoom si vedono, grigi gli altri. Modalità in basso al centro, Alt + rotella per cambiarle; *Cartografo* si chiama *Ricostruisci*. Immagini PNG in due modi: *Schermata* (sfondo compreso, senza comandi) e *Solo mappa* (fondo trasparente, ritagliata). Fiumi: nelle conche del rilievo l'acqua segue il fondovalle vero (percorso di minor costo, come `r.watershed` di GRASS) e non taglia più dritto. Misurato su 18 zone francesi contro i fiumi di oggi (BD CARTO, IGN, Licence Ouverte 2.0): dei tratti larghi oltre 15 m la mappa ne ritrova entro 200 m il 93% in collina e montagna (prima 90%) e il 74% in pianura (prima 67%).
 - **v0.35** (23 dic 2026): la mappa non sparisce più da lontano: se le caselle del livello scelto sono troppo piccole si vede il livello più fine leggibile, e sotto i pezzi ancora da calcolare si vede la mappa dei livelli alti. Regole più semplici, scelte confrontandole con la carta francese dello Stato Maggiore (1820-1866, IGN, Licence Ouverte 2.0): una sola misura di «terreno comodo» (pendenza, quota sui dintorni, versante) decide villaggi e terra aperta, al posto di difendibilità, terra buona, distanza dall'acqua, fertilità per umidità, ore di cammino e ciclo tra strade e campi. Meno bosco e più pascolo in montagna; prati nei punti bassi, lande in quelli alti. Bosco giusto nel 72% delle celle su 15 zone di prova, prima 61%. Sei manopole nuove nel pannello Debug. Tutte le mappe cambiano.

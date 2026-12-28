@@ -236,9 +236,22 @@ def worlds(b, url):
     wet = "()=>{const h=__hexmaps.st.res.lv[4].hexes;return h.filter(x=>x.cov==7||x.cov==9).length/h.length}"
     pg = page(ctx, url); ok("Terra di oggi: nessuna tessera cambiata", not mine and pg.evaluate("document.getElementById('world').value") == "")
     pg = page(ctx, url + "?mappa=ilvameer"); J = pg.evaluate
-    ok("Ilvameer: tessere cambiate e nomi", bool(mine) and J("document.querySelectorAll('.wplace').length") > 5)
+    ok("Ilvameer: tessere cambiate e nomi", bool(mine) and J("document.querySelectorAll('.wplace').length") == 1)
     for name, la, lo, L, low, high in (("mare aperto", 49.55, 9.6, 5, 1, 1), ("Ilva a Freikap", 49.4171, 9.9268, 6, .05, .95), ("dove stava l'Elba", 42.78, 10.2, 6, 1, 1)):
         J("([a,o,L])=>__hexmaps.rebuild(a,o,L)", [la, lo, L]); finish(pg); v = J(wet); ok(f"Ilvameer, {name}: quota d'acqua", low <= v <= high, f"{v:.2f}")
+    # sfondi finti: blu il mare aperto da cui si prende il colore, rosse le tessere dell'Elba, verdi le altre
+    def paint(r):
+        z, x, y = map(int, r.request.url.split("?")[0].removesuffix(".png").split("/")[-3:]); n = 2 ** z
+        lon, lat = (x + .5) / n * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + .5) / n))))
+        color = "#00f" if z == 9 else "#f00" if 10 < lon < 10.6 and 42.5 < lat < 43 else "#0f0"
+        r.fulfill(status=200, content_type="image/svg+xml", headers={"Access-Control-Allow-Origin": "*"}, body=f'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="{color}"/></svg>')
+    ctx.route("https://tile.openstreetmap.org/**", paint)
+    J("()=>{const s=document.getElementById('basemap');s.value='osm';s.dispatchEvent(new Event('change'))}")
+    pixel = """([a,o])=>{const p=__hexmaps.map.latLngToContainerPoint([a,o]),m=document.getElementById('map').getBoundingClientRect();
+      for(const t of document.querySelectorAll('canvas.leaflet-tile')){const r=t.getBoundingClientRect(),x=p.x+m.left-r.left,y=p.y+m.top-r.top;
+        if(x>=0&&y>=0&&x<r.width&&y<r.height)return [...t.getContext('2d').getImageData(x*256/r.width|0,y*256/r.height|0,1,1).data].slice(0,3).map(v=>v>200?1:0).join('')}return 'niente'}"""
+    for name, la, lo, z, want in (("mare", 49.65, 9.6, 11, "001"), ("Ilva", 49.44, 9.86, 11, "100"), ("Ilva da vicino", 49.4171, 9.9268, 16, "100"), ("Rothenburg", 49.377, 10.179, 11, "010"), ("dove stava l'Elba", 42.77, 10.2, 11, "001")):
+        J("([a,o,z])=>__hexmaps.map.setView([a,o],z,{animate:false})", [la, lo, z]); pg.wait_for_timeout(2500); v = J(pixel, [la, lo]); ok(f"Ilvameer, sfondo ritoccato: {name}", v == want, v)
     ctx.close()
 
 

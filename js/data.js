@@ -61,14 +61,30 @@
     'way["building"]', 'way["landuse"]', 'rel["landuse"]', 'way["natural"]', 'rel["natural"]', 'way["waterway"]', 'way["water"]',
     'way["barrier"~"^(hedge|wall|city_wall)$"]', 'way["historic"]', 'way["amenity"="place_of_worship"]', 'way["leisure"~"^(park|garden)$"]'
   ];
-  // dove il rilievo e' cambiato le forme di oggi non valgono (citta' sott'acqua): nessuna forma
+  // un riquadro dove il rilievo e' cambiato
   function changed(S, W, N, E) {
     if (!world) return false;
     const z = world.top, at = v => Math.floor(v / 256);
     for (let x = at(lon2px(W, z)); x <= at(lon2px(E, z)); x++) for (let y = at(lat2py(N, z)); y <= at(lat2py(S, z)); y++) if (world.has(z, x, y)) return true;
     return false;
   }
-  const fine = async (S, W, N, E) => changed(S, W, N, E) ? [] : ask(`[out:json][timeout:60];(${FORMS.map(f => `${f}(${S},${W},${N},${E});`).join("")});out geom;`);
+  const forms = (S, W, N, E) => ask(`[out:json][timeout:60];(${FORMS.map(f => `${f}(${S},${W},${N},${E});`).join("")});out geom;`);
+  // l'isola spostata: da un punto del mondo modificato a dov'e' davvero (source), e ritorno (moved). Pixel allo zoom z, oppure gradi
+  const shift = world && world.moved, turn = shift && Math.cos(shift.to[0] * Math.PI / 180) / Math.cos(shift.from[0] * Math.PI / 180);
+  const slide = (a, b, k) => (x, y, z) => [(x - lon2px(a[1], z)) * k + lon2px(b[1], z), (y - lat2py(a[0], z)) * k + lat2py(b[0], z)];
+  const degrees = f => (lat, lng) => { const [x, y] = f(lon2px(lng, 0), lat2py(lat, 0), 0); return [py2lat(y, 0), px2lon(x, 0)]; };
+  const source = shift && slide(shift.to, shift.from, turn), sourceOf = shift && degrees(source), movedTo = shift && degrees(slide(shift.from, shift.to, 1 / turn));
+  const inside = ([W, S, E, N], lat, lng) => lat > S && lat < N && lng > W && lng < E;
+  if (shift) { const [S, W] = movedTo(shift.box[1], shift.box[0]), [N, E] = movedTo(shift.box[3], shift.box[2]); shift.now = [W, S, E, N]; }
+  // un luogo di oggi nel mondo modificato: quelli dell'isola la seguono, gli altri restano dove sono
+  const settle = (lat, lng) => shift && inside(shift.box, lat, lng) ? movedTo(lat, lng) : [lat, lng];
+  // le forme fini: sull'isola si chiedono dov'e' davvero e si spostano con lei; dove il rilievo e' cambiato e l'isola non c'e', nessuna
+  async function fine(S, W, N, E) {
+    if (!changed(S, W, N, E)) return forms(S, W, N, E);
+    if (!inside(shift.now, (S + N) / 2, (W + E) / 2)) return [];
+    const a = sourceOf(S, W), b = sourceOf(N, E), move = g => g && g.map(p => { if (!p) return p; const [lat, lon] = movedTo(p.lat, p.lon); return { lat, lon }; });
+    return (await forms(a[0], a[1], b[0], b[1])).map(e => ({ ...e, geometry: move(e.geometry), members: e.members && e.members.map(m => ({ ...m, geometry: move(m.geometry) })) }));
+  }
 
-  G.HexData = { tile, demGrid, fine, lon2px, lat2py, px2lon, py2lat };
+  G.HexData = { tile, demGrid, fine, source, settle, lon2px, lat2py, px2lon, py2lat };
 })(window);

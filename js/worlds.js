@@ -6,9 +6,10 @@
   const WORLDS = {
     ilvameer: {
       name: "Ilvameer (ArPlagenn)", view: [49.45, 9.9, 9], lake: 125,
-      places: [["Freikap", 49.4171, 9.9268], ["Würzburg", 49.794, 9.929], ["Rothenburg", 49.377, 10.179], ["Heilbronn", 49.142, 9.219],
-        ["Nürnberg", 49.454, 11.077], ["Stuttgart", 48.776, 9.183], ["Frankfurt", 50.11, 8.682], ["Mainz", 50.0, 8.271], ["Köln", 50.938, 6.96],
-        ["Düsseldorf", 51.227, 6.773], ["Freiburg", 47.995, 7.842]],
+      places: [["Freikap", 49.4171, 9.9268]], // solo i nomi inventati: gli altri li hanno gia' gli sfondi
+      bounds: [9.0, 49.05, 10.45, 50.0], openSea: [42.66, 9.85], // riquadro del mare interno; un punto di mare aperto, per il colore dell'acqua
+      // l'isola spostata: il suo riquadro nella Terra di oggi, e un punto (Capoliveri) prima e dopo. La grandezza vera resta uguale
+      moved: { box: [10.1, 42.705, 10.44, 42.876], from: [42.7445, 10.379], to: [49.417144, 9.926791] },
       sea: ["Ilvameer", 49.56, 9.56],
       tiles: [
       [0,0,0],

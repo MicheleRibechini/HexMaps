@@ -321,6 +321,6 @@ details.more h3{font:italic 500 16px/1.2 var(--serif);margin:14px 0 6px}
   #world,#basemap{max-width:105px}
 }
 .wplace span,.wsea span{position:absolute;white-space:nowrap;color:#1b1b1b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
-.wplace span{left:7px;top:-9px;font-size:13px}
+.wplace span{left:-5px;top:-25px;font-size:13px}
 .wplace::before{content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#1b1b1b;box-shadow:0 0 0 1.5px #fff}
 .wsea span{font-style:italic;font-size:17px;letter-spacing:.12em;color:#2f5b75}
