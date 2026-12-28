@@ -42,13 +42,15 @@
     }
     if (!R || l > R.Lsel) return null;
     if (R.tiles && l < R.Lmin) { const w = R.tiles.progress(l); return w[0] < 1 ? w : null; }
+    // i livelli alti di una zona grande si vedono subito, ma i pezzi ne correggono le medie finche' non hanno finito: bordo che si riempie, senza luce
+    if (R.tiles) { const [f, on] = R.tiles.progress(1); return on && f < 1 ? [f, false, true] : null; }
     return R.late && l <= 2 ? [null, true] : null;
   }
   function levelWork() {
     for (const b of levels) {
       const l = +b.dataset.l, w = l ? workOf(l) : null, pc = w && w[0] !== null ? Math.floor(w[0] * 100) : 0;
       b.classList.toggle("todo", !!w); b.classList.toggle("work", !!w && w[1]); b.style.setProperty("--p", pc + "%");
-      b.dataset.work = !w ? "" : !w[1] ? `${pc}%, in attesa` : w[0] === null ? "aggiungo le forme di OpenStreetMap" : `in calcolo, ${pc}%`;
+      b.dataset.work = !w ? "" : !w[1] ? w[2] ? `già visibile, si affina con i livelli sotto: ${pc}%` : `${pc}%, in attesa` : w[0] === null ? "aggiungo le forme di OpenStreetMap" : `in calcolo, ${pc}%`;
       b.title = b.dataset.name + (w ? `\nL${l}: ${b.dataset.work}` : "");
     }
   }

@@ -90,7 +90,14 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, sortIdx, topK, gauss, distT, inter
     const { K, W, H, N, cm, core, land, good, want, nodes, nopen } = C, home = new Uint8Array(N); for (const n of nodes) home[n.r * W + n.c] = 1;
     const d = distT(home, W, H), score = new Float32Array(N), rank = new Uint32Array(N), op = new Uint8Array(N);
     for (let i = 0; i < N; i++) if (land[i] && !core[i]) score[i] = good[i] * want[i] * (1 + K.home * Math.exp(-d[i] * cm / 1000));
-    const ord = sortIdx(score, false); for (let k = 0; k < N; k++) rank[ord[k]] = k;
+    // BOSCHI RACCOLTI (v0.43): si dissoda e si lascia a bosco a macchie, non cella per cella. L'ordine guarda per K.clump anche i dintorni (0,75 km).
+    // Quanta terra si apre non cambia. K.clump e' scelto perche' i boschi siano compatti
+    // quanto quelli di oggi in Normandia e Berry; controllato su Bretagna, Assia e Toscana
+    const lg = new Float32Array(N), on = new Float32Array(N);
+    for (let i = 0; i < N; i++) if (land[i] && !core[i]) { lg[i] = Math.log(Math.max(1e-6, score[i])); on[i] = 1; }
+    const s = Math.max(1, 750 / cm), a = gauss(lg, W, H, s), b = gauss(on, W, H, s), order = new Float32Array(N).fill(-99);
+    for (let i = 0; i < N; i++) if (on[i]) order[i] = (1 - K.clump) * lg[i] + K.clump * a[i] / Math.max(1e-3, b[i]);
+    const ord = sortIdx(order, false); for (let k = 0; k < N; k++) rank[ord[k]] = k;
     for (let i = 0; i < N; i++) op[i] = rank[i] < nopen && land[i] && !core[i] ? 1 : 0;
     Object.assign(C, { score, rank, op });
   }

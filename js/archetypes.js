@@ -1,52 +1,58 @@
-// Archetipi societali (proposta v0.41, prova): un preset di leve del motore, scelto da un solo menu, sempre modificabile a mano.
-// Le leve sono le manopole di KNOBS (pop, urbc, urbcap, open, crisi): il menu le scrive, e se le cambi a mano l'archetipo diventa «Personalizzata».
-// Tutti i valori sono ipotesi da tarare (vedi HEXMAPS-ARCHETIPI-SOCIETA nel vault). L'archetipo predefinito ridà le mappe di oggi.
-(function (G) {
+// LA SOCIETA' CHE ABITA LA MAPPA (v0.41, rifatta nella v0.43): sette tipi, ognuno con un nome che ne dice il carattere e una riga che lo spiega.
+// Un tipo e' un gruppo di valori per le leve del motore (KNOBS: pop, urbc, urbcap, open). In crisi e' una quinta leva, a parte. Cambiando una leva a mano
+// il tipo diventa «Su misura». Tutti i valori sono ipotesi da tarare. «Mondo pieno» e' la scelta di partenza e lascia i valori di serie.
+(function () {
   "use strict";
-  const $ = id => document.getElementById(id);
-  const LEVERS = [["pop", "Densità (× 55 ab/km²)", 0.01], ["urbc", "Quota urbana (per ab/km²)", 0.001], ["urbcap", "Tetto quota urbana", 0.05], ["open", "Terra aperta (×)", 0.05]];
-  const ARCH = {
-    caccia: { n: "Cacciatori-raccoglitori", note: "Preagricola: 0,1-1 ab/km². Quasi niente terra aperta.", v: { pop: 0.01, urbc: 0, urbcap: 0, open: 0.3 } },
-    orto: { n: "Orticoltura itinerante (taglia e brucia)", note: "1-8 ab/km² (Boserup 1965).", v: { pop: 0.08, urbc: 0, urbcap: 0, open: 0.3 } },
-    pastori: { n: "Pastorale nomade", note: "1-3 ab/km². Non ancora legata all'aridità: oggi conta solo la densità.", v: { pop: 0.04, urbc: 0, urbcap: 0, open: 0.3 } },
-    frontiera: { n: "Agricoltura di frontiera (alto medioevo, ~800-1000)", note: "10-20 ab/km².", v: { pop: 0.3, urbc: 0.001, urbcap: 0.05, open: 0.6 } },
-    matura: { n: "Agraria matura (Europa, ~1300)", note: "Il valore di oggi: 30-55 ab/km².", v: { pop: 1, urbc: 0.004, urbcap: 0.2, open: 1 } },
-    irrigua: { n: "Agraria irrigua intensiva (piane fluviali, risaia)", note: "100-200 ab/km². La piana irrigata resta già raddoppiata dal motore: μ = 2 evita di contarla due volte.", v: { pop: 2, urbc: 0.003, urbcap: 0.15, open: 1.2 } },
-    mercantile: { n: "Mercantile-urbana (Fiandre, Italia centro-nord)", note: "55-90 ab/km², fino al 35% in città.", v: { pop: 1.5, urbc: 0.005, urbcap: 0.35, open: 1.1 } }
+  const HM = window.HM, { $, fmt } = HM, CRISIS = 0.6;
+  // nome, termine tecnico, spiegazione, valori
+  const TYPES = {
+    caccia: ["Cacciatori", "Caccia e raccolta, meno di 1 abitante per km²",
+      "Prima dei villaggi: piccoli gruppi in movimento, foresta quasi intatta, nessun campo.", { pop: 0.01, urbc: 0, urbcap: 0, open: 0.3 }],
+    pastori: ["Nomadi", "Pastorizia nomade, 1-3 abitanti per km²",
+      "Steppa eurasiatica, Sahel, altopiani andini: greggi tra pascoli stagionali, quasi niente campi, niente città.",
+      { pop: 0.04, urbc: 0, urbcap: 0, open: 0.3 }],
+    orto: ["Taglia e brucia", "Orticoltura itinerante, 1-8 abitanti per km²",
+      "Amazzonia, Africa centrale, Nuova Guinea: si apre una radura, si coltiva qualche anno, ci si sposta.",
+      { pop: 0.08, urbc: 0, urbcap: 0, open: 0.3 }],
+    frontiera: ["Pionieri", "Agricoltura di frontiera, 10-20 abitanti per km²",
+      "Europa tra il 700 e il 1000: villaggi isolati che dissodano, città poche e piccole, molto bosco.",
+      { pop: 0.3, urbc: 0.001, urbcap: 0.05, open: 0.6 }],
+    matura: ["Mondo pieno", "Agraria matura, 30-55 abitanti per km²",
+      "Europa del Trecento: Toscana, Francia, Germania. Campi, villaggi fitti e qualche città.", { pop: 1, urbc: 0.004, urbcap: 0.2, open: 1 }],
+    mercantile: ["Mercanti", "Mercantile urbana, 55-90 abitanti per km²",
+      "Fiandre e Italia del nord: città grandi e vicine, commerci, campi intensivi, pochi boschi.", { pop: 1.5, urbc: 0.005, urbcap: 0.35, open: 1.1 }],
+    irrigua: ["Dono del fiume", "Agraria irrigua, 100-200 abitanti per km²",
+      "Valle del Nilo, delta del Gange, risaie cinesi: acqua portata ai campi, folla e grandi città lungo il corso.",
+      { pop: 2, urbc: 0.003, urbcap: 0.15, open: 1.2 }]
   };
-  const EX = {
- "caccia": "Esempio: gruppi di cacciatori e raccoglitori in una foresta temperata, molto prima dei villaggi. Poche migliaia di persone su una regione intera; nessun campo, nessuna città.",
- "orto": "Esempio: comunità che bruciano un pezzo di foresta, coltivano per qualche anno e si spostano (Amazzonia, Africa centrale, Nuova Guinea). Piccoli villaggi sparsi, molto bosco.",
- "pastori": "Esempio: pastori nomadi che seguono le greggi tra pascoli stagionali (steppa eurasiatica, Sahel, altopiani andini). Quasi niente campi e niente città stabili.",
- "frontiera": "Esempio: l'Europa dopo il crollo dell'impero, tra il 700 e il 1000: villaggi isolati e disboscamento ai margini, poche città piccole, molto bosco ancora.",
- "matura": "Esempio: Toscana, Francia e Germania intorno al 1300, con campi, villaggi fitti e qualche città. È la scelta di partenza e dà le mappe di prima.",
- "irrigua": "Esempio: la piana del Nilo, il delta del Gange, la Cina delle risaie: più gente per km² grazie all'acqua portata dal fiume, campi ovunque e città grandi lungo il corso.",
- "mercantile": "Esempio: Fiandre e Italia del nord nel Tre-Quattrocento, o l'Olanda del Seicento: città grandi e fitte, commerci, campi intensivi attorno e pochi boschi."
-};
-  const box = $("soc"); if (!box) return;
-  $("arch").innerHTML = Object.entries(ARCH).map(([k, a]) => `<option value="${k}">${a.n}</option>`).join("") + '<option value="custom">Personalizzata</option>';
-  $("archlev").innerHTML = LEVERS.map(([k, name, step]) => `<label for="a_${k}">${name}</label><input type="number" id="a_${k}" step="${step}">`).join("");
-  const knob = k => $("k_" + k), same = (a, b) => Math.abs(a - b) < 1e-9;
-  const fire = el => el.dispatchEvent(new Event("input", { bubbles: true }));
-  function show() { // dalle manopole del motore ai controlli visibili
-    LEVERS.forEach(([k]) => { $("a_" + k).value = knob(k).value; });
-    $("crisi").checked = +knob("crisi").value < 1;
-    const cur = Object.fromEntries(LEVERS.map(([k]) => [k, +knob(k).value]));
-    const hit = Object.entries(ARCH).find(([, a]) => LEVERS.every(([k]) => same(a.v[k], cur[k])));
-    $("arch").value = hit ? hit[0] : "custom";
-    $("archnote").textContent = hit ? ARCH[hit[0]].note : "Valori scelti a mano.";
-    $("archex").textContent = hit ? EX[hit[0]] : "Parti da un archetipo vicino e cambia i numeri nelle leve qui sotto.";
+  // leva, nome, minimo, massimo, passo, come si legge il valore
+  const LEVERS = [
+    ["pop", "Abitanti", 0.01, 3, 0.01, v => `fino a ${fmt(v * 55, v < 0.2 ? 1 : 0)} per km²`],
+    ["urbc", "Attrazione delle città", 0, 0.01, 0.0005, v => v ? `${fmt(v / 0.004 * 100)}%` : "nessuna"],
+    ["urbcap", "Gente in città", 0, 0.5, 0.05, v => v ? `al massimo ${fmt(v * 100)}%` : "nessuna"],
+    ["open", "Terra aperta", 0.1, 1.5, 0.05, v => `${fmt(v * 100)}%`]
+  ];
+  const knob = k => $("k_" + k), fire = k => knob(k).dispatchEvent(new Event("input", { bubbles: true }));
+  const card = (name, tech, text) => `<b>${name}</b><span>${text}</span><small>${tech}</small>`;
+  let from = "matura"; // da quale tipo si e' partiti, per dirlo quando le leve sono su misura
+  $("archlist").innerHTML = Object.entries(TYPES).map(([k, [n, tech, text]]) => `<button role="radio" data-a="${k}">${card(n, tech, text)}</button>`).join("");
+  $("archlev").innerHTML = LEVERS.map(([k, n, lo, hi, step]) =>
+    `<label for="a_${k}">${n}<output id="o_${k}"></output></label><input type="range" id="a_${k}" min="${lo}" max="${hi}" step="${step}">`).join("");
+  // dalle leve del motore a cio' che si vede: vale anche se si cambiano dal pannello Debug
+  function show() {
+    for (const [k, , , , , say] of LEVERS) { const v = +knob(k).value; $("a_" + k).value = v; $("o_" + k).textContent = say(v); }
+    const hit = Object.keys(TYPES).find(t => LEVERS.every(([k]) => Math.abs(TYPES[t][3][k] - knob(k).value) < 1e-9)); if (hit) from = hit;
+    const [name, tech, text] = TYPES[from], hard = +knob("crisi").value < 1;
+    $("archnow").innerHTML = hit ? card(name, tech, text) : card("Su misura", "Leve regolate a mano", `Partita da ${name}.`);
+    for (const b of $("archlist").children) b.setAttribute("aria-checked", b.dataset.a == hit);
+    $("crisi").setAttribute("aria-checked", hard); $("soc").classList.toggle("hard", hard);
   }
-  function pick(key) { // dal menu alle manopole
-    if (key == "custom") return;
-    LEVERS.forEach(([k]) => { knob(k).value = ARCH[key].v[k]; });
-    fire(knob("pop")); show();
-  }
-  $("arch").onchange = e => pick(e.target.value);
-  $("archlev").addEventListener("input", e => { const k = e.target.id.slice(2); knob(k).value = e.target.value; fire(knob(k)); show(); });
-  $("crisi").onchange = e => { knob("crisi").value = e.target.checked ? 0.6 : 1; fire(knob("crisi")); show(); };
-  $("knobs").addEventListener("input", show); // anche dal pannello Debug
-  $("archreset").onclick = () => { $("arch").value = "matura"; pick("matura"); knob("crisi").value = 1; fire(knob("crisi")); show(); };
-  pick("matura"); show();
-  G.HexArch = { ARCH };
-})(window);
+  $("archlist").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    for (const [k] of LEVERS) knob(k).value = TYPES[b.dataset.a][3][k];
+    fire("pop"); $("arch").open = false; $("archnow").focus();
+  };
+  $("archlev").oninput = e => { const k = e.target.id.slice(2); knob(k).value = e.target.value; fire(k); };
+  $("crisi").onclick = () => { knob("crisi").value = +knob("crisi").value < 1 ? 1 : CRISIS; fire("crisi"); };
+  $("knobs").addEventListener("input", show); $("kreset").addEventListener("click", show); show();
+})();

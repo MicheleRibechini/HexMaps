@@ -94,6 +94,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.43** (28 dic 2026): sezione *Società* in primo piano sotto i comandi della mappa: nomi brevi con spiegazione, *In crisi* come interruttore, leve a cursore. Boschi raccolti a macchie (manopola `clump`), compatti in media quanto quelli di oggi in Normandia e Berry, a parità di terra aperta: le mappe cambiano di proposito, riferimento della fotografia riscritto. Nelle zone grandi la scala mostra anche i livelli alti che si affinano.
 - **v0.42** (28 dic 2026): i livelli ancora in calcolo si vedono sulla scala a destra (il bordo dell'esagono si riempie e una luce gli gira attorno). *Ricostruisci di nuovo* sulla stessa zona riprende rilievo, clima e acque dalla mappa di prima se sono cambiate solo le leve della gente (tutte tranne `river`, `hand`, `low`, `sun`), con lo stesso risultato: `tests/parziale.py`. Le mappe non cambiano.
 - **v0.41** (28 dic 2026): sezione *Società*: sette tipi di società, più *In crisi* e quattro leve da regolare a mano (densità, quota urbana, tetto urbano, terra aperta). Con *Agraria matura*, la scelta di partenza, le mappe restano quelle della v0.40.
 - **v0.40** (28 dic 2026): soglia di nascita dei fiumi raddoppiata, da 4,3 a 8,6 km² a Siena (la manopola `river`), su tutta la mappa. Provata su 17 zone francesi. I fiumi cambiano di proposito: riferimento della fotografia riscritto.

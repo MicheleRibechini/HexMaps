@@ -81,7 +81,8 @@
     ["low", "Quanto si preferisce il basso", "per villaggi e terra aperta; 0 = non conta", 0.1],
     ["sun", "Quanto si preferisce il versante al sole", "per villaggi e terra aperta; 0 = non conta", 0.1],
     ["home", "Quanto conta il villaggio vicino", "terra aperta entro circa 1 km; 0 = non conta", 0.2],
-    ["meadow", "Quota di prato", "parte della terra aperta, nei punti bassi", 0.02], ["rough", "Landa in più dove è freddo o secco", "parte della terra aperta, nei punti alti", 0.05]
+    ["meadow", "Quota di prato", "parte della terra aperta, nei punti bassi", 0.02], ["rough", "Landa in più dove è freddo o secco", "parte della terra aperta, nei punti alti", 0.05],
+    ["clump", "Boschi raccolti", "0 = cella per cella, 1 = contano solo i dintorni", 0.1]
   ];
   $("knobs").innerHTML = KN.map(([k, name, help, step]) =>
     `<label for="k_${k}" title="${help}">${name}</label><input type="number" id="k_${k}" step="${step}" value="${KNOBS[k]}">`).join("");

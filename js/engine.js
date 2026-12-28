@@ -5,7 +5,7 @@
 function HM_ENGINE() {
   const E = HM_ENGINE_BASE(), land = HM_ENGINE_LAND(E), people = HM_ENGINE_PEOPLE(E), { topK, ramp } = E;
   // Manopole (pannello Debug). Valori predefiniti = regole come scritte; tutte ipotesi da tarare
-  const KNOBS = { town: 10, minTown: 2000, vil: 180, river: 8.6, hand: 3, roads: 1, open: 1, low: 0.4, sun: 0.6, home: 1.2, meadow: 0.18, rough: 0.5, pop: 1, urbc: 0.004, urbcap: 0.2, crisi: 1 };
+  const KNOBS = { town: 10, minTown: 2000, vil: 180, river: 8.6, hand: 3, roads: 1, open: 1, low: 0.4, sun: 0.6, home: 1.2, meadow: 0.18, rough: 0.5, clump: 0.3, pop: 1, urbc: 0.004, urbcap: 0.2, crisi: 1 };
 
   // COPERTURA: 1 campo, 2 frutteto, 3 prato, 4 landa, 5 bosco, 7 acqua, 8 roccia
   function cover(C) {

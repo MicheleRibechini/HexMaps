@@ -40,12 +40,17 @@ In **Ilvameer** si parte dal *Rilievo ombreggiato*, con i soli nomi inventati (I
 
 ## Scegliere la società
 
-Sezione **Società** nel pannello, vale dalla prossima ricostruzione. Il tipo di società cambia quanta gente c'è, quanta vive in città e quanta terra si apre; una società per mappa. Sotto il menu una breve descrizione con un esempio aiuta a scegliere.
+Sezione **Società** nel pannello, sotto i comandi della mappa. Dice chi abita la mappa: quanta gente c'è, quanta vive in città e quanta terra si apre. Una società per mappa, dalla prossima ricostruzione. La scheda mostra la scelta con la sua spiegazione; un clic la apre e fa vedere le altre.
 
-- **Agraria matura** (Europa 1300) è la scelta di partenza e dà le mappe di sempre.
-- Gli altri: cacciatori-raccoglitori, orticoltura itinerante, pastorale nomade, agricoltura di frontiera (alto medioevo), agraria irrigua intensiva, mercantile-urbana.
-- **In crisi** (peste, guerre) riduce la densità del 40%.
-- **Regola a mano le leve**: densità, quota urbana, tetto urbano e terra aperta. Cambiando un numero il menu diventa *Personalizzata*. I valori sono ipotesi, non misure.
+- **Cacciatori**: caccia e raccolta.
+- **Nomadi**: pastorizia nomade. Per ora conta solo quanta gente c'è, non dove il clima è adatto ai pascoli.
+- **Taglia e brucia**: orticoltura itinerante.
+- **Pionieri**: agricoltura di frontiera, l'Europa tra il 700 e il 1000.
+- **Mondo pieno**: agraria matura, l'Europa del Trecento. È la scelta di partenza.
+- **Mercanti**: mercantile urbana, Fiandre e Italia del nord.
+- **Dono del fiume**: agraria irrigua, Nilo e risaie.
+
+**In crisi** (peste, guerre, carestie) toglie quattro abitanti su dieci, con qualunque società. **Regola a mano** apre quattro cursori: se ne muovi uno la società diventa *Su misura*. I valori sono ipotesi, non misure.
 
 ## Scegliere la zona
 
@@ -57,7 +62,7 @@ Il calcolo gira in background e si vede mentre procede: il rilievo che arriva, i
 - **Vai al centro**: la casella centrale, al livello più basso che ha dati.
 - **Ricostruisci di nuovo** (si evidenzia se cambi la società o un valore in Debug) e **Scarta la mappa**. Se la zona è la stessa e cambi solo la società, rilievo, fiumi e laghi non si rifanno: si riprendono dalla mappa di prima, e il risultato è identico. Vale fino a L7 per tutta la mappa; da L8 in su per la zona intera, mentre i pezzi si rifanno. Sul telefono solo per zone piccole, per non riempire la memoria.
 
-Sulla scala a destra, un livello **ancora in calcolo** ha il bordo che si riempie con la parte fatta e una luce che gli gira attorno; il bordo spento vuol dire che aspetta il suo turno.
+Sulla scala a destra, un livello **ancora in calcolo** ha il bordo che si riempie con la parte fatta e una luce che gli gira attorno; il bordo spento vuol dire che aspetta il suo turno. Nelle zone grandi i livelli alti si vedono subito, ma i pezzi ne correggono le medie: finché dura, il loro bordo si riempie senza luce.
 
 La mappa racconta l'anno 1300, con gente e campi dedotti da clima e terreno. Le regole sono le stesse ovunque.
 
