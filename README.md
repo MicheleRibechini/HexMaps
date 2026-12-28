@@ -92,6 +92,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.40** (28 dic 2026): soglia di nascita dei fiumi raddoppiata, da 4,3 a 8,6 km² a Siena (la manopola `river`), su tutta la mappa. Provata su 17 zone francesi. I fiumi cambiano di proposito: riferimento della fotografia riscritto.
 - **v0.39** (28 dic 2026): nuova mappa *Elysion*, la Terra con il mare 25 m più alto, centrata sulla conca dell'Olimpo. Una mappa può ora alzare il mare ovunque senza tessere proprie. Il rilievo ombreggiato e gli altri sfondi riconoscono il mare con la stessa regola.
 - **v0.38** (28 dic 2026): nella mappa di Ilvameer anche OpenStreetMap, OpenTopoMap ed Esri mostrano il mare in Franconia, Ilva al suo posto e il mare dove stava l'Elba. Ricerca dei luoghi e forme fini di OpenStreetMap seguono l'isola. Sul rilievo restano solo i nomi inventati.
 - **v0.37** (28 dic 2026): si sceglie la mappa, *Terra di oggi* o *Ilvameer (ArPlagenn)*: la Terra con il mare di Ilvameer in Franconia, Ilva dentro il mare e nessuna Elba in Toscana. Cambiano solo le tessere del rilievo in `mondi/ilvameer/`; dove il rilievo è cambiato le forme di OpenStreetMap non si usano.

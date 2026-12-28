@@ -7,7 +7,7 @@ from comune import ROOT, browser, finish
 from fotografia import REF, cells, fp
 
 MUTANTI = [
-    ("engine.js", "river: 4.3", "river: 4.6", "soglia dei fiumi"),
+    ("engine.js", "river: 8.6", "river: 9.2", "soglia dei fiumi"),
     ("engine-land.js", "Math.min(1.6, Math.cbrt(flow[i]))", "1", "umido che segue il clima"),
     ("climate.js", "lapse: 5.5", "lapse: 6.5", "temperatura con la quota"),
     ("engine-people.js", "(op[i] ? 0.7 : 1.3);\n", "(op[i] ? 0.72 : 1.3);\n", "costo delle strade", "brest L8", (48.39, -4.49, 8)),
