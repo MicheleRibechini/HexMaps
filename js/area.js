@@ -44,7 +44,9 @@
     if (cm > 5000) return;
     const parts = [], open = new Uint8Array(C.w * C.h), R = Math.ceil(15000 / cm);
     lowParts(C, (comp, min, edge) => {
-      const km2 = comp.length * cm * cm / 1e6, dry = km2 <= 25000 && min > -600;
+      // un mondo con il mare piu' alto dice da se' quali conche restano asciutte: li' le misure di oggi non valgono
+      const km2 = comp.length * cm * cm / 1e6, i0 = comp[0], sure = D.dryAt(C.z, C.px0 + i0 % C.w, C.py0 + ((i0 / C.w) | 0)), dry = sure || km2 <= 25000 && min > -600;
+      if (sure) { parts.push([comp, dry]); return; }
       if (edge || km2 > 25000 || min < -600) for (const i of comp) open[i] = 1;
       if (!edge && comp.length >= 30 && km2 >= 500) parts.push([comp, dry]);
     });

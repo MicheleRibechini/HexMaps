@@ -32,8 +32,11 @@ Il primo menu in alto sceglie il mondo; la pagina si ricarica e la mappa ricostr
 
 - **Terra di oggi**: il rilievo com'è.
 - **Ilvameer (ArPlagenn)**: la mappa ufficiale dell'ambientazione. È la Terra di oggi con un cambiamento: l'Elba non è in Toscana, ma in un mare d'acqua dolce tra Würzburg, Rothenburg e Heilbronn. L'acqua sta a 125 m ed esce solo dal Meno; verso il Neckar resta una soglia di terra. Si ricostruisce come ogni altra zona.
+- **Elysion**: la Terra di oggi con il mare **25 m più alto**. Si parte dalla conca dell'Olimpo. Le quote si contano dal mare nuovo. La mappa è pronta, le regole no: la ricostruzione è ancora quella pre-industriale, uguale alle altre. Il mar Caspio si allarga come se fosse collegato: a questa quota è al limite.
 
-Si parte dal *Rilievo ombreggiato*, con i soli nomi inventati (Ilvameer, Freikap). Gli **altri sfondi** sono quelli di oggi, ritoccati: il mare al suo posto, l'immagine dell'Elba portata su Ilva, mare dove stava. Strade, confini e nomi restano quelli di oggi, anche sull'isola, e sulla riva si interrompono. La **ricerca** porta i luoghi dell'Elba su Ilva. Le **forme fini** di OpenStreetMap seguono l'isola; sulle sponde, dove il terreno è cambiato, non si usano. La profondità del mare non c'è: per il calcolo è una superficie piatta.
+In **Elysion** si parte da OpenStreetMap, per vedere le città di oggi. Gli sfondi sono quelli di oggi, con l'acqua colorata dove il mare sale; strade e nomi si interrompono sulla riva. Le conche chiuse (Qattara, mar Morto) restano asciutte.
+
+In **Ilvameer** si parte dal *Rilievo ombreggiato*, con i soli nomi inventati (Ilvameer, Freikap). Gli **altri sfondi** sono quelli di oggi, ritoccati: il mare al suo posto, l'immagine dell'Elba portata su Ilva, mare dove stava. Strade, confini e nomi restano quelli di oggi, anche sull'isola, e sulla riva si interrompono. La **ricerca** porta i luoghi dell'Elba su Ilva. Le **forme fini** di OpenStreetMap seguono l'isola; sulle sponde, dove il terreno è cambiato, non si usano. La profondità del mare non c'è: per il calcolo è una superficie piatta.
 
 ## Scegliere la zona
 

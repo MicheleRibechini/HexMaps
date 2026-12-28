@@ -2,7 +2,7 @@
 (function (G) {
   "use strict";
   const TERRARIUM = G.TERRARIUM_URL || "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
-  const world = G.HexWorld.world;
+  const world = G.HexWorld.world, RISE = world && world.rise || 0; // di quanto sale il mare
   // gradi e pixel del mondo a un certo zoom (proiezione Web Mercator)
   const lon2px = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
   const lat2py = (lat, z) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 256 * 2 ** z;
@@ -16,7 +16,7 @@
     const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const cx = new OffscreenCanvas(256, 256).getContext("2d", { willReadFrequently: true }); cx.drawImage(bm, 0, 0);
     const d = cx.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536);
-    for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+    for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768 - RISE;
     return o;
   }
   // un pezzo di una tessera piu' larga, ingrandito
@@ -30,6 +30,20 @@
     const k = z + "/" + x + "/" + y; if (cache.has(k)) return cache.get(k);
     const p = fetchTile(z, x, y); cache.set(k, p); if (cache.size > 400) cache.delete(cache.keys().next().value);
     p.catch(() => cache.delete(k)); return p;
+  }
+  // un punto (pixel allo zoom z) sta in una conca che resta asciutta anche con il mare piu' alto?
+  const DRY = (world && world.dry || []).map(([W, S, E, N]) => [lon2px(W, 0), lat2py(N, 0), lon2px(E, 0), lat2py(S, 0)]);
+  const dryAt = (z, px, py) => { const x = px / 2 ** z, y = py / 2 ** z; return DRY.some(b => x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3]); };
+  // dove c'e' il mare in una tessera d del rilievo: dice si' o no per colonna e riga. Il mare interno sta a una quota sola: qualche cella di terra ce l'ha
+  // per caso, quindi conta solo se anche le vicine sono piatte
+  function seaIn(d, z, x, y) {
+    const flat = i => Math.abs(d[i] - world.lake) < 0.003;
+    return (k, r) => {
+      const i = r * 256 + k; if (d[i] <= 0) return !dryAt(z, x * 256 + k, y * 256 + r);
+      if (!world || !world.lake || !flat(i)) return false; let n = 0;
+      for (let a = Math.max(0, r - 1); a <= Math.min(255, r + 1); a++) for (let b = Math.max(0, k - 1); b <= Math.min(255, k + 1); b++) n += flat(a * 256 + b);
+      return n > 3;
+    };
   }
   // il rilievo di un riquadro in gradi. onTile(griglia parziale, angolo del pezzo arrivato, quota fatta): il rilievo si disegna mentre arriva
   async function demGrid(z, W, S, E, N, onTile) {
@@ -63,7 +77,7 @@
   ];
   // un riquadro dove il rilievo e' cambiato
   function changed(S, W, N, E) {
-    if (!world) return false;
+    if (!world || !world.tiles.length) return false;
     const z = world.top, at = v => Math.floor(v / 256);
     for (let x = at(lon2px(W, z)); x <= at(lon2px(E, z)); x++) for (let y = at(lat2py(N, z)); y <= at(lat2py(S, z)); y++) if (world.has(z, x, y)) return true;
     return false;
@@ -86,5 +100,5 @@
     return (await forms(a[0], a[1], b[0], b[1])).map(e => ({ ...e, geometry: move(e.geometry), members: e.members && e.members.map(m => ({ ...m, geometry: move(m.geometry) })) }));
   }
 
-  G.HexData = { tile, demGrid, fine, source, settle, lon2px, lat2py, px2lon, py2lat };
+  G.HexData = { tile, demGrid, seaIn, dryAt, fine, source, settle, lon2px, lat2py, px2lon, py2lat };
 })(window);

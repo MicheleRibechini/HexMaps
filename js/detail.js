@@ -114,6 +114,7 @@
   }
   // la forma di OpenStreetMap corregge la classe del motore cl
   function applyCode(code, cl, near) {
+    if (cl == 9 && HexWorld.world) return cl; // dove il mare e' salito le case di oggi sono sott'acqua
     if (code < 20) return code;
     if (code == HOUSE) return near() ? 0 : cl;
     if (code == FARM) return cl >= 1 && cl <= 4 ? 0 : cl;

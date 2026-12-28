@@ -252,6 +252,14 @@ def worlds(b, url):
         if(x>=0&&y>=0&&x<r.width&&y<r.height)return [...t.getContext('2d').getImageData(x*256/r.width|0,y*256/r.height|0,1,1).data].slice(0,3).map(v=>v>200?1:0).join('')}return 'niente'}"""
     for name, la, lo, z, want in (("mare", 49.65, 9.6, 11, "001"), ("Ilva", 49.44, 9.86, 11, "100"), ("Ilva da vicino", 49.4171, 9.9268, 16, "100"), ("Rothenburg", 49.377, 10.179, 11, "010"), ("dove stava l'Elba", 42.77, 10.2, 11, "001")):
         J("([a,o,z])=>__hexmaps.map.setView([a,o],z,{animate:false})", [la, lo, z]); pg.wait_for_timeout(2500); v = J(pixel, [la, lo]); ok(f"Ilvameer, sfondo ritoccato: {name}", v == want, v)
+    pg = page(ctx, url + "?mappa=elysion"); J = pg.evaluate
+    ok("Elysion: si parte dalla conca dell'Olimpo", J("(()=>{const c=__hexmaps.map.getCenter();return Math.abs(c.lat-40.100922)<.01&&Math.abs(c.lng-22.496567)<.01})()"))
+    for name, la, lo, low, high in (("Salonicco, oggi a 5 m", 40.64, 22.93, .9, 1), ("centro della mappa", 40.100922, 22.496567, 0, .1), ("Qattara, conca chiusa", 29.5, 27.3, 0, .1)):
+        J("([a,o])=>__hexmaps.rebuild(a,o,5)", [la, lo]); finish(pg); v = J(wet); ok(f"Elysion, {name}: quota d'acqua", low <= v <= high, f"{v:.2f}")
+    for name, la, lo, want in (("Salonicco", 40.64, 22.93, "001"), ("Olimpo", 40.085, 22.36, "010"), ("Qattara", 29.5, 27.3, "010")):
+        J("([a,o])=>__hexmaps.map.setView([a,o],12,{animate:false})", [la, lo]); pg.wait_for_timeout(2500); v = J(pixel, [la, lo]); ok(f"Elysion, sfondo ritoccato: {name}", v == want, v)
+    link = J("location.href") + "#centro=40.64000,22.93000&zona=L5:0:0"; pg = page(ctx, "about:blank", 0); pg.goto(link); pg.wait_for_timeout(1500)
+    ok("il link a una zona vale anche in un mondo modificato", pg.evaluate("Math.abs(__hexmaps.map.getCenter().lat-40.64)<.05&&HexWorld.world.id=='elysion'"))
     ctx.close()
 
 

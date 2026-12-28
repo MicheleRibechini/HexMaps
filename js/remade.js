@@ -1,10 +1,11 @@
 // HexMaps: gli sfondi di oggi (OpenStreetMap, Esri...) su un mondo modificato. Le tessere si ritoccano nel browser, una alla volta: il mare nuovo prende
-// il colore dell'acqua di quello sfondo, l'isola spostata porta con se' la sua immagine, dove stava resta mare. Le altre tessere non si toccano.
+// il colore dell'acqua di quello sfondo; un'isola spostata porta con se' la sua immagine, e dove stava resta mare. Le tessere uguali non si toccano.
 (function () {
   "use strict";
   const HM = window.HM, { D } = HM, { world } = HexWorld;
   if (!world) return;
-  const { moved, bounds } = world, SIDE = 256, FULL = 1, FADE = 1; // km attorno all'isola: interi, poi in dissolvenza
+  const { moved, bounds, rise } = world, SIDE = 256, FULL = 1, FADE = 1; // km attorno all'isola: interi, poi in dissolvenza
+  const COAST = 8; // m sotto il mare di oggi: fin li' si colora lo stesso, perche' polder e lagune oggi sono terra
   // un riquadro [ovest, sud, est, nord] in pixel del mondo, e la distanza da li' (0 dentro)
   const pixels = ([W, S, E, N], z) => ({ x0: D.lon2px(W, z), x1: D.lon2px(E, z), y0: D.lat2py(N, z), y1: D.lat2py(S, z), km: 2 ** z * SIDE / 40075 / Math.cos((S + N) / 2 * Math.PI / 180) });
   const away = (b, x, y) => Math.hypot(Math.max(b.x0 - x, x - b.x1, 0), Math.max(b.y0 - y, y - b.y1, 0)) / b.km;
@@ -29,18 +30,17 @@
         const d = cx.getImageData(at(px), at(py), 16, 16).data; return [0, 1, 2].map(k => [...d].filter((_, i) => i % 4 == k).sort((a, b) => a - b)[128]);
       })().catch(e => { this._sea = null; throw e; });
     },
-    // il mare nuovo e quello dove stava l'isola, in una tessera sola trasparente. Oltre lo zoom delle tessere cambiate si ingrandisce l'ultima
+    // il mare che oggi non c'e', in una tessera trasparente: null se non ce n'e'. Oltre lo zoom del rilievo si ingrandisce l'ultima
     async water(z, x, y) {
-      const up = Math.max(0, z - world.top), f = 2 ** up, zt = z - up, X = x >> up, Y = y >> up, lake = pixels(bounds, zt), home = pixels(moved.box, zt);
-      const [d, rgb] = await Promise.all([D.tile(zt, X, Y), this.sea()]), inLake = meets(lake, X, Y, 0), flat = i => Math.abs(d[i] - world.lake) < 0.003;
-      // qualche cella di terra sta per caso alla stessa quota: il mare e' dove anche le vicine sono piatte
-      const wet = (k, r) => {
-        if (!flat(r * SIDE + k)) return 0; let n = 0;
-        for (let a = Math.max(0, r - 1); a <= Math.min(SIDE - 1, r + 1); a++) for (let b = Math.max(0, k - 1); b <= Math.min(SIDE - 1, k + 1); b++) n += flat(a * SIDE + b);
-        return n > 3 ? 1 : 0;
+      const up = Math.max(0, z - world.top), f = 2 ** up, zt = z - up, X = x >> up, Y = y >> up, d = await D.tile(zt, X, Y), sea = D.seaIn(d, zt, X, Y);
+      const lake = bounds && pixels(bounds, zt), home = moved && pixels(moved.box, zt); let any = false;
+      const fresh = (k, r) => {
+        const e = d[r * SIDE + k]; if (rise) return e > -rise - COAST && sea(k, r) ? 1 : 0;
+        return e > 0.3 ? !away(lake, X * SIDE + k, Y * SIDE + r) && sea(k, r) ? 1 : 0 : solid(away(home, X * SIDE + k, Y * SIDE + r));
       };
-      const m = mask(rgb, (k, r) => inLake && !away(lake, X * SIDE + k, Y * SIDE + r) ? wet(k, r) : d[r * SIDE + k] > 0.3 ? 0 : solid(away(home, X * SIDE + k, Y * SIDE + r)));
-      return cx => cx.drawImage(m, (x % f) * SIDE / f, (y % f) * SIDE / f, SIDE / f, SIDE / f, 0, 0, SIDE, SIDE);
+      const m = mask([0, 0, 0], (k, r) => { const a = fresh(k, r); any = any || a > 0; return a; }); if (!any) return null;
+      const cx = m.getContext("2d"); cx.globalCompositeOperation = "source-in"; cx.fillStyle = `rgb(${await this.sea()})`; cx.fillRect(0, 0, SIDE, SIDE);
+      return to => to.drawImage(m, (x % f) * SIDE / f, (y % f) * SIDE / f, SIDE / f, SIDE / f, 0, 0, SIDE, SIDE);
     },
     // l'isola: le stesse tessere di oggi, prese dov'e' davvero e portate nel posto nuovo
     async island(z, x, y, place) {
@@ -51,11 +51,11 @@
       cx.globalCompositeOperation = "destination-in"; cx.drawImage(mask([0, 0, 0], (a, b) => solid(away(place, x * SIDE + a, y * SIDE + b))), 0, 0); return c;
     },
     createTile(co, done) {
-      const { x, y, z } = co, place = pixels(moved.now, z), here = meets(place, x, y, FULL + FADE);
-      if (!here && !meets(pixels(bounds, z), x, y, 0) && !meets(pixels(moved.box, z), x, y, FULL + FADE)) return L.TileLayer.prototype.createTile.call(this, co, done);
+      const { x, y, z } = co, place = moved && pixels(moved.now, z), here = moved && meets(place, x, y, FULL + FADE);
+      if (!rise && !here && !meets(pixels(bounds, z), x, y, 0) && !meets(pixels(moved.box, z), x, y, FULL + FADE)) return L.TileLayer.prototype.createTile.call(this, co, done);
       const c = canvas(), cx = c.getContext("2d");
       Promise.all([load(this.address(z, x, y)), this.water(z, x, y), here ? this.island(z, x, y, place) : null]).then(([base, water, isle]) => {
-        cx.drawImage(base, 0, 0, SIDE, SIDE); water(cx); if (isle) cx.drawImage(isle, 0, 0); done(null, c);
+        cx.drawImage(base, 0, 0, SIDE, SIDE); if (water) water(cx); if (isle) cx.drawImage(isle, 0, 0); done(null, c);
       }).catch(e => done(e, c));
       return c;
     }

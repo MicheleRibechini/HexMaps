@@ -1,11 +1,19 @@
-// Altre mappe oltre alla Terra di oggi: la Terra con qualche tessera del rilievo cambiata. Le tessere cambiate stanno in mondi/<nome>/ con lo stesso
-// formato e gli stessi indirizzi di Terrarium; tutte le altre si scaricano come sempre. La mappa si sceglie con ?mappa=<nome> nell'indirizzo.
+// Altre mappe oltre alla Terra di oggi, scelte con ?mappa=<nome> nell'indirizzo. Una mappa cambia il rilievo in uno o due modi:
+// - tiles: qualche tessera e' sostituita da quelle in mondi/<nome>/, stesso formato e stessi indirizzi di Terrarium; le altre si scaricano come sempre;
+// - rise: il mare sale di tanti metri ovunque. Non servono tessere: a ogni quota si toglie rise, quindi lo zero e' il mare nuovo.
+// Il resto (view, base, places, sea, openSea, dry) serve solo a mostrarla.
 (function (G) {
   "use strict";
   // tiles: per ogni zoom, terne [x, prima y, ultima y] delle tessere cambiate. lake: quota dell'acqua del mare interno, piatto nel rilievo
   const WORLDS = {
+    elysion: {
+      name: "Elysion", view: [40.100922, 22.496567, 10], rise: 25, base: "osm", openSea: [39.4, 24.6], places: [], // il centro e' nella conca dell'Olimpo
+      // conche sotto la quota nuova ma senza passaggio verso il mare: restano asciutte. Qattara, chott tunisini, mar Morto, Dancalia, Turpan, lago Eyre
+      dry: [[25, 28.5, 29.5, 30.6], [5.5, 33.5, 8.4, 34.8], [35.3, 30.4, 35.8, 33.1], [39.8, 13.3, 41.1, 14.8], [87.8, 42.2, 90.6, 43.4], [136, -31.4, 140.6, -26]],
+      tiles: []
+    },
     ilvameer: {
-      name: "Ilvameer (ArPlagenn)", view: [49.45, 9.9, 9], lake: 125,
+      name: "Ilvameer (ArPlagenn)", view: [49.45, 9.9, 9], base: "relief", lake: 125,
       places: [["Freikap", 49.4171, 9.9268]], // solo i nomi inventati: gli altri li hanno gia' gli sfondi
       bounds: [9.0, 49.05, 10.45, 50.0], openSea: [42.66, 9.85], // riquadro del mare interno; un punto di mare aperto, per il colore dell'acqua
       // l'isola spostata: il suo riquadro nella Terra di oggi, e un punto (Capoliveri) prima e dopo. La grandezza vera resta uguale
@@ -44,7 +52,7 @@
     world.dir = new URL(`mondi/${id}`, home).href;
     const sets = world.tiles.map(t => { const s = new Set(); for (let i = 0; i < t.length; i += 3) for (let y = t[i + 1]; y <= t[i + 2]; y++) s.add(t[i] + "/" + y); return s; });
     world.has = (z, x, y) => !!sets[z] && sets[z].has(x + "/" + y);
-    world.top = sets.length - 1; // oltre questo zoom le tessere cambiate non ci sono: si ingrandisce l'ultima
+    world.top = sets.length ? sets.length - 1 : 15; // oltre questo zoom il rilievo del mondo non c'e': si ingrandisce l'ultimo
   }
   G.HexWorld = { WORLDS, world };
 })(typeof window == "undefined" ? self : window);

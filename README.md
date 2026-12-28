@@ -19,7 +19,7 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/engine-land.js` | motore, terra: pulizia del rilievo, pendenze, acque |
 | `js/engine-people.js` | motore, gente: popolazione, insediamenti, apertura della terra, strade |
 | `js/engine.js` | motore, regia: coperture, costruito, ordine dei passi, manopole (`KNOBS`). I quattro file si uniscono in un testo solo (`engineSource`) che gira in un Web Worker |
-| `js/worlds.js` | le mappe oltre alla Terra di oggi: nome, luoghi, elenco delle tessere del rilievo cambiate (in `mondi/`) |
+| `js/worlds.js` | le mappe oltre alla Terra di oggi: nome, vista, luoghi; elenco delle tessere del rilievo cambiate (in `mondi/`) o metri di cui sale il mare |
 | `js/data.js` | rilievo Terrarium e domande a Overpass |
 | `js/area.js` | l'area da calcolare: rilievo, clima, conche, fiumi che entrano da fuori (`loadArea`) |
 | `js/climate.js` | clima stimato da latitudine, quota e strada del vento |
@@ -92,6 +92,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.39** (28 dic 2026): nuova mappa *Elysion*, la Terra con il mare 25 m più alto, centrata sulla conca dell'Olimpo. Una mappa può ora alzare il mare ovunque senza tessere proprie. Il rilievo ombreggiato e gli altri sfondi riconoscono il mare con la stessa regola.
 - **v0.38** (28 dic 2026): nella mappa di Ilvameer anche OpenStreetMap, OpenTopoMap ed Esri mostrano il mare in Franconia, Ilva al suo posto e il mare dove stava l'Elba. Ricerca dei luoghi e forme fini di OpenStreetMap seguono l'isola. Sul rilievo restano solo i nomi inventati.
 - **v0.37** (28 dic 2026): si sceglie la mappa, *Terra di oggi* o *Ilvameer (ArPlagenn)*: la Terra con il mare di Ilvameer in Franconia, Ilva dentro il mare e nessuna Elba in Toscana. Cambiano solo le tessere del rilievo in `mondi/ilvameer/`; dove il rilievo è cambiato le forme di OpenStreetMap non si usano.
 - **v0.36** (23 dic 2026): un livello solo in ogni modalità, la mappa cambia sempre; sulla scala sono colorati i livelli che da quello zoom si vedono, grigi gli altri. Modalità in basso al centro, Alt + rotella per cambiarle; *Cartografo* si chiama *Ricostruisci*. Immagini PNG in due modi: *Schermata* (sfondo compreso, senza comandi) e *Solo mappa* (fondo trasparente, ritagliata). Fiumi: nelle conche del rilievo l'acqua segue il fondovalle vero (percorso di minor costo, come `r.watershed` di GRASS) e non taglia più dritto. Misurato su 18 zone francesi contro i fiumi di oggi (BD CARTO, IGN, Licence Ouverte 2.0): dei tratti larghi oltre 15 m la mappa ne ritrova entro 200 m il 93% in collina e montagna (prima 90%) e il 74% in pianura (prima 67%).
