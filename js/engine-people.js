@@ -16,10 +16,11 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, sortIdx, topK, gauss, distT, inter
     // vale il doppio: il fiume porta acqua e limo ogni anno
     const heat = i => ramp(warm[i], 3, 12) * (1 - 0.6 * ramp(warm[i], 18, 26)), cap = new Float32Array(N);
     for (let i = 0; i < N; i++) if (land[i])
-      cap[i] = PMAX * (wet[i] && arid[i] < 0.5 ? 2 * ramp(warm[i], 3, 12) : farmable(i) * heat(i)) * Math.exp(-((slope[i] / 12) ** 2));
+      cap[i] = PMAX * K.pop * K.crisi * (wet[i] && arid[i] < 0.5 ? 2 * ramp(warm[i], 3, 12) : farmable(i) * heat(i)) * Math.exp(-((slope[i] / 12) ** 2));
     const near = gauss(cap, W, H, Math.max(1, 3000 / cm)); // la gente dei dintorni (3 km), non della cella
     let all = 0, urban = 0;
-    for (let i = 0; i < N; i++) if (land[i]) { all += cap[i] * ckm; urban += cap[i] * ckm * Math.min(0.2, 0.004 * near[i]); }
+    for (let i = 0; i < N; i++) if (land[i]) { all += cap[i] * ckm; urban += cap[i] * ckm * Math.min(K.urbcap, K.urbc * near[i]); }
+    if (K.pop != 1 || K.crisi != 1 || K.urbc != 0.004 || K.urbcap != 0.2 || K.open != 1) log(`Società: densità × ${+(K.pop * K.crisi).toFixed(3)}, quota urbana ${+(K.urbc * 100).toFixed(2)}% della densità (tetto ${Math.round(K.urbcap * 100)}%), terra aperta × ${K.open}`);
     const dMean = nland ? all / (nland * ckm) : 0, uMean = all ? 100 * urban / all : 0;
     S.T = { ...T, d: Math.round(dMean * 10) / 10, u: Math.round(uMean) };
     log(`Popolazione da clima e terreno: ${S.T.d.toLocaleString("it")} abitanti per km², ${S.T.u}% in città`);

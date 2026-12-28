@@ -44,6 +44,7 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/export.js` | immagini PNG (schermata, solo mappa), SVG, GeoJSON |
 | `js/zone.js` | la zona da ricostruire: scelta, Ricostruisci e Annulla, menu del clic destro, link a una zona |
 | `js/panel.js` | pannello: passi, colori, segni, Debug |
+| `js/archetypes.js` | sezione Società: tipi di società e leve |
 | `js/card.js` | scheda di una casella, e la riga accanto al mouse |
 | `js/cursor.js` | scala dei livelli, modalità del cursore, tastiera, rotella, inquadrature |
 | `js/app.js` | avvio, versione, guida |
@@ -92,6 +93,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.41** (28 dic 2026): sezione *Società*: sette tipi di società, più *In crisi* e quattro leve da regolare a mano (densità, quota urbana, tetto urbano, terra aperta). Con *Agraria matura*, la scelta di partenza, le mappe restano quelle della v0.40.
 - **v0.40** (28 dic 2026): soglia di nascita dei fiumi raddoppiata, da 4,3 a 8,6 km² a Siena (la manopola `river`), su tutta la mappa. Provata su 17 zone francesi. I fiumi cambiano di proposito: riferimento della fotografia riscritto.
 - **v0.39** (28 dic 2026): nuova mappa *Elysion*, la Terra con il mare 25 m più alto, centrata sulla conca dell'Olimpo. Una mappa può ora alzare il mare ovunque senza tessere proprie. Il rilievo ombreggiato e gli altri sfondi riconoscono il mare con la stessa regola.
 - **v0.38** (28 dic 2026): nella mappa di Ilvameer anche OpenStreetMap, OpenTopoMap ed Esri mostrano il mare in Franconia, Ilva al suo posto e il mare dove stava l'Elba. Ricerca dei luoghi e forme fini di OpenStreetMap seguono l'isola. Sul rilievo restano solo i nomi inventati.

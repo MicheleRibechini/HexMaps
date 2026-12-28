@@ -76,6 +76,8 @@
     ["vil", "Abitanti medi per villaggio", "", 10], ["river", "Bacino per far nascere un corso d'acqua (km²)", "", 0.1],
     ["hand", "Umido: altezza massima sul fiume (m)", "", 0.5], ["roads", "Moltiplicatore delle strade", "quota di collegamenti che diventano strade", 0.1],
     ["open", "Moltiplicatore della terra aperta", "più alto, meno bosco", 0.05],
+    ["pop", "Società: moltiplicatore della densità", "1 = Europa 1300 (55 ab/km² dove niente frena)", 0.01], ["urbc", "Società: quota urbana per ab/km²", "0,004 = 0,4% della densità", 0.001],
+    ["urbcap", "Società: tetto della quota urbana", "0,2 = 20%", 0.05], ["crisi", "Società: fattore di crisi", "1 = nessuna; 0,6 = dopo peste o guerre", 0.05],
     ["low", "Quanto si preferisce il basso", "per villaggi e terra aperta; 0 = non conta", 0.1],
     ["sun", "Quanto si preferisce il versante al sole", "per villaggi e terra aperta; 0 = non conta", 0.1],
     ["home", "Quanto conta il villaggio vicino", "terra aperta entro circa 1 km; 0 = non conta", 0.2],

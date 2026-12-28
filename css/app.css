@@ -114,7 +114,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .more{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
 .more summary{cursor:pointer;color:var(--mut);font-size:15px;list-style:none}
 .more summary::before{content:"+ ";}
-.more[open] summary::before{content:"– "}
+.more[open]>summary::before{content:"– "}
 
 /* barra in alto: ricerca, viaggio, sfondo */
 #top{
@@ -242,8 +242,11 @@ body.leaflet-dragging #map{cursor:grabbing}
 #debug table{width:100%;border-collapse:collapse;font-size:13px}
 #debug td,#debug th{text-align:right;padding:3px 4px;border-bottom:1px solid var(--line);font-weight:500}
 #debug th{color:var(--mut)}
-#debug .g2k{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center}
-#debug .g2k label{margin:0}
+#debug .g2k,#soc .g2k{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center}
+#debug .g2k label,#soc .g2k label{margin:0}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}
+label.chk input{width:auto;margin:0}
+#soc .more{margin:12px 0;padding-top:8px}
 #kreset{margin-top:10px;width:100%}
 #dbgclose{position:sticky;top:10px;float:right;width:34px;min-height:34px;padding:0;margin-top:10px;z-index:1}
 #resbar .go2{margin:0 0 8px}

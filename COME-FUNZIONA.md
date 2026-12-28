@@ -38,6 +38,15 @@ In **Elysion** si parte da OpenStreetMap, per vedere le città di oggi. Gli sfon
 
 In **Ilvameer** si parte dal *Rilievo ombreggiato*, con i soli nomi inventati (Ilvameer, Freikap). Gli **altri sfondi** sono quelli di oggi, ritoccati: il mare al suo posto, l'immagine dell'Elba portata su Ilva, mare dove stava. Strade, confini e nomi restano quelli di oggi, anche sull'isola, e sulla riva si interrompono. La **ricerca** porta i luoghi dell'Elba su Ilva. Le **forme fini** di OpenStreetMap seguono l'isola; sulle sponde, dove il terreno è cambiato, non si usano. La profondità del mare non c'è: per il calcolo è una superficie piatta.
 
+## Scegliere la società
+
+Sezione **Società** nel pannello, vale dalla prossima ricostruzione. Il tipo di società cambia quanta gente c'è, quanta vive in città e quanta terra si apre; una società per mappa. Sotto il menu una breve descrizione con un esempio aiuta a scegliere.
+
+- **Agraria matura** (Europa 1300) è la scelta di partenza e dà le mappe di sempre.
+- Gli altri: cacciatori-raccoglitori, orticoltura itinerante, pastorale nomade, agricoltura di frontiera (alto medioevo), agraria irrigua intensiva, mercantile-urbana.
+- **In crisi** (peste, guerre) riduce la densità del 40%.
+- **Regola a mano le leve**: densità, quota urbana, tetto urbano e terra aperta. Cambiando un numero il menu diventa *Personalizzata*. I valori sono ipotesi, non misure.
+
 ## Scegliere la zona
 
 In Ricostruisci, sotto il puntatore compare la zona che verrebbe ricostruita, da L1 a L10: il contorno frastagliato è l'area vera dei suoi 25 figli. Il punto scelto diventa il centro della griglia. Il pulsante ⬡ mostra la griglia intera. La L10 si può ricostruire, ma a quella scala il rilievo dice poco: le regole sono pensate per regioni.
