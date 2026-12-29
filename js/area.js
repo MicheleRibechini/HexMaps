@@ -1,9 +1,8 @@
 // L'area da ricostruire: rilievo, clima, conche sotto il livello del mare, fiumi che entrano da fuori. E' l'input del motore (loadArea).
 (function (G) {
   "use strict";
-  const D = G.HexData, { tile, demGrid, lon2px, lat2py, px2lon, py2lat } = D;
+  const D = G.HexData, { tile, demGrid, lon2px, lat2py, px2lon, py2lat, cellSize } = D;
   const LATMAX = 85; // le tessere finiscono a 85,05 gradi
-  const cellSize = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z; // lato di una cella in metri
   // le celle di una griglia g entro R celle da (r0, c0): si ferma e dice true appena test(cella, riga, colonna) e' vero
   function someNear(g, r0, c0, R, test) {
     for (let r = Math.max(0, r0 - R); r <= Math.min(g.h - 1, r0 + R); r++)
@@ -156,7 +155,7 @@
   // (acc, km²), dove scola (recv), mare (sea), conche (low), centri, strade. Cosi' due pezzi vicini ricevono le stesse cose e
   // si toccano senza strappi, e il fiume che arriva da lontano ha tutta la sua acqua
   function inherit(A, g, P) {
-    const f = 2 ** (g.z - P.z), at = (r, c) => [(P.py0 + r + 0.5) * f - g.py0, (P.px0 + c + 0.5) * f - g.px0], cell = 156543.034 * Math.cos(A.lat * Math.PI / 180) / 2 ** P.z;
+    const f = 2 ** (g.z - P.z), at = (r, c) => [(P.py0 + r + 0.5) * f - g.py0, (P.px0 + c + 0.5) * f - g.px0], cell = cellSize(A.lat, P.z);
     const row = i => Math.floor((g.py0 + ((i / g.w) | 0) + 0.5) / f) - P.py0, col = i => Math.floor((g.px0 + i % g.w + 0.5) / f) - P.px0;
     // sotto 0,3 m: mare solo dove lo e' anche per l'area grande, se no terra bassa (o conca chiusa)
     lowParts(g, comp => {

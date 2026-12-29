@@ -41,7 +41,7 @@
     const { dem, w: W } = G, x0 = Math.max(0, tx), y0 = Math.max(0, ty), x1 = Math.min(W, tx + n), y1 = Math.min(G.h, ty + n);
     const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
     const x = cv.getContext("2d"), im = x.createImageData(w, h), d = im.data;
-    const cm = 156543.034 * Math.cos(D.py2lat(G.py0 + G.h / 2, G.z) * Math.PI / 180) / 2 ** G.z;
+    const cm = D.cellSize(D.py2lat(G.py0 + G.h / 2, G.z), G.z);
     for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) {
       const e = dem[r * W + c], sh = Math.max(-1, Math.min(1, (e - dem[Math.max(y0, r - 1) * W + Math.max(x0, c - 1)]) / cm * 2));
       const o = ((r - y0) * w + c - x0) * 4;

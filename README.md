@@ -26,7 +26,7 @@ Pagina statica: script classici su `window.HM`, senza moduli ES, perché la pagi
 | `js/classes.js` | classi di copertura e terreno, usate dalla pagina e dai Web Worker |
 | `js/core.js` | stato (`st`), mappa Leaflet, livelli, geometria delle caselle |
 | `js/palette.js` | tavolozze per quota, grigi, inchiostri, filtro seppia, colore di una casella |
-| `js/ways.js` | le Vie: quanto è facile passare da una casella alla vicina |
+| `js/ways.js` | le Vie: dove il passaggio tra due caselle smentisce le caselle |
 | `js/shapes.js` | le forme della mappa, descritte una volta sola: simboli, trame, fiumi, strade, pendenze, scena |
 | `js/brushes.js` | i due pennelli che le dipingono: canvas (schermo) e SVG (export) |
 | `js/draw.js` | disegno sullo schermo: caselle in vista, griglia, sagoma del mouse, attesa, percorso |
@@ -95,6 +95,7 @@ Serve Python; per le prove anche `py -m pip install playwright` e il browser Edg
 
 Ogni build ha un numero (in alto nel pannello) e un tag git `vX.Y`. Qui cosa è cambiato, non come funziona oggi.
 
+- **v0.45** (29 dic 2026): le **Vie** segnano solo dove il passaggio smentisce le due caselle, *Sbarrata* o *Varco*, e sono accese. Società in ordine di densità, con il numero in evidenza. Quarta Manutenzione: calcoli ripetuti in un posto solo, due prove in più, scheda delle caselle di bordo corretta. Le mappe non cambiano.
 - **v0.44** (29 dic 2026): **Vie** (in prova), segno nuovo in *Linee e segni*, spento all'avvio. Dice dove si passa veloci e dove ostacolati, verso per verso, da boschi, pendii, fiumi e laghi, con la media delle caselle del livello sotto. Società da sette a dieci, in ordine di tempo e con le date: *Lumi e aratri*, *Ciminiere*, *Città infinita*; *Mondo pieno* diventa *Campi e campanili*. Le mappe di partenza non cambiano.
 - **v0.43** (28 dic 2026): sezione *Società* in primo piano sotto i comandi della mappa: nomi brevi con spiegazione, *In crisi* come interruttore, leve a cursore. Boschi raccolti a macchie (manopola `clump`), compatti in media quanto quelli di oggi in Normandia e Berry, a parità di terra aperta: le mappe cambiano di proposito, riferimento della fotografia riscritto. Nelle zone grandi la scala mostra anche i livelli alti che si affinano.
 - **v0.42** (28 dic 2026): i livelli ancora in calcolo si vedono sulla scala a destra (il bordo dell'esagono si riempie e una luce gli gira attorno). *Ricostruisci di nuovo* sulla stessa zona riprende rilievo, clima e acque dalla mappa di prima se sono cambiate solo le leve della gente (tutte tranne `river`, `hand`, `low`, `sun`), con lo stesso risultato: `tests/parziale.py`. Le mappe non cambiano.

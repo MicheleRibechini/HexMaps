@@ -12,7 +12,7 @@
       const cv = document.createElement("canvas"); cv.width = cv.height = 256;
       D.tile(Math.min(co.z, 15), co.x, co.y).then(d => {
         const x = cv.getContext("2d"), im = x.createImageData(256, 256), z0 = Math.min(co.z, 15), sea = D.seaIn(d, z0, co.x, co.y);
-        const cm = 156543.034 * Math.cos(D.py2lat((co.y + .5) * 256, co.z) * Math.PI / 180) / 2 ** co.z;
+        const cm = D.cellSize(D.py2lat((co.y + .5) * 256, co.z), co.z);
         for (let r = 0; r < 256; r++) for (let c = 0; c < 256; c++) {
           const i = r * 256 + c, z = d[i], gx = (d[r * 256 + Math.min(255, c + 1)] - d[r * 256 + Math.max(0, c - 1)]) / (2 * cm) * 3;
           const gy = (d[Math.min(255, r + 1) * 256 + c] - d[Math.max(0, r - 1) * 256 + c]) / (2 * cm) * 3;

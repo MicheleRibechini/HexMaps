@@ -32,7 +32,7 @@
     out.push(muted("Copertura"), ...top.map(line)); if (!own) return out.join("<br>");
     out.push(`${muted("Elementi")} ${h.road ? ROADN[h.road] : "nessuno"}`, `Marcia: <b>${PACE[h.pace][0]}</b>`);
     out.push(`Fiume: ${river(h)}`, `Abitanti nei centri: ${people(h)}`);
-    if (st.show.ways) out.push(muted("Vie") + " " + (waysOf(L, h).join("<br>") || "tutte normali"));
+    if (st.show.ways) out.push(muted("Vie") + " " + (waysOf(L, h).join("<br>") || "come dicono le caselle"));
     if (h.rel) out.push(small("Valori dalla media delle 25 caselle sotto."));
     return out.join("<br>");
   }

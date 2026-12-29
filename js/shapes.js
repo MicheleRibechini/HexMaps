@@ -3,7 +3,7 @@
 // Il pennello (M) porta con se' solo lo spazio: pixel dello schermo oppure metri della griglia. Misure e colori stanno qui, in frazioni della casella.
 (function () {
   "use strict";
-  const HM = window.HM, { H, st, COV, isWater, settle, mono, ink, hexColor, paintWays } = HM;
+  const HM = window.HM, { H, st, COV, isWater, settle, mono, ink, hexColor, fullOf, paintWays } = HM;
 
   const byElev = () => st.color == "elev"; // colore = quota: sopra vanno i simboli delle coperture e l'acqua
   // Un percorso e' una lista di comandi: ["M",x,y] ["L",x,y] ["Q",cx,cy,x,y] ["O",x,y,r] (cerchio) ["R",x,y,larg,alt] ["Z"];
@@ -251,8 +251,7 @@
   function slopeEdges(M, L, lvd) {
     const d = H.lv(L).dist, out = [], all = lvd.all || lvd.hexes;
     // niente pendenze con l'acqua (mare e laghi non hanno una quota di terra) ne' con caselle parziali al bordo della zona (media falsata)
-    const ns = lvd.hexes.map(h => h.n || 0).sort((a, b) => a - b), full = 0.6 * (ns[Math.floor(ns.length * 0.75)] || 0);
-    const skip = h => (h.cnt[7] + h.cnt[9]) / (h.n || 1) >= 0.3 || h.n < full;
+    const full = fullOf(lvd.hexes), skip = h => (h.cnt[7] + h.cnt[9]) / (h.n || 1) >= 0.3 || h.n < full;
     for (const h of lvd.hexes) {
       if (!M.on(L, h) || skip(h)) continue;
       H.EDGE_NB.forEach(([dq, dr], k) => {
@@ -290,8 +289,8 @@
   // riv = fiumi casella per casella, solo dove si vedono i simboli (altrimenti linee da centro a centro)
   function paintScene(M, L, lvd, vis) {
     const px = M.px(L), plain = byElev(), icons = px >= ICON_MIN, segs = st.show.rivers ? riverSegs(M, L, lvd, M.thr(L)) : [];
-    const ways = st.show.ways && px >= ICON_MIN; // le Vie contano gia' i pendii e stanno sugli stessi lati: al posto delle pendenze
-    const edges = st.show.slope && !ways && (plain || st.color == "cov") && px >= 10 ? slopeEdges(M, L, lvd) : [], riv = plain && icons ? riverPieces(M, L, segs) : null;
+    const ways = st.show.ways && px >= ICON_MIN;
+    const edges = st.show.slope && (plain || st.color == "cov") && px >= 10 ? slopeEdges(M, L, lvd) : [], riv = plain && icons ? riverPieces(M, L, segs) : null;
     if (plain) { waterFill(M, L, vis.filter(isWater)); if (icons) paintIcons(M, lvd, L, riv); else M.dots(L, vis); }
     if (px < 1.5) return; // da cosi' lontano le linee coprirebbero tutto
     paintSlopes(M, L, edges); paintRivers(M, L, segs, riv);

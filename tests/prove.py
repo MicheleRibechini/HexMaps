@@ -88,6 +88,9 @@ def desktop(b, url):
     J("document.getElementById('how').click()"); pg.wait_for_timeout(600); ok("la guida si carica", J("document.querySelectorAll('#howto h2').length") > 3); shot("guida"); J("document.getElementById('howclose').click()")
     for i in range(8): J("i=>__hexmaps.setStep(i)", i)
     ok("gli otto passi si aprono", st("step") == 7)
+    # societa' in ordine di gente
+    pops = J("[...document.querySelectorAll('#archlist button')].map(b=>{b.click();return+document.getElementById('k_pop').value})")
+    J("document.querySelector('#archlist [data-a=matura]').click()"); ok("società dalla meno alla più fitta", len(pops) == 10 and pops == sorted(pops), str(pops))
     # viaggio
     J("()=>{const s=__hexmaps.st,h=s.res.lv[3].hexes.filter(h=>h.pace!='ostacolo');__hexmaps.setL(3);s.trip.pts=[h[0],h[h.length-1]].map(h=>({ll:__hexmaps.H.center(3,h.q,h.r),name:'x'}));__hexmaps.trip()}"); pg.wait_for_timeout(200)
     ok("percorso sulle caselle", J("__hexmaps.st.route.legs[0].kind") == "storica" and J("__hexmaps.st.route.legs[0].hours") > 0, J("document.getElementById('routeinfo').innerText").replace("\n", " ")[:90]); shot("viaggio"); J("document.getElementById('tclose').click()")
@@ -113,6 +116,8 @@ def desktop(b, url):
     pg.wait_for_timeout(700); ok("il luogo scelto apre la sua scheda", "<img" in popup() and not J("window.__xss")); ctx.close()
 
 
+WAYS = """()=>{const W=HM.waysOf,out=[0,0,0];for(const [L,l] of Object.entries(HM.st.res.lv))if(L<HM.st.res.Lsel)for(const h of l.hexes.slice(0,2000)){
+  const hard=(h.cnt[5]+h.cnt[7]+h.cnt[8])/(h.n||1);out[0]+=6;for(const t of W(+L,h)){out[1]++;if(t.startsWith('Sbarrata')&&hard>=.5)out[2]++}}return out}"""
 SCALE = """()=>{const M=__hexmaps,out=[];for(const m of ['explore','carto','inspect']){HM.setMode(m);const [lo,hi]=HM.shownLevels();for(let l=1;l<=10;l++){M.setL(l);HM.redraw();
 const b=document.querySelector(`#levels [data-l="${l}"]`),has=b.classList.contains('has'),sees=HM.curLevel()==l;if(has!=sees||has!=(l>=lo&&l<=hi))out.push(m+' L'+l+' colorato '+has+' visto '+sees)}}return out}"""
 APART = """()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),a=q('#modes'),b=q('#legend'),m=q('#map');return Math.abs((a.left+a.right-m.left-m.right)/2)<2&&(b.right<=a.left||b.bottom<=a.top||b.left>=a.right)}"""
@@ -178,6 +183,7 @@ def whole(b, url):
         ms = J("z=>{const o=[];for(let V=1;V<=z;V++){__hexmaps.setL(V);HM.fitCell(Math.min(10,V+2),43.32,11.33,false);HM.redraw();const t=performance.now();HM.redraw();o.push(Math.round(performance.now()-t))}return o}", L); ok(f"L{L}: ridisegno sotto 250 ms a ogni livello", max(ms) < 250, str(ms))
         J("()=>{__hexmaps.setL(1);HM.fitCell(7,43.32,11.33,false)}"); pg.wait_for_timeout(300); ok(f"L{L}: da lontano dice di avvicinarsi", "avvicinati" in J("document.getElementById('lvinfo').textContent"))
         ok(f"L{L}: a ogni zoom e livello la mappa si vede", J(SEEN))
+        n, marks, bad = J(WAYS); ok(f"L{L}: Vie poche, e solo dove il passaggio smentisce le caselle", 0 < marks < .1 * n and not bad, f"{marks} segni su {n} lati, {bad} sbagliati")
     a = mega(); J("document.getElementById('discard').click()"); pg.wait_for_timeout(500); z = mega(); ok("memoria: L7 sotto 1.100 MB, sotto 200 dopo averla scartata", a < 1100 and z < 200, f"{a} e {z} MB"); ctx.close()
 
 

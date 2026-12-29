@@ -9,6 +9,8 @@
   const px2lon = (px, z) => px / (256 * 2 ** z) * 360 - 180;
   const py2lat = (py, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * py / (256 * 2 ** z)))) * 180 / Math.PI;
 
+  const cellSize = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z; // lato di una cella del rilievo, in metri
+
   // una tessera di 256 × 256 quote in metri; le ultime 400 restano in memoria
   const cache = new Map();
   async function fetchTile(z, x, y) {
@@ -100,5 +102,5 @@
     return (await forms(a[0], a[1], b[0], b[1])).map(e => ({ ...e, geometry: move(e.geometry), members: e.members && e.members.map(m => ({ ...m, geometry: move(m.geometry) })) }));
   }
 
-  G.HexData = { tile, demGrid, seaIn, dryAt, fine, source, settle, lon2px, lat2py, px2lon, py2lat };
+  G.HexData = { tile, demGrid, seaIn, dryAt, fine, source, settle, lon2px, lat2py, px2lon, py2lat, cellSize };
 })(window);

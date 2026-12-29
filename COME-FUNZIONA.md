@@ -42,14 +42,16 @@ In **Ilvameer** si parte dal *Rilievo ombreggiato*, con i soli nomi inventati (I
 
 Sezione **Società** nel pannello, sotto i comandi della mappa. Dice chi abita la mappa: quanta gente c'è, quanta vive in città e quanta terra si apre. Una società per mappa, dalla prossima ricostruzione. La scheda mostra la scelta con la sua spiegazione; un clic la apre e fa vedere le altre.
 
+In ordine di gente per km², dalla meno alla più fitta. Non è un ordine di tempo: il Nilo dei faraoni è più fitto dell'Europa del Settecento.
+
 - **Cacciatori**: caccia e raccolta, Europa fino al 5000 a.C. circa.
 - **Nomadi**: pastorizia nomade, steppa eurasiatica dal 1000 a.C. all'Ottocento. Per ora conta solo quanta gente c'è, non dove il clima è adatto ai pascoli.
 - **Taglia e brucia**: orticoltura itinerante, Amazzonia e Africa centrale fino al Novecento.
-- **Dono del fiume**: agraria irrigua, Nilo dai faraoni all'Ottocento, risaie cinesi dal Mille.
 - **Pionieri**: agricoltura di frontiera, Europa tra il 700 e il 1000.
 - **Campi e campanili**: agraria matura, Europa intorno al 1300. È la scelta di partenza.
-- **Mercanti**: mercantile urbana, Fiandre e Italia del nord tra il 1300 e il 1550.
 - **Lumi e aratri**: agraria moderna, Europa del Settecento.
+- **Mercanti**: mercantile urbana, Fiandre e Italia del nord tra il 1300 e il 1550.
+- **Dono del fiume**: agraria irrigua, Nilo dai faraoni all'Ottocento, risaie cinesi dal Mille.
 - **Ciminiere**: industriale, Inghilterra e Belgio tra il 1850 e il 1900.
 - **Città infinita**: contemporanea, dal 1950 a oggi.
 
@@ -84,7 +86,7 @@ La mappa racconta l'anno 1300, con gente e campi dedotti da clima e terreno. Le 
 - **Abitati**: Città = torre tra due case, Villaggio = una casa. Prendono il posto del simbolo della copertura.
 - **Linee**: Fiume (navigabile) e Fiumiciattolo, Strada e Sentiero. Girano attorno al simbolo.
 - **Lato tra due caselle** = pendenza: tratteggiato *Intralcio* (dal 20%), pieno *Ostacolo* (dal 40%).
-- **Vie** (prova, da accendere in *Linee e segni*; al posto delle pendenze) = barra sul lato, divisa in due: la metà dentro una casella vale per chi esce da lì. Rossa *Ostacolata*, verde *Veloce*, nessun segno normale. È ostacolata se almeno metà della terra tra i due centri è bosco, pendio, acqua o le tre cose insieme, oppure se c'è di mezzo un fiume navigabile; lungo quel fiume è veloce a scendere e ostacolata a risalire. Da lontano si fa la media delle caselle più piccole. Un clic sulla casella dice la causa. Strade, briganti e luoghi di storia non contano. Le soglie sono ipotesi.
+- **Vie** (in prova) = barra sul lato, solo dove il passaggio **smentisce** le due caselle. Rossa *Sbarrata*: due caselle aperte, ma in mezzo c'è bosco, pendio, acqua o un fiume navigabile. Verde *Varco*: due caselle difficili, ma in mezzo si passa. Nessun segno: vale quello che si vede. Un clic sulla casella dice la causa. Contano solo le cause geografiche; le soglie sono ipotesi.
 - **Triangolino sul lato** = *Corrente*, il verso della discesa: punta verso la casella più bassa. Accanto a un fiume dice dove va l'acqua.
 
 La legenda in basso ripete sempre cosa c'è sullo schermo.

@@ -91,8 +91,7 @@ function HM_ENGINE_PEOPLE({ DR, DC, DD, Heap, sortIdx, topK, gauss, distT, inter
     const d = distT(home, W, H), score = new Float32Array(N), rank = new Uint32Array(N), op = new Uint8Array(N);
     for (let i = 0; i < N; i++) if (land[i] && !core[i]) score[i] = good[i] * want[i] * (1 + K.home * Math.exp(-d[i] * cm / 1000));
     // BOSCHI RACCOLTI (v0.43): si dissoda e si lascia a bosco a macchie, non cella per cella. L'ordine guarda per K.clump anche i dintorni (0,75 km).
-    // Quanta terra si apre non cambia. K.clump e' scelto perche' i boschi siano compatti
-    // quanto quelli di oggi in Normandia e Berry; controllato su Bretagna, Assia e Toscana
+    // Quanta terra si apre non cambia. K.clump: boschi compatti quanto quelli di oggi in Normandia e Berry; controllato su Bretagna, Assia e Toscana
     const lg = new Float32Array(N), on = new Float32Array(N);
     for (let i = 0; i < N; i++) if (land[i] && !core[i]) { lg[i] = Math.log(Math.max(1e-6, score[i])); on[i] = 1; }
     const s = Math.max(1, 750 / cm), a = gauss(lg, W, H, s), b = gauss(on, W, H, s), order = new Float32Array(N).fill(-99);

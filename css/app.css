@@ -80,7 +80,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #soc h2{margin:0 0 8px}
 #soc.hard{--on:var(--red);--soft:color-mix(in srgb,var(--red) 16%,var(--pan))}
 #arch{border:1px solid var(--on);border-radius:var(--r-float);background:var(--soft);overflow:hidden;transition:background .25s,border-color .25s}
-#archnow,#archlist button{display:grid;gap:2px;text-align:left;font-weight:400;line-height:1.35;padding:12px 14px;cursor:pointer}
+#archnow,#archlist button{display:grid;grid-template-columns:1fr auto;gap:2px;text-align:left;font-weight:400;line-height:1.35;padding:12px 14px;cursor:pointer}
 #archnow{position:relative;padding-right:40px;list-style:none}
 #archnow::-webkit-details-marker{display:none}
 #archnow::after{
@@ -91,6 +91,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #archnow b{font-size:25px}
 #archnow span,#archlist span{font-size:15px}
 #archnow small,#archlist small{font-size:13px;color:var(--mut)}
+#arch em{grid-area:1/2;align-self:center;font:600 15px var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+#arch em i{font:400 12.5px var(--ui);color:var(--mut)}
+#arch span,#arch small{grid-column:1/-1}
+#archlist p{margin:0;padding:8px 14px;font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
 #archlist{border-top:1px solid var(--line);background:var(--pan)}
 #archlist button{width:100%;border:0;border-left:3px solid transparent;border-radius:0;background:transparent;transform:none}
 #archlist button+button{border-top:1px solid var(--line)}

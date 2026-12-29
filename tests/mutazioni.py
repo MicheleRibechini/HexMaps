@@ -15,6 +15,7 @@ MUTANTI = [
     ("engine-land.js", "- K.sun * shade", "+ K.sun * shade", "versante al sole"),
     ("engine.js", "1.01 + rel[i]", "1.01 - rel[i]", "lande nei punti alti"),
     ("engine-land.js", "!(z > 0 && sea >= 18)", "true", "isolotti nella pulizia del rilievo", "brest L8", (48.39, -4.49, 8)),
+    ("engine-people.js", "K.clump * a[i]", "0 * a[i]", "boschi raccolti a macchie"),
     ("grid.js", "oq < bk[1]", "oq > bk[1]", "spareggio tra padri"),
     ("area.js", "A.cm, 300, 5000)", "A.cm, 3000, 5000)", "fiumi in entrata", "aosta L7", (45.74, 7.32, 7)),
     ("levels.js", ">= least) Lmin--", ">= 10 * least) Lmin--", "livello più fine"),

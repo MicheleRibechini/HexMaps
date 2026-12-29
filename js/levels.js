@@ -11,7 +11,7 @@
   // che viene da sotto. Una casella L1 da sola non e' una mappa: vale come una mappa L10 centrata li'
   const FULL = 7, pixels = (L, cm) => H.lv(L).areaM2 / (cm * cm); // zona piu' grande in un calcolo solo; celle del rilievo in una casella
   function planZone(sel) {
-    const c = H.center(sel.L, sel.q, sel.r), cm13 = 156543.034 * Math.cos(c[0] * Math.PI / 180) / 8192;
+    const c = H.center(sel.L, sel.q, sel.r), cm13 = D.cellSize(c[0], 13);
     let floor = 1; while (floor < 10 && pixels(floor, cm13) < 6) floor++; // il livello piu' fine che il rilievo regge: L3 o L4, sotto riempie detail.js
     const full = sel.L > 1 && sel.L <= FULL, Ltop = sel.L == 1 ? 10 : Math.max(sel.L, floor);
     const [q, r] = Ltop > sel.L ? H.ancestor(sel.L, sel.q, sel.r, Ltop) : [sel.q, sel.r];
